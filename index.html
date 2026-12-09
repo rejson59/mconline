@@ -18,14 +18,8 @@
 
     <meta charset="UTF-8" />
 
-    <!-- rj-account-bootstrap:start: explicit same-origin integration, not SW injection -->
-    <script>
-      (function () {
-        if (location.origin !== "https://rejson59.github.io" || window.RejsonAccount ||
-            document.querySelector('script[data-rejson-account]')) return;
-        document.write('<scr' + 'ipt defer src="/js/rejson-account.js?v=1" data-rejson-account onerror="window.dispatchEvent(new Event(&quot;rj:account-error&quot;))"></scr' + 'ipt>');
-      })();
-    </script>
+    <!-- rj-account-bootstrap:start: bundled direct RejHub login, installed before React in src/main.tsx -->
+    <!-- No remote helper or redirect is required to log in. -->
     <!-- rj-account-bootstrap:end -->
 
 
