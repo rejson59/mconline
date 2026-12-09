@@ -1,9 +1,12 @@
+import { installDirectAccount } from './game/directAccount';
 import { installVisualPreferences, loadSettings } from './utils/settings';
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./index.css";
 import App from "./App";
 import { installPackTheme } from "./utils/packTheme";
+
+installDirectAccount(window);
 
 const rootEl = document.getElementById("root");
 

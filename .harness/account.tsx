@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { act } from 'react';
+import { loginAccount, installDirectAccount, SHARED_SESSION_KEY } from '../src/game/directAccount';
 import { JSDOM } from 'jsdom';
 import { ACCOUNT_ORIGIN, ACCOUNT_PENDING_KEY, ACCOUNT_CONNECTED_KEY, ACCOUNT_DISCONNECTED_KEY, accountOriginSupported, pendingAccountReturn, shouldOpenAccountOnReturn, ProjectAccount, type RejsonAccountBridge, type AccountState } from '../src/game/communityAccount';
 const cases: Array<{name:string;run:()=>void|Promise<void>}> = [];
@@ -131,11 +132,72 @@ test('actual App uses only shared-account login and restores pending return dial
     const dialog=container.querySelector('[role="dialog"]')!;assert.ok(dialog);assert.match(dialog.textContent!,/PotwierdzoneKonto/);assert.equal(dialog.querySelector('form'),null);assert.equal(dialog.querySelector('input'),null);assert.doesNotMatch(dialog.textContent!,/Konto społeczności/);
     current={username:'DrugieKonto'};await act(async()=>{for(const cb of callbacks)cb();await tick();});assert.match(dialog.textContent!,/DrugieKonto/);assert.doesNotMatch(dialog.textContent!,/PotwierdzoneKonto/);
     const disconnect=[...dialog.querySelectorAll('button')].find(b=>b.textContent==='Rozłącz ten projekt')!;
-    await act(async()=>{disconnect.click();await tick();});assert.doesNotMatch(dialog.textContent!,/DrugieKonto/);assert.match(dialog.textContent!,/Zaloguj się przez rejson59.github.io/);
+    await act(async()=>{disconnect.click();await tick();});assert.doesNotMatch(dialog.textContent!,/DrugieKonto/);assert.ok(dialog.querySelector('form'));assert.equal(dialog.querySelector<HTMLInputElement>('input[name=password]')?.autocomplete,'current-password');
     assert.equal(w.localStorage.getItem('blockcraft-saves-v2'),'[{"id":"world1","seed":42}]');assert.equal(w.localStorage.getItem('blockcraft-profile-v1'),'p1234567890123456789');
     await act(async()=>{dialog.querySelector<HTMLButtonElement>('button[aria-label="Zamknij konto"]')!.click();});assert.equal(container.querySelector('[role="dialog"]'),null);
-    assert.ok([...container.querySelectorAll('button')].some(b=>b.textContent==='Konto rejson59.github.io...'),'account reachable from title screen');
+    assert.ok([...container.querySelectorAll('button')].some(b=>b.textContent==='Konto RejHub...'),'account reachable from title screen');
   }finally{await act(async()=>{root.unmount();});w.close();for(const[key,descriptor]of descriptors){if(descriptor)Object.defineProperty(g,key,descriptor);else Reflect.deleteProperty(g,key);}}
 });
+test('direct login uses existing RPC, verifies server identity and stores no password/world changes', async()=>{
+  const dom=domAt(),win=dom.window as unknown as Window, calls:Array<{url:string;init:RequestInit}>=[];
+  const token='synthetic-direct-token-1234567890';let events=0;
+  win.localStorage.setItem('blockcraft-saves-v2','device-world');win.addEventListener('rj:session-change',()=>events++);
+  const request=(async(url:unknown,init:RequestInit)=>{calls.push({url:String(url),init});return new Response(JSON.stringify(String(url).endsWith('community_login')?{token,username:'Forged'}:{id:'11111111-1111-4111-8111-111111111111',username:'Verified'}));}) as typeof fetch;
+  try{
+    const result=await loginAccount(win,' rejson59 ','synthetic-password',new AbortController().signal,request);
+    assert.deepEqual(result,{username:'Verified'});assert.equal(calls.length,2);
+    assert.deepEqual(JSON.parse(calls[0].init.body as string),{p_username:'rejson59',p_pin:'synthetic-password'});
+    assert.deepEqual(JSON.parse(calls[1].init.body as string),{p_token:token});
+    for(const call of calls){assert.equal(call.init.method,'POST');assert.equal(call.init.cache,'no-store');assert.equal(call.init.redirect,'error');assert.equal(call.init.credentials,'omit');assert.doesNotMatch(call.url,/synthetic/);}
+    assert.deepEqual(JSON.parse(win.localStorage.getItem(SHARED_SESSION_KEY)!),{token,username:'Verified'});assert.equal(events,1);
+    assert.equal(win.localStorage.getItem('blockcraft-saves-v2'),'device-world');
+    assert.ok(!JSON.stringify({...win.localStorage,...win.sessionStorage}).includes('synthetic-password'));
+  }finally{dom.window.close();}
+});
+test('direct login rejects invalid credentials locally, errors, malformed identity and response echoes without persisting',async()=>{
+  for(const mode of ['username','empty','bytes','http','rate','offline','token','identity','echo','blocked']){
+    const dom=domAt(),win=dom.window as unknown as Window;let calls=0;
+    if(mode==='blocked') Object.defineProperty(win,'localStorage',{get(){throw new Error('secret-echo');}});
+    const request=(async(url:unknown)=>{calls++;
+      if(mode==='echo')throw new Error('secret-echo');
+      if(mode==='http'||mode==='rate'||mode==='offline')return new Response('secret-echo',{status:mode==='http'?400:mode==='rate'?429:503});
+      return new Response(JSON.stringify(String(url).endsWith('community_login')?{token:mode==='token'?'bad':'synthetic-token-1234567890'}:{username:'Forged'}));
+    }) as typeof fetch;
+    try{
+      await assert.rejects(loginAccount(win,mode==='username'?'!':'rejson59',mode==='empty'?'':mode==='bytes'?'ą'.repeat(37):'synthetic-secret',new AbortController().signal,request),e=> e instanceof Error&&!/secret-echo|synthetic-secret/.test(e.message));
+      if(['username','empty','bytes','blocked'].includes(mode))assert.equal(calls,0);
+      if(mode!=='blocked')assert.equal(win.localStorage.getItem(SHARED_SESSION_KEY),null);
+    }finally{dom.window.close();}
+  }
+});
+test('late/aborted direct login cannot replace a newer shared session',async()=>{
+  for(const mode of ['switch','abort']){
+    const dom=domAt(),win=dom.window as unknown as Window,abort=new AbortController();let release!:(value:Response)=>void;let started!:()=>void;const ready=new Promise<void>(r=>{started=r;});
+    const request=(async(url:unknown)=>{if(String(url).endsWith('community_login'))return new Response(JSON.stringify({token:'synthetic-token-1234567890'}));started();return new Promise<Response>(r=>{release=r;});}) as typeof fetch;
+    try{
+      const pending=loginAccount(win,'rejson59','synthetic-secret',abort.signal,request);await ready;
+      if(mode==='switch')win.localStorage.setItem(SHARED_SESSION_KEY,'new-session');else abort.abort();
+      release(new Response(JSON.stringify({id:'11111111-1111-4111-8111-111111111111',username:'Old'})));
+      await assert.rejects(pending);assert.equal(win.localStorage.getItem(SHARED_SESSION_KEY),mode==='switch'?'new-session':null);
+    }finally{dom.window.close();}
+  }
+});
+test('bundled provider verifies stored token, ignores forged names, unsubscribes and blocks other origins',async()=>{
+  const dom=domAt(),win=dom.window as unknown as Window;let requests=0,events=0;
+  const request=(async()=>{requests++;return new Response(JSON.stringify({id:'11111111-1111-4111-8111-111111111111',username:'Server'}));}) as typeof fetch;
+  try{
+    installDirectAccount(win,request);const provider=win.RejsonAccount!;
+    assert.equal(await provider.getSession(),null);assert.equal(requests,0);
+    win.localStorage.setItem(SHARED_SESSION_KEY,JSON.stringify({token:'synthetic-token-1234567890',username:'Forged'}));
+    assert.equal((await provider.getSession())?.username,'Server');assert.equal(requests,1);
+    const off=provider.subscribe(()=>events++);win.dispatchEvent(new dom.window.Event('rj:session-change'));off();win.dispatchEvent(new dom.window.Event('rj:session-change'));assert.equal(events,1);
+    installDirectAccount(win,request);assert.equal(win.RejsonAccount,provider);
+  }finally{dom.window.close();}
+  const other=domAt('https://evil.example/');try{installDirectAccount(other.window as unknown as Window,request);assert.equal((other.window as unknown as Window).RejsonAccount,undefined);await assert.rejects(loginAccount(other.window as unknown as Window,'rejson59','test',new AbortController().signal,request));assert.equal(requests,1);}finally{other.window.close();}
+});
+test('reconnect without legacy navigation cannot redirect if session disappeared',async()=>{
+  const env=setup(async()=>null);try{env.account.start();await tick();env.account.disconnect();await env.account.refresh(true,false);assert.equal(env.opens(),0);assert.equal(env.states[env.states.length-1]?.view,'guest');}finally{env.close();}
+});
+
 let failures=0;for(const item of cases){try{await item.run();console.log(`✓ ${item.name}`);}catch(error){failures++;console.error(`✗ ${item.name}`,error);}}
 console.log(`${cases.length-failures}/${cases.length} account checks passed`);process.exit(failures?1:0);

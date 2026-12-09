@@ -95,7 +95,7 @@ export class ProjectAccount {
     if (this.wanted) void this.refresh(false);
     else this.emit('guest', null, 'Projekt jest rozłączony. Konto strony pozostaje bez zmian.');
   }
-  async refresh(fromClick = false): Promise<void> {
+  async refresh(fromClick = false, openMissing = true): Promise<void> {
     if (this.disposed || !accountOriginSupported(this.win.location.origin)) return;
     if (fromClick) { this.wanted = true; disconnectedDocuments.delete(this.win); this.remove(ACCOUNT_DISCONNECTED_KEY); policyChanged(this.win); }
     if (!this.wanted) return;
@@ -117,8 +117,8 @@ export class ProjectAccount {
         this.write(ACCOUNT_CONNECTED_KEY, '1'); this.emit('connected', identity); return;
       }
       this.remove(ACCOUNT_CONNECTED_KEY);
-      if (!fromClick) {
-        this.remove(ACCOUNT_PENDING_KEY); this.emit('guest', null, 'Brak potwierdzonej sesji. Możesz zalogować się przez stronę konta.'); return;
+      if (!fromClick || !openMissing) {
+        this.remove(ACCOUNT_PENDING_KEY); this.emit('guest', null, 'Brak potwierdzonej sesji. Zaloguj się poniżej tymi samymi danymi co na RejHub.'); return;
       }
       this.open(api);
     } catch {
