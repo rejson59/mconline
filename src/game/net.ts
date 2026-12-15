@@ -129,6 +129,10 @@ export type NetMessage =
       hue: number;
       /** 2.12: skórka gracza – widzą ją pozostali. */
       skin?: string;
+      /** Skradanie się (kucanie awatara). */
+      sneak?: boolean;
+      /** Licznik zamachów ręki (kopanie/bicie/stawianie). */
+      swing?: number;
     } & Envelope)
   | ({ t: 'drop-op'; op: 'put' | 'claim' | 'ack' | 'sync'; drop?: SharedDrop; uid?: string; d?: 'o' | 'n' } & Envelope)
   | ({ t: 'drops'; list: SharedDrop[]; snapshot?: boolean } & Envelope)
@@ -243,6 +247,10 @@ export interface NetPos {
   hue: number;
   /** 2.12: skórka gracza. */
   skin?: string;
+  /** Skradanie się (kucanie awatara). */
+  sneak?: boolean;
+  /** Licznik zamachów ręki (kopanie/bicie/stawianie). */
+  swing?: number;
 }
 
 /**
@@ -281,9 +289,12 @@ export interface NetLike {
   sendEdits(list: NetEdit[]): void;
   canEdit?(x: number, z: number, d: 'o' | 'n'): boolean;
   plotAt?(x: number, z: number): import('./plots').Plot | undefined;
+  allPlots?(): import('./plots').Plot[];
+  plotOwnerHash?(): string;
   canFlow?(x: number, z: number, nx: number, nz: number): boolean;
   onPlotsChanged?: () => void;
-  plotCommand?(op: string, x: number, z: number): Promise<void>;
+  plotCommand?(op: string, x: number, z: number, arg?: string): Promise<void>;
+  plotAction?(op: 'list' | 'claim' | 'release' | 'rename' | 'trust' | 'untrust', cx: number, cz: number, arg?: string): Promise<{ ok: boolean; message: string }>;
   sendPos(p: NetPos): void;
   publishDrop?(drop: SharedDrop, profile?: PlayerProfile): void;
   claimDrop?(uid: string, d: 'o' | 'n'): void;

@@ -81,7 +81,9 @@ try {
   await send({ ...base, op: 'leave', args: { profile: { inv:'[]', armor:'[]', mconline_guard:true, mconline_base:null, mconline_save:'test-save' } } });
   check('final inventory checkpoint and leave use one fenced SQL transaction',()=>{const args=calls.at(-1)!.body;assert.equal(args.p_leave,true);assert.equal(args.p_guard,true);assert.equal(args.p_account,A);assert.equal(args.p_session,base.session);assert.equal(args.p_save,'test-save');});
   await send({ ...base, op: 'rpc', args: { name: 'blockcraft_plot', params: { p_world: 'city', p_key: 'forged', p_op: 'claim', p_name: 'Forged' } } });
-  check('plot capability is chosen server-side and stable for the account', () => { const args = calls.at(-1)!.body; assert.equal(args.p_key, 'server-only-capability'); assert.equal(args.p_world, 'public'); assert.equal(args.p_name, 'Alice'); });
+  check('plot capability is chosen server-side and stable for the account', () => { const args = calls.at(-1)!.body; assert.equal(args.p_key, 'server-only-capability'); assert.equal(args.p_world, 'public'); assert.equal(args.p_name, 'Alice'); assert.ok(!('p_arg' in args)); });
+  await send({ ...base, op: 'rpc', args: { name: 'blockcraft_plot', params: { p_world: 'city', p_key: 'forged', p_op: 'trust', p_cx: 2, p_cz: -1, p_name: 'Forged', p_arg: 'Bob' } } });
+  check('plot rename/trust forwards optional p_arg while still binding world, key and username server-side', () => { const args = calls.at(-1)!.body; assert.equal(args.p_key, 'server-only-capability'); assert.equal(args.p_world, 'public'); assert.equal(args.p_name, 'Alice'); assert.equal(args.p_op, 'trust'); assert.equal(args.p_arg, 'Bob'); });
   await send({ ...base, op: 'read', args: { table: 'blockcraft_players', select: '*', pid: 'victim' } });
   check('profile read also binds the verified player', () => assert.match(calls.at(-1)!.path, /pid=eq.paaaaaaaaaaaaaaaaaaa/));
   r = await send({ ...base, op: 'rpc', args: { name: 'community_whoami', params: {} } });
@@ -96,6 +98,26 @@ try {
   check('busy lease uses a structured recoverable conflict, not an invented device diagnosis',()=>{assert.equal(r.status,409);assert.equal(conflict.code,'ACCOUNT_IN_USE');});
   busy=false; await send({...base,op:'replace',args:{resume:'a'.repeat(64),p_account:B}});
   check('explicit recovery still binds verified account, nonce and tab proof on backend',()=>{const args=calls.at(-1)!.body;assert.equal(args.p_account,A);assert.equal(args.p_op,'replace');assert.equal(args.p_resume,'a'.repeat(64));assert.equal(args.p_session,base.session);});
+  // Gateway hardening checks: malformed JSON/non-object, fake UUID, chunked oversized body, upstream HTML 502, single-RPC poll.
+  const badJson = await handle(new Request('https://world.invalid/functions/v1/mconline-gateway', { method: 'POST', headers: { origin: 'https://rejson59.github.io', 'Content-Type': 'application/json' }, body: '[]' }));
+  check('non-object JSON body returns 400', () => assert.equal(badJson.status, 400));
+  const fakeUuid = await send({ ...base, session: '-'.repeat(36), op: 'join' });
+  check('fake 36-hyphen UUID is rejected with 400', () => assert.equal(fakeUuid.status, 400));
+  const bigChunked = new ReadableStream({ start(c) { c.enqueue(new Uint8Array(600000)); c.close(); } });
+  const tooLarge = await handle(new Request('https://world.invalid/functions/v1/mconline-gateway', { method: 'POST', headers: { origin: 'https://rejson59.github.io', 'Content-Type': 'application/json' }, body: bigChunked, duplex: 'half' } as RequestInit));
+  check('chunked oversized body without Content-Length is rejected with 413', () => assert.equal(tooLarge.status, 413));
+  const pollBefore = calls.length;
+  await send({ ...base, op: 'poll', args: { since: 5, presence: {}, messages: [] } });
+  check('poll executes mconline_poll directly without redundant mconline_member_v2 touch', () => {
+    assert.equal(calls.length - pollBefore, 2); // 1 identity + 1 mconline_poll (not 3)
+    assert.ok(calls.at(-1)!.path.endsWith('/rpc/mconline_poll'));
+  });
+  const badUpstream = gateway('https://world.invalid', 'server-role-test-value', (async (url: string) => {
+    if (url.includes('mconline_identity')) return Response.json({ id: A, username: 'Alice' });
+    return new Response('<html>502 Bad Gateway</html>', { status: 502, headers: { 'Content-Type': 'text/html' } });
+  }) as typeof fetch);
+  const upstream502 = await badUpstream(new Request('https://world.invalid/functions/v1/mconline-gateway', { method: 'POST', headers: { origin: 'https://rejson59.github.io', 'Content-Type': 'application/json' }, body: JSON.stringify({ ...base, op: 'poll' }) }));
+  check('upstream non-JSON HTML error maps to 503, not 400', () => assert.equal(upstream502.status, 503));
   first.stop(); second.stop();
   console.log(`${checks} cloud/gateway checks passed`);
 } finally { setSaveNamespace(null); dom.window.close(); }

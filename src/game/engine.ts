@@ -1,4 +1,7 @@
 import { EntityLighting } from './entityLighting';
+import { BlobShadowSystem, type ShadowCaster } from './shadows';
+import { VoxelCloudLayer } from './clouds3d';
+import { BiomeTintField } from './biomeMap';
 import { HeldLightField } from './heldLightField';
 import { blastExposure } from './blast';
 import { officialBlockAtlas, isOfficialTile } from './packArt';
@@ -37,7 +40,7 @@ import { explorationLootKind } from './explorationLoot';
 import * as THREE from 'three';
 import { World, CS, CH, SEA, plantTree, chestLidGeometry, closedChestGeometry, buildingBlockGeometry, type Biome, type Chunk } from './world';
 import { hardwareHint, shouldRestoreTouch, type HardwareKind, type InputKind } from '../utils/input';
-import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, ladderFacing, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
+import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
 import { tickRedstone, toggleLever as rsToggleLever, pressButton as rsPressButton, tryLightPortalAt } from './redstone';
 import { biteDelay, cookedOf, isFishStack, rollCatch, BITE_WINDOW, PATIENCE } from './fishing';
 import { anvilKey, anvilResult, cleanItemName, emptyAnvil, type AnvilResult, type AnvilState } from './anvil';
@@ -46,9 +49,10 @@ import {
   brewingKey, emptyBrewing, cleanBrewing, tickBrewing,
   type BrewingState, type PotionEffectId,
 } from './brewing';
-import { getAtlas, tileUV, tileUVInset, tileUVRect, AVG_COLOR } from './textures';
+import { getAtlas, tileUV, tileUVInset, tileUVRect, AVG_COLOR, ATLAS_ROWS, ATLAS_TILES } from './textures';
 import { autoJumpAhead, stepBody, aabbIntersectsBlock, slimeBounce, type Body } from './physics';
 import { fallPath, isFallBreaker, isCrushable, isFallingBlock, isPassableForFall } from './gravity';
+import { findUnsupportedNeighbors } from './support';
 import { isFarmland, isHydrated, updateFarmland } from './farmland';
 import { FrameGovernor, drawDistanceChunks, entityTickInterval, lodRange, lodStepFor, profileResScale, sortChunkOffsets, type PerfProfile } from './perf';
 import { LOD_TILE, buildLodTile, lodRing } from './lod';
@@ -63,7 +67,7 @@ const AUTO_ATTACK_RANGE = 3.5;
 
 /** 2.8.1: przedmioty, które świecą także wtedy, gdy trzyma je gracz. */
 const HELD_LIGHT_ITEMS: ReadonlySet<number> = new Set<number>([
-  B.TORCH, B.LANTERN, B.GLOWSTONE, B.CAMPFIRE, B.SHROOMLIGHT, B.REDSTONE_LAMP_ON, B.REDSTONE_TORCH, B.MAGMA,
+  B.TORCH, B.LANTERN, B.SOUL_LANTERN, B.SEA_LANTERN, B.GLOWSTONE, B.CAMPFIRE, B.SHROOMLIGHT, B.REDSTONE_LAMP_ON, B.REDSTONE_TORCH, B.MAGMA,
 ]);
 
 /** Mobs that attack the player – used for the night/cave spawn cap. */
@@ -129,14 +133,17 @@ import {
 } from './trading';
 import { villageSpawnSpots } from './village';
 import { isVillageMob } from './mobs';
+import { PlotSignSystem } from './plotSigns';
+import { PLOT_SIZE, plotDisplayTitle, plotHasMember } from './plots';
+import { cityPlotStart } from './city';
 
 export type GameMode = 'survival' | 'creative';
-export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing';
+export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots';
 /** Exhaustive so a new container cannot accidentally freeze the whole world. */
 const SIMULATING_UI: Record<UIState, boolean> = {
   playing: true, paused: false, inventory: true, chat: true, dead: true,
   furnace: true, chest: true, enchant: true, trade: true, journal: false,
-  waypoints: false, anvil: true, brewing: true,
+  waypoints: false, anvil: true, brewing: true, plots: true,
 };
 export function worldSimulationActive(ui: UIState, multiplayer = false): boolean {
   return multiplayer || SIMULATING_UI[ui];
@@ -157,6 +164,7 @@ export interface Waypoint {
 interface RemoteAvatar {
   armor: ArmorVisual;
   group: THREE.Group;
+  figure: THREE.Group;
   /** 2.30: zawias szyi – obraca całą głowę razem z czapką, włosami i oczami. */
   head: THREE.Object3D;
   armL: THREE.Mesh;
@@ -174,6 +182,10 @@ interface RemoteAvatar {
   heldId: number;
   offhand: number;
   alive: boolean;
+  sneak: boolean;
+  sneakBlend: number;
+  swingSeq: number;
+  swingAnim: number;
   name: string;
   walk: number;
   /** 2.30: wygładzona amplituda kroku (nogi nie przeskakują w miejscu). */
@@ -274,6 +286,13 @@ export interface HUDState {
   tpa: { from: string; name: string } | null;
   /** 2.19: wysłana prośba – czekamy na odpowiedź. */
   tpaSent: { name: string } | null;
+  /** Claimed plot under the player on public servers (for HUD sign/ownership banner). */
+  plot?: {
+    title: string;
+    owner: string;
+    role: 'owner' | 'trusted' | 'other';
+    membersCount: number;
+  } | null;
 }
 
 export interface TradeRow {
@@ -810,6 +829,15 @@ export class Game {
   stars: THREE.Points;
   clouds: THREE.Mesh;
   cloudTex: THREE.Texture;
+  private voxelClouds: VoxelCloudLayer | null = null;
+  private blobShadows: BlobShadowSystem | null = null;
+  private plotSigns: PlotSignSystem | null = null;
+  private lastHudPlotKey = '';
+  /** Initial text placed into chat input when opened (e.g. '/' on Slash key, '' on T). */
+  chatInitialText = '';
+  private shadowCasters: ShadowCaster[] = [];
+  private ambientParticleTimer = 0;
+  private rainSplashTimer = 0;
   private entityLighting?: EntityLighting;
   private cloudMotion = new CloudMotion(CLOUD_SPEED);
   /** 2.8.1: gęsta warstwa chmur widoczna tylko podczas deszczu. */
@@ -822,6 +850,7 @@ export class Game {
   /** 2.8.1: światło trzymanego przedmiotu (pochodnia, latarnia…). */
   private remoteLights = Array.from({ length: 4 }, () => new THREE.Vector4(0, -1000, 0, 0));
   private heldField = new HeldLightField();
+  private biomeField = new BiomeTintField();
   private heldLight: HeldLightState = { pos: new THREE.Vector3(0, -1000, 0), strength: 0 };
   /** 2.10: sesja multiplayer (null = gra jednoosobowa). */
   net: NetLike | null = null;
@@ -830,6 +859,8 @@ export class Game {
   private netEditQueue: NetEdit[] = [];
   private netEditTimer = 0;
   private netPosTimer = 0;
+  private netLastSwingT = 1;
+  private netSwingSeq = 0;
   private netApplying = false;
   private remotes = new Map<string, RemoteAvatar>();
   private remoteGroup: THREE.Group | null = null;
@@ -876,6 +907,7 @@ export class Game {
   furnacePos: { x: number; y: number; z: number } | null = null;
   chests = new Map<string, ChestState>();
   private sharedDisposed = false;
+  private disposed = false;
   private mobContainerBackup: {furnaces:Map<string,FurnaceState>;anvils:Map<string,AnvilState>;brewings:Map<string,BrewingState>}|null=null;
   private mobRegions = new Map<string,MobRegion>();
   private mobUpdates: MobUpdate[] = [];
@@ -1096,6 +1128,7 @@ export class Game {
     }
 
     this.renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
+    this.renderer.domElement.dataset.gameCanvas = 'true';
     this.basePixelRatio = Math.min(window.devicePixelRatio || 1, 2);
     this.renderer.setPixelRatio(Math.min(this.basePixelRatio, 1.5));
     this.renderer.domElement.style.display = 'block';
@@ -1135,6 +1168,13 @@ export class Game {
     tex.minFilter = THREE.NearestFilter;
     tex.generateMipmaps = false;
     tex.colorSpace = THREE.SRGBColorSpace;
+    // 4.46: Map legacy V ∈ [0,1] (rows 0..15) to top half [0.5,1] and extended V ∈ [-1,0]
+    // (rows 16..31) to bottom half [0,0.5] of the 256×512 CanvasTexture.
+    const vScale = ATLAS_TILES / ATLAS_ROWS;
+    tex.repeat.set(1, vScale);
+    tex.offset.set(0, 1 - vScale);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
     this.atlasTex = tex;
     this.materials = [
       new THREE.MeshBasicMaterial({ map: tex, vertexColors: true }),
@@ -1143,7 +1183,7 @@ export class Game {
     ];
     // 2.8: warstwa przezroczysta (woda, szkło, portal) dostaje delikatną falę.
     this.materials.forEach((m, i) =>
-      patchChunkMaterial(m as THREE.MeshBasicMaterial, this.uDay, { water: i === 2, fire: i === 1, time: this.uTime, held: this.heldLight, remoteLights: this.remoteLights, heldField: this.heldField.texture, sun: this.sunState, brightness: this.brightness })
+      patchChunkMaterial(m as THREE.MeshBasicMaterial, this.uDay, { water: i === 2, fire: i === 1, time: this.uTime, held: this.heldLight, remoteLights: this.remoteLights, heldField: this.heldField.texture, biome: this.biomeField.uniforms, atlasRows: ATLAS_ROWS, sun: this.sunState, brightness: this.brightness })
     );
     this.dropMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, alphaTest: 0.4, side: THREE.DoubleSide });
     // 2.18: pęknięcia bloku wprost z paczki (10 faz, jak w grze). Gdyby
@@ -1279,6 +1319,18 @@ export class Game {
     this.stormClouds.visible = false;
     this.scene.add(this.stormClouds);
 
+    // 3D extruded blocky clouds ("Fancy Clouds") floating beneath the high cirrus layer.
+    this.voxelClouds = new VoxelCloudLayer(0x5eed1, 0.58);
+    this.scene.add(this.voxelClouds.mesh);
+
+    // Single-draw-call projected soft blob shadows under mobs, remote players, and item drops.
+    this.blobShadows = new BlobShadowSystem(192);
+    this.scene.add(this.blobShadows.mesh);
+
+    // 3D oak-sign plaques labeling claimed plots in the world.
+    this.plotSigns = new PlotSignSystem();
+    this.scene.add(this.plotSigns.group);
+
     // hand
     this.handMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, depthTest: true, depthWrite: true, alphaTest: 0.3, side: THREE.FrontSide });
     // Held meshes belong to the final viewmodel pass, never the world pass.
@@ -1397,7 +1449,10 @@ export class Game {
       world.canEdit = (x, z) => this.netApplying || !net.canEdit || net.canEdit(x, z, dim);
       if (dim === 'o') world.allowFluid = (x, z, nx, nz) => !net.canFlow || net.canFlow(x, z, nx, nz);
     }
-    if (net.public) net.onPlotsChanged = () => this.homeWorld.wakeWater();
+    if (net.public) net.onPlotsChanged = () => {
+      this.homeWorld.wakeWater();
+      this.refreshPlotVisuals(true);
+    };
     this.netName = net.name;
     this.netSkin = loadSkinId();
     net.name = this.netName;
@@ -1467,8 +1522,8 @@ export class Game {
         this.spawnPoint.copy(this.body.pos);
         this.fallStart = this.body.pos.y;
         this.message(
-          net.city ? 'Witaj w Mieście budowniczych! Masz Creative i lot (2× Spacja). Trawiaste działki 32×32: wejdź na wolną i wpisz /dzialka zajmij. Maks. 4 działki. Ulice i cudze działki są chronione. /dzialka lista pokazuje twoje współrzędne.' : `Witaj na serwerze publicznym! Zaczynasz w nowym miejscu (${spot.x}, ${spot.z}) – świat jest duży, więc łatwiej znaleźć własny kąt. ` +
-            'T – czat, /tpa nick – zaproś kogoś do siebie, /help – komendy.'
+          net.city ? 'Witaj w Mieście budowniczych! Masz Creative i lot (2× Spacja). Naciśnij P (menu GUI działek) albo wpisz /dzialka zajmij na trawiastej działce 32×32 (maks. 4, możesz nazywać działki i dawać uprawnienia innym graczom).' : `Witaj na serwerze publicznym! Zaczynasz w nowym miejscu (${spot.x}, ${spot.z}) – świat jest duży, więc łatwiej znaleźć własny kąt. ` +
+            'T – czat, / – komendy, P – menu działek (nazwy i uprawnienia), /tpa nick – teleport.'
         );
       }
       this.profileReady = true;
@@ -1768,6 +1823,11 @@ export class Game {
         avatar.held = m.held ?? 0;
         avatar.offhand = m.offhand ?? 0;
         avatar.alive = m.alive !== false;
+        avatar.sneak = Boolean(m.sneak);
+        if (typeof m.swing === 'number' && Number.isFinite(m.swing) && m.swing !== avatar.swingSeq) {
+          if (avatar.swingSeq >= 0) avatar.swingAnim = 1;
+          avatar.swingSeq = m.swing;
+        }
         avatar.seen = performance.now();
         if (m.skin && m.skin !== avatar.skinId) this.setRemoteSkin(m.from, m.skin);
         break;
@@ -1853,7 +1913,7 @@ export class Game {
       }
     }
     this.netEditTimer += dt;
-    if (this.netEditTimer >= 0.12) {
+    if (this.netEditTimer >= 0.06) {
       this.netEditTimer = 0;
       this.flushNetEdits();
     }
@@ -1869,9 +1929,10 @@ export class Game {
       this.playerHistory.push({ at: wallNow, pos: this.body.pos.toArray() });
       this.playerHistory = this.playerHistory.filter(sample => wallNow - sample.at <= 500);
     }
+    if (this.swingT < this.netLastSwingT - 0.1) this.netSwingSeq = (this.netSwingSeq + 1) & 0xffff;
+    this.netLastSwingT = this.swingT;
     this.netPosTimer += dt;
-    // Publiczny serwer ma limit wiadomości Realtime – 4 pozycje na sekundę
-    // w zupełności wystarczą, bo awatary są interpolowane (netSmooth).
+    // Publiczny serwer wysyła 6 pozycji/s (interpolacja netSmooth) wraz z kucaniem i zamachem ręki.
     const posHz = net.public ? PUBLIC_POS_HZ : POS_HZ;
     if (this.netPosTimer >= 1 / posHz) {
       this.netPosTimer = 0;
@@ -1886,6 +1947,8 @@ export class Game {
         name: net.name,
         hue: this.netHue,
         skin: this.netSkin,
+        sneak: !this.flying && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight')),
+        swing: this.netSwingSeq,
       });
     }
     // `pushState` sam pilnuje odstępu (STATE_EVERY) i zapisuje dane w migawce;
@@ -1921,10 +1984,15 @@ export class Game {
         a.swing += (want - a.swing) * Math.min(1, dt * 9);
         a.walk += dt * Math.min(9, s.speed * 1.7);
         const swing = Math.sin(a.walk) * a.swing;
+        a.sneakBlend += ((a.sneak ? 1 : 0) - a.sneakBlend) * Math.min(1, dt * 14);
+        a.figure.position.y = -0.18 * a.sneakBlend;
+        a.figure.rotation.x = 0.24 * a.sneakBlend;
+        if (a.swingAnim > 0) a.swingAnim = Math.max(0, a.swingAnim - dt * 4.5);
+        const punch = a.swingAnim > 0 ? Math.sin(a.swingAnim * Math.PI) * 1.15 : 0;
         a.legL.rotation.x = swing;
         a.legR.rotation.x = -swing;
         a.armL.rotation.x = -swing * 0.8;
-        a.armR.rotation.x = swing * 0.8;
+        a.armR.rotation.x = swing * 0.8 + punch;
       }
       a.group.visible = ((this.combatPlayers.get(id)?.d === 'n') === this.isInNether) && a.group.position.distanceToSquared(this.body.pos) <= (96 * this.entityDistance) ** 2;
       this.updateRemoteHeld(a);
@@ -2130,10 +2198,11 @@ export class Game {
     group.add(sprite);
 
     return {
-      group, head: neck, armL, armR, legL, legR, hand, offHand, offhandId: -1,
+      group, figure, head: neck, armL, armR, legL, legR, hand, offHand, offhandId: -1,
       armor: new ArmorVisual({ head: neck, body, armL, armR, legL, legR }),
       track: new RemoteTrack(),
       yaw: 0, pitch: 0, held: 0, heldId: -1, offhand: 0, alive: true,
+      sneak: false, sneakBlend: 0, swingSeq: -1, swingAnim: 0,
       name, walk: 0, swing: 0, headPitch: 0, seen: performance.now(), skinId: skin.id,
     };
   }
@@ -2863,8 +2932,12 @@ export class Game {
     // pozostałych klawiszy – inaczej litera „e” zamykałaby ekran w trakcie pisania.
     const target = e.target as HTMLElement | null;
     if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return;
-    if (this.ui === 'journal' || this.ui === 'waypoints') {
-      if (e.code === 'Escape' || (this.ui === 'waypoints' && e.code === 'KeyK')) {
+    if (this.ui === 'journal' || this.ui === 'waypoints' || this.ui === 'plots') {
+      if (
+        e.code === 'Escape' ||
+        (this.ui === 'waypoints' && e.code === 'KeyK') ||
+        (this.ui === 'plots' && e.code === 'KeyP')
+      ) {
         e.preventDefault();
         this.setUI('playing');
       }
@@ -2914,12 +2987,14 @@ export class Game {
     if (e.code === 'KeyM') { this.showMinimap = !this.showMinimap; this.emitHud(); return; }
     if (e.code === 'KeyJ') { e.preventDefault(); this.setUI('journal'); return; }
     if (e.code === 'KeyK') { e.preventDefault(); this.setUI('waypoints'); return; }
+    if (e.code === 'KeyP') { e.preventDefault(); this.setUI('plots'); return; }
     if (e.code.startsWith('Digit') || e.code.startsWith('Numpad')) {
       const n = parseInt(e.code.slice(e.code.startsWith('Digit') ? 5 : 6), 10);
       if (n >= 1 && n <= 9) { this.selected = n - 1; this.emitHud(); }
     }
     if (e.code === 'KeyE') { this.openInventory(false); return; }
-    if (e.code === 'KeyT' || e.code === 'Slash') { e.preventDefault(); this.setUI('chat'); return; }
+    if (e.code === 'KeyT') { e.preventDefault(); this.chatInitialText = ''; this.setUI('chat'); return; }
+    if (e.code === 'Slash' || e.key === '/') { e.preventDefault(); this.chatInitialText = '/'; this.setUI('chat'); return; }
     // 2.5: Ctrl+Q wyrzuca cały stos (Q – pojedynczy przedmiot, jak w klasyku).
     if (e.code === 'KeyQ') { this.dropItem(e.ctrlKey); }
     if (e.code === 'KeyF' && !e.repeat) { e.preventDefault(); this.swapHands(); }
@@ -4785,14 +4860,29 @@ export class Game {
       return;
     }
     const [cmd, ...args] = txt.slice(1).split(/\s+/);
-    switch (cmd.toLowerCase()) {
+    const lc = cmd.toLowerCase();
+    const publicSurvival = !!(this.net?.public && !this.net?.city);
+    if (publicSurvival && ['gamemode', 'gm', 'give', 'enchant', 'xp', 'heal', 'summon', 'tp', 'village', 'wioska', 'time', 'weather', 'pogoda'].includes(lc)) {
+      this.message('Ta komenda nie jest dostępna na publicznym serwerze przetrwania.');
+      return;
+    }
+    switch (lc) {
       case 'dzialka': case 'działka': case 'plot': {
         if (!this.net?.public || !this.net.plotCommand) { this.message('Działki są dostępne na serwerze publicznym.'); return; }
+        const op = args[0]?.toLowerCase() ?? 'menu';
+        if (op === 'menu' || op === 'gui') {
+          this.setUI('plots');
+          return;
+        }
         if (this.isInNether) { this.message('Działki są dostępne w świecie głównym.'); return; }
-        const op = args[0]?.toLowerCase() ?? 'info';
-        if (!['info', 'lista', 'zajmij', 'zwolnij'].includes(op)) { this.message('/dzialka info|lista|zajmij|zwolnij'); return; }
+        const allowed = ['info', 'lista', 'zajmij', 'claim', 'zwolnij', 'release', 'nazwa', 'name', 'rename', 'dodaj', 'trust', 'uprawnienia', 'usun', 'usuń', 'untrust'];
+        if (!allowed.includes(op)) {
+          this.message('/dzialka menu|info|lista|zajmij [nazwa]|nazwa <nazwa>|dodaj <nick>|usun <nick>|zwolnij (lub klawisz P)');
+          return;
+        }
+        const arg = args.length > 1 ? args.slice(1).join(' ') : undefined;
         this.flushNetEdits();
-        void this.net.plotCommand(op, this.body.pos.x, this.body.pos.z); return;
+        void this.net.plotCommand(op, this.body.pos.x, this.body.pos.z, arg); return;
       }
       case 'kopie': case 'backups': {
         try {
@@ -4863,15 +4953,19 @@ export class Game {
       case 'time': {
         const v = (args[1] || args[0] || '').toLowerCase();
         const map: Record<string, number> = { day: 0.05, dzien: 0.05, noon: 0.25, night: 0.55, noc: 0.55, midnight: 0.75 };
+        const parsed = parseFloat(v);
         if (v in map) this.time = map[v];
-        else if (!isNaN(parseFloat(v))) this.time = (parseFloat(v) / 24000 + 0.0) % 1;
+        else if (Number.isFinite(parsed)) this.time = (((parsed / 24000) % 1) + 1) % 1;
         else { this.message('Użycie: /time set <day|night|noon|midnight>'); break; }
         this.message('Ustawiono czas.');
         break;
       }
       case 'tp': {
         const [x, y, z] = args.map(Number);
-        if ([x, y, z].some((n) => isNaN(n))) { this.message('Użycie: /tp x y z'); break; }
+        if ([x, y, z].some((n) => !Number.isFinite(n)) || Math.abs(x) > 30_000_000 || Math.abs(z) > 30_000_000 || y < -64 || y > 512) {
+          this.message('Użycie: /tp x y z (x,z w [-30000000, 30000000], y w [-64, 512])');
+          break;
+        }
         this.body.pos.set(x, y, z);
         this.body.vel.set(0, 0, 0);
         this.fallStart = y;
@@ -5002,6 +5096,8 @@ export class Game {
       case 'clear':
         this.inventory.slots.fill(null);
         this.inventory.offhand = null;
+        this.inventory.cursor = null;
+        this.armor.fill(null);
         this.message('Wyczyszczono ekwipunek.');
         break;
       default: {
@@ -5349,6 +5445,7 @@ export class Game {
 
   /** Usuwa wszystkie cząstki (zmiana wymiaru, wyłączanie gry). */
   private clearParticles() {
+    this.blobShadows?.clear();
     // 2.8: obiekty odtwarzane w testach (Object.create) mogą nie mieć pul.
     if (!this.particlePools) return;
     for (const pool of this.particlePools.values()) {
@@ -6672,21 +6769,11 @@ export class Game {
       const other = this.world.getBlock(x, oy, z);
       if (isDoor(other) && doorFacing(other) === face && doorHinge(other) === doorHinge(id)) this.world.setBlock(x, oy, z, B.AIR);
     }
-    const attach: [number, number][] = [[0, -1], [1, 0], [0, 1], [-1, 0]];
-    for (let f = 0; f < 4; f++) {
-      const lx = x - attach[f][0], lz = z - attach[f][1];
-      const nid = this.world.getBlock(lx, y, lz);
-      if (ladderFacing(nid) === f) this.breakBlock(lx, y, lz, silent);
-    }
-    // 2.21: jak w wanilii – pochodnia, lilia i sadzonka tracą podparcie razem
-    // z blokiem pod nimi (wcześniej wisiały w powietrzu).
-    const supported = this.world.getBlock(x, y + 1, z);
-    if (supported === B.TORCH || supported === B.REDSTONE_TORCH || supported === B.REDSTONE_TORCH_OFF ||
-        supported === B.SAPLING || supported === B.BIRCH_SAPLING) {
-      this.breakBlock(x, y + 1, z, silent);
-    }
     this.growables.delete(`${x},${y},${z}`);
-    if (id === B.LOG || id === B.BIRCH_LOG || id === B.ACACIA_LOG) this.decayLeaves(x, y, z);
+    if (
+      id === B.LOG || id === B.BIRCH_LOG || id === B.ACACIA_LOG ||
+      id === B.SPRUCE_LOG || id === B.DARK_OAK_LOG || id === B.CHERRY_LOG
+    ) this.decayLeaves(x, y, z);
     if (isBed(id)) {
       // Jedno łóżko = jeden przedmiot, niezależnie od tego, którą połowę
       // gracz rozwalił – druga znika razem z nią, jak w wanilii.
@@ -6716,9 +6803,11 @@ export class Game {
       const xp = oreXp(id);
       if (!enchLevel(this.selectedStack(), 'silktouch') && drops.some(drop => drop.id !== id) && xp > 0) this.spawnOrb(x + 0.5, y + 0.4, z + 0.5, xp);
     }
-    // things above that need support
-    const above = this.world.getBlock(x, y + 1, z);
-    if (isBed(above) || RENDER[above] === 1 || RENDER[above] === 6 || above === B.CACTUS || (isDoor(above) && !isDoorTop(above))) this.breakBlock(x, y + 1, z, silent);
+    // 4.47: Cascade support physics to all 6 neighbors (ladders, torches, rails,
+    // carpets, levers, buttons, lanterns, plants, cacti, sugar cane, doors, beds).
+    for (const [nx, ny, nz] of findUnsupportedNeighbors(x, y, z, (bx, by, bz) => this.world.getBlock(bx, by, bz))) {
+      this.breakBlock(nx, ny, nz, silent);
+    }
     this.fallGravity(x, y + 1, z);
     return true;
   }
@@ -6802,6 +6891,12 @@ export class Game {
     // 2.25: po wybuchu sypkie bloki nad wyrwą spadają (wcześniej wisiały).
     for (const key of disturbed) {
       const [dx2, dy2, dz2] = key.split(',').map(Number);
+      if (!this.mobSimulating) {
+        const belowY = dy2 - 1;
+        for (const [nx, ny, nz] of findUnsupportedNeighbors(dx2, belowY, dz2, (bx, by, bz) => this.world.getBlock(bx, by, bz))) {
+          if (this.canModify(nx, nz)) this.breakBlock(nx, ny, nz, true);
+        }
+      }
       this.fallGravity(dx2, dy2, dz2);
     }
     this.spawnSmoke(cx, cy, cz, 40, power * 1.5);
@@ -8062,16 +8157,44 @@ export class Game {
       const p = m.group.position;
       lighting.update(this.world, m.group, p.x, p.y + m.body.h * 0.5, p.z);
     }
+    if (this.blobShadows) {
+      const casters = this.shadowCasters;
+      casters.length = 0;
+      const cp = this.body.pos;
+      const maxD2 = 44 * 44;
+      for (const a of this.remotes.values()) {
+        if (!a.group.visible) continue;
+        const p = a.group.position;
+        if (p.distanceToSquared(cp) > maxD2) continue;
+        casters.push({ x: p.x, y: p.y, z: p.z, radius: 0.48, strength: 1 });
+      }
+      for (const m of this.mobs) {
+        if (!m.group.visible) continue;
+        const p = m.group.position;
+        if (p.distanceToSquared(cp) > maxD2) continue;
+        const rad = Math.max(0.28, Math.min(0.85, m.body.w * 0.68));
+        casters.push({ x: p.x, y: p.y, z: p.z, radius: rad, strength: 0.95 });
+      }
+      for (const d of this.drops) {
+        if (!d.mesh.visible) continue;
+        const p = d.pos;
+        if (p.distanceToSquared(cp) > 22 * 22) continue;
+        casters.push({ x: p.x, y: p.y - 0.14, z: p.z, radius: 0.22, strength: 0.65 });
+      }
+      this.blobShadows.update(this.world, casters, this.isInNether ? 0.45 : this.daylight());
+    }
   }
 
   private updateSky() {
     const nether = this.isInNether;
+    this.biomeField.update(this.world, this.body.pos.x, this.body.pos.z, nether);
     const ang = this.time * Math.PI * 2;
     const sunY = Math.sin(ang);
     const dl = this.daylight();
     const sky = this.skyColor.copy(this.skyNight).lerp(this.skyDay, Math.max(0, Math.min(1, (dl - 0.16) / 0.84)));
-    const sunset = Math.max(0, 1 - Math.abs(sunY) * 4) * (Math.cos(ang) > 0 || sunY > -0.2 ? 1 : 0);
-    sky.lerp(this.skySunset, sunset * 0.45);
+    // Golden-amber horizon glow at both sunrise and sunset (sun crossing the horizon).
+    const sunset = Math.max(0, 1 - Math.abs(sunY - 0.04) * 3.8);
+    sky.lerp(this.skySunset, sunset * 0.52);
     const biome = this.biomeAt();
     const raining = !nether && this.weather === 'rain' && biome !== 'Pustynia';
     if (raining) sky.multiplyScalar(0.62);
@@ -8080,23 +8203,31 @@ export class Game {
     const fog = this.scene.fog as THREE.Fog;
     const eyeBlock = this.world.peekBlock(Math.floor(this.camera.position.x), Math.floor(this.camera.position.y), Math.floor(this.camera.position.z));
     if (nether) {
-      // Nether: stałe, czerwone mrok – bez słońca, chmur i cyklu dnia.
-      fog.color.setRGB(0.23, 0.055, 0.04);
-      fog.near = this.viewDistance() * 0.4;
-      fog.far = this.viewDistance() * 0.95;
+      // Nether: warm crimson-ash atmospheric haze.
+      fog.color.setRGB(0.25, 0.06, 0.042);
+      fog.near = this.viewDistance() * 0.34;
+      fog.far = this.viewDistance() * 0.92;
       this.scene.background = fog.color;
     } else if (isWater(eyeBlock)) {
-      fog.color.setRGB(0.05 * dl, 0.15 * dl, 0.5 * dl);
-      fog.near = 0.1;
-      fog.far = 18;
+      const aqua = biome === 'Bagno' ? [0.06, 0.18, 0.14] : biome === 'Dżungla' || biome === 'Plaża' ? [0.04, 0.22, 0.42] : [0.05, 0.16, 0.48];
+      fog.color.setRGB(aqua[0] * dl, aqua[1] * dl, aqua[2] * dl);
+      fog.near = 0.2;
+      fog.far = 20;
       this.scene.background = fog.color;
     } else if (eyeBlock === B.LAVA) {
-      fog.color.setRGB(0.8, 0.3, 0.05);
+      fog.color.setRGB(0.84, 0.32, 0.05);
       fog.near = 0.1;
       fog.far = 2.5;
       this.scene.background = fog.color;
     } else {
       fog.color.copy(sky);
+      // Subtle atmospheric biome fog tinting during clear daylight.
+      if (!raining && dl > 0.25) {
+        if (biome === 'Pustynia' || biome === 'Sawanna') { fog.color.r = Math.min(1, fog.color.r * 1.06); fog.color.g = Math.min(1, fog.color.g * 1.02); fog.color.b *= 0.91; }
+        else if (biome === 'Bagno') { fog.color.r *= 0.90; fog.color.g *= 0.95; fog.color.b *= 0.86; }
+        else if (biome === 'Tundra' || biome === 'Góry') { fog.color.r *= 0.96; fog.color.g *= 0.99; fog.color.b = Math.min(1, fog.color.b * 1.05); }
+        else if (biome === 'Dżungla') { fog.color.r *= 0.93; fog.color.g = Math.min(1, fog.color.g * 1.03); fog.color.b *= 0.95; }
+      }
       // 2.8.1: w deszczu mgła ciemnieje i lekko sinieje, więc chmury i mgła
       // opowiadają tę samą pogodę.
       const fogMix = raining ? rainFogMix(dl, this.stormBlend) : 0;
@@ -8180,8 +8311,16 @@ export class Game {
       const stormTile = 3400 / 2.2;
       this.clouds.position.set(cp.x, look.altitude, cp.z);
       this.cloudTex.offset.set((cp.x + drift) / baseTile, (-cp.z + drift * 0.35) / baseTile);
-      cloudMat.color.setRGB(look.color[0], look.color[1], look.color[2]);
-      cloudMat.opacity = look.opacity;
+      // Warm sunrise/sunset tint on clouds.
+      const cr = Math.min(1, look.color[0] + sunset * 0.14);
+      const cg = Math.min(1, look.color[1] + sunset * 0.04);
+      const cb = Math.max(0, look.color[2] - sunset * 0.08);
+      cloudMat.color.setRGB(cr, cg, cb);
+      cloudMat.opacity = look.opacity * (this.voxelClouds ? 0.35 : 1);
+      if (this.voxelClouds) {
+        this.voxelClouds.mesh.visible = true;
+        this.voxelClouds.update(cp.x, cp.z, look.altitude - 6, drift, [cr, cg, cb], look.opacity);
+      }
       if (this.stormClouds.visible) {
         this.stormClouds.position.set(cp.x, look.stormAltitude, cp.z);
         // Warstwa burzowa płynie odrobinę wolniej – silny wiatr „pcha” ją
@@ -8190,6 +8329,8 @@ export class Game {
         stormMat.color.setRGB(look.stormColor[0], look.stormColor[1], look.stormColor[2]);
         stormMat.opacity = look.stormOpacity;
       }
+    } else if (this.voxelClouds) {
+      this.voxelClouds.mesh.visible = false;
     }
   }
 
@@ -8293,6 +8434,30 @@ export class Game {
       // 2.19: prośby o teleportację tracą ważność po minucie.
       tpa: this.tpaIn && now - this.tpaIn.at < 60_000 ? { from: this.tpaIn.from, name: this.tpaIn.name } : null,
       tpaSent: this.tpaOut && now - this.tpaOut.at < 60_000 ? { name: this.tpaOut.name } : null,
+      plot: (() => {
+        if (!this.net?.public || this.isInNether || !this.net.plotAt) {
+          this.lastHudPlotKey = '';
+          return null;
+        }
+        const pl = this.net.plotAt(p.x, p.z);
+        if (!pl) {
+          this.lastHudPlotKey = '';
+          return null;
+        }
+        const ownerHash = this.net.plotOwnerHash?.() ?? '';
+        const role: 'owner' | 'trusted' | 'other' =
+          ownerHash && pl.owner === ownerHash ? 'owner' : ownerHash && plotHasMember(pl, ownerHash) ? 'trusted' : 'other';
+        const key = `${pl.cx},${pl.cz}:${pl.title ?? ''}:${pl.name}:${role}`;
+        if (key !== this.lastHudPlotKey) {
+          this.lastHudPlotKey = key;
+        }
+        return {
+          title: plotDisplayTitle(pl),
+          owner: pl.name,
+          role,
+          membersCount: pl.members?.length ?? 0,
+        };
+      })(),
     } as HUDState);
   }
 
@@ -8567,7 +8732,7 @@ export class Game {
       if (d.claimedBy !== this.net?.id) { this.pendingPickups.delete(d.uid); continue; }
       if (!this.pickupReceipts.has(d.uid)) {
         const s = d.stack;
-        const experience=s.id===65535,beforeXp=experience?this.xp.total:0;
+        const experience=s.id===65535,beforeXp=experience?this.xp.total:0,beforeLvl=experience?this.xp.info().level:0;
         if (!experience&&!this.inventory.canAdd(s.id, s.count, s.dur, s.ench, s.name)) continue;
         const before = structuredClone(this.inventory.slots);
         if(experience)this.xp.add(s.count);
@@ -8580,7 +8745,18 @@ export class Game {
           this.pickupReceipts.delete(d.uid);
           continue;
         }
-        Sfx.playPop(); if(!experience)this.notePickup(s.id); this.emitHud();
+        Sfx.playPop();
+        if (experience) {
+          const afterLvl = this.xp.info().level;
+          if (afterLvl > beforeLvl) {
+            Sfx.playLevelUp();
+            this.message(`Poziom doświadczenia: ${afterLvl}!`);
+            if (afterLvl >= 10) this.unlock('xp10');
+          }
+        } else {
+          this.notePickup(s.id);
+        }
+        this.emitHud();
       }
       this.removeSharedDrop(d.uid);
       net.acknowledgeDrop?.(d.uid);
@@ -8670,7 +8846,7 @@ export class Game {
         d.vel.y += ((p.y + 0.6 - d.pos.y) / dist) * dt * 10;
       }
       if (d.shared && reachable && dist < 1.5 &&
-          this.inventory.canAdd(d.id, d.count, d.dur, d.ench, d.name) &&
+          (d.id === 65535 || this.inventory.canAdd(d.id, d.count, d.dur, d.ench, d.name)) &&
           Date.now() - (d.claimAt ?? 0) > 1500) {
         d.claimAt = Date.now();
         const net = this.net, uid = d.shared.uid, dimension = this.isInNether ? 'n' : 'o';
@@ -8891,6 +9067,9 @@ export class Game {
         Sfx.playMusic();
       }
     }
+    // Ambient campfire smoke, torch embers, and Nether ash particles (reads pre-indexed chunk emitters).
+    this.updateAmbientParticles(dt);
+
     // W Netherze nie pada, nie grzmi i nie ma cyklu pogody – tylko pusty szum.
     if (this.isInNether) {
       this.rain.visible = false;
@@ -8931,10 +9110,15 @@ export class Game {
       const textured = !!rainMat.map;
       rainMat.color.setHex(snow ? 0xf4f7ff : textured ? 0xffffff : 0xb7d4ff);
       rainMat.size = textured ? (snow ? 1.5 : 1.1) : snow ? 2.6 : 2.1;
-      const speed = snow ? 4.5 : 16;
+      const speed = snow ? 3.8 : 16;
+      const nowSec = performance.now() * 0.001;
       const cam = this.camera.position;
       for (let i = 0; i < arr.length; i += 3) {
         arr[i + 1] -= speed * dt;
+        if (snow) {
+          arr[i] += Math.sin(nowSec * 1.4 + i) * 1.2 * dt;
+          arr[i + 2] += Math.cos(nowSec * 1.1 + i * 0.7) * 0.9 * dt;
+        }
         if (arr[i + 1] < -2) {
           arr[i] = (Math.random() - 0.5) * 36;
           arr[i + 1] = 12 + Math.random() * 10;
@@ -8943,6 +9127,34 @@ export class Game {
       }
       attr.needsUpdate = true;
       this.rain.position.set(cam.x, cam.y - 4, cam.z);
+      // Rain ground-splash droplets on nearby exposed solid blocks.
+      if (!snow && this.gfx.particleScale > 0.2) {
+        this.rainSplashTimer -= dt;
+        if (this.rainSplashTimer <= 0) {
+          this.rainSplashTimer = 0.08 / Math.max(0.35, this.gfx.particleScale);
+          const sx = Math.floor(cam.x + (Math.random() - 0.5) * 20);
+          const sz = Math.floor(cam.z + (Math.random() - 0.5) * 20);
+          const ch = this.world.chunks.get(World.key(Math.floor(sx / CS), Math.floor(sz / CS)));
+          if (ch) {
+            const lx = ((sx % CS) + CS) % CS, lz = ((sz % CS) + CS) % CS;
+            const sy = ch.heightMap[lz * CS + lx];
+            if (sy > 0 && Math.abs(sy - cam.y) < 16) {
+              const pool = this.particlePool('rain_splash', () => new THREE.MeshBasicMaterial({ color: 0xaad4ff, transparent: true, opacity: 0.7 }), 96);
+              if (pool && pool.list.length < pool.cap) {
+                pool.list.push({
+                  p: new THREE.Vector3(sx + Math.random(), sy + 1.03, sz + Math.random()),
+                  v: new THREE.Vector3((Math.random() - 0.5) * 1.4, 1.4 + Math.random() * 0.9, (Math.random() - 0.5) * 1.4),
+                  size: 0.055,
+                  life: 0,
+                  max: 0.24,
+                  gravity: 14,
+                  grow: 0,
+                });
+              }
+            }
+          }
+        }
+      }
       this.nextBolt -= dt;
       if (this.nextBolt <= 0) {
         this.nextBolt = 9 + Math.random() * 16;
@@ -8953,8 +9165,107 @@ export class Game {
     Sfx.setRain(raining);
   }
 
+  /** Emits gentle campfire smoke, torch embers, lava sparks, and Nether ash from nearby chunk emitters. */
+  private updateAmbientParticles(dt: number) {
+    const scale = this.gfx.particleScale;
+    if (scale <= 0.1 || !this.particlePools) return;
+    this.ambientParticleTimer -= dt;
+    if (this.ambientParticleTimer > 0) return;
+    this.ambientParticleTimer = 0.18;
+    const p = this.body.pos;
+    if (this.isInNether && Math.random() < 0.75 * scale) {
+      const ash = this.particlePool('nether_ash', () => new THREE.MeshBasicMaterial({ color: 0xd8a89a, transparent: true, opacity: 0.55 }), 80);
+      if (ash && ash.list.length < ash.cap) {
+        ash.list.push({
+          p: new THREE.Vector3(p.x + (Math.random() - 0.5) * 24, p.y + (Math.random() - 0.3) * 12, p.z + (Math.random() - 0.5) * 24),
+          v: new THREE.Vector3((Math.random() - 0.5) * 0.6, -0.35 - Math.random() * 0.35, (Math.random() - 0.5) * 0.6),
+          size: 0.05 + Math.random() * 0.04,
+          life: 0,
+          max: 2.2 + Math.random() * 1.5,
+          gravity: 0,
+          grow: 0,
+        });
+      }
+    }
+    const pcx = Math.floor(p.x / CS), pcz = Math.floor(p.z / CS);
+    for (let dz = -1; dz <= 1; dz++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        const ch = this.world.chunks.get(World.key(pcx + dx, pcz + dz));
+        if (!ch || !ch.emitters.length) continue;
+        const ox = ch.cx * CS, oz = ch.cz * CS;
+        // Sample up to 24 emitters per chunk so dense torch grids stay O(1).
+        const step = Math.max(1, Math.ceil(ch.emitters.length / 24));
+        for (let ei = 0; ei < ch.emitters.length; ei += step) {
+          const i = ch.emitters[ei];
+          const id = ch.data[i];
+          const lx = i & 15, lz = (i >> 4) & 15, y = i >> 8;
+          const wx = ox + lx + 0.5, wz = oz + lz + 0.5;
+          const d2 = (wx - p.x) ** 2 + (y - p.y) ** 2 + (wz - p.z) ** 2;
+          if (d2 > 18 * 18) continue;
+          if (id === B.CAMPFIRE) {
+            if (Math.random() < 0.72 * scale) {
+              const smoke = this.particlePool('camp_smoke', () => new THREE.MeshBasicMaterial({ color: 0xbcbcbc, transparent: true, opacity: 0.55 }), 120);
+              if (smoke && smoke.list.length < smoke.cap) {
+                smoke.list.push({
+                  p: new THREE.Vector3(wx + (Math.random() - 0.5) * 0.24, y + 0.65, wz + (Math.random() - 0.5) * 0.24),
+                  v: new THREE.Vector3((Math.random() - 0.5) * 0.18, 1.35 + Math.random() * 0.55, (Math.random() - 0.5) * 0.18),
+                  size: 0.16 + Math.random() * 0.08,
+                  life: 0,
+                  max: 2.2 + Math.random() * 1.4,
+                  gravity: -0.15,
+                  grow: 0.42,
+                });
+              }
+            }
+          } else if (id === B.TORCH || id === B.LANTERN || id === B.SOUL_LANTERN || id === B.FIRE || id === B.SOUL_FIRE) {
+            if (Math.random() < 0.22 * scale) {
+              const soul = id === B.SOUL_LANTERN || id === B.SOUL_FIRE;
+              const pool = this.particlePool(
+                soul ? 'soul_ember' : 'ember',
+                () => new THREE.MeshBasicMaterial({ color: soul ? 0x52e5f5 : 0xff9d3b }),
+                80,
+              );
+              if (pool && pool.list.length < pool.cap) {
+                pool.list.push({
+                  p: new THREE.Vector3(wx + (Math.random() - 0.5) * 0.14, y + (id === B.TORCH ? 0.72 : 0.45), wz + (Math.random() - 0.5) * 0.14),
+                  v: new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.75 + Math.random() * 0.4, (Math.random() - 0.5) * 0.2),
+                  size: 0.055,
+                  life: 0,
+                  max: 0.55 + Math.random() * 0.35,
+                  gravity: -0.2,
+                  grow: 0,
+                });
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  /** Refreshes 3D plot signs, minimap borders, and HUD banner after plot changes or movement. */
+  refreshPlotVisuals(force = false) {
+    if (this.plotSigns && this.net?.public && this.net.allPlots) {
+      this.plotSigns.update(
+        this.homeWorld,
+        this.net.allPlots(),
+        this.net.plotOwnerHash?.() ?? '',
+        !!this.net.city,
+        this.body.pos.x,
+        this.body.pos.z,
+        this.isInNether,
+        force,
+      );
+    }
+    if (force) {
+      this.miniSig = '';
+      this.emitHud();
+    }
+  }
+
   /** Called from the HUD tick so the map stays cheap. */
   refreshMinimap() {
+    this.refreshPlotVisuals(false);
     if (this.showMinimap) this.drawMinimap();
   }
 
@@ -8977,9 +9288,13 @@ export class Game {
       index.set((c.cx + 8192) * 16384 + (c.cz + 8192), c);
       rev = (rev + c.revision * 31 + c.cx * 7 + c.cz * 13) | 0;
     }
-    const sig = `${Math.floor(px * 2)},${Math.floor(pz * 2)},${Math.round(this.yaw * 80)},${rev},${this.currentDimension()},${this.waypoints.length},${this.activeWaypointId ?? '-'}`;
+    const plotCount = this.net?.public && !this.isInNether ? (this.net.allPlots?.().length ?? 0) : 0;
+    const sig = `${Math.floor(px * 2)},${Math.floor(pz * 2)},${Math.round(this.yaw * 80)},${rev},${this.currentDimension()},${this.waypoints.length},${this.activeWaypointId ?? '-'},${plotCount}`;
     if (sig === this.miniSig) return; // nic się nie zmieniło – zostaw stary obraz
     this.miniSig = sig;
+    const showPlots = !!(this.net?.public && !this.isInNether && this.net.plotAt);
+    const ownerHash = showPlots ? (this.net?.plotOwnerHash?.() ?? '') : '';
+    const isCity = !!this.net?.city;
     for (let sy = 0; sy < S; sy++) {
       for (let sx = 0; sx < S; sx++) {
         const ox = (sx - S / 2) * scale;
@@ -8996,6 +9311,26 @@ export class Game {
           const c = AVG_COLOR[id] ?? GREY;
           const shade = 0.62 + (h / CH) * 0.55;
           r = c[0] * shade; g = c[1] * shade; b = c[2] * shade;
+        }
+        if (showPlots) {
+          const pl = this.net!.plotAt!(wx, wz);
+          if (pl) {
+            const pStartX = isCity ? cityPlotStart(pl.cx) : pl.cx * PLOT_SIZE;
+            const pStartZ = isCity ? cityPlotStart(pl.cz) : pl.cz * PLOT_SIZE;
+            const pSize = isCity ? 32 : PLOT_SIZE;
+            const onBorder =
+              wx === pStartX || wx === pStartX + pSize - 1 || wz === pStartZ || wz === pStartZ + pSize - 1;
+            const tint =
+              ownerHash && pl.owner === ownerHash
+                ? [70, 235, 95]
+                : ownerHash && plotHasMember(pl, ownerHash)
+                  ? [75, 225, 245]
+                  : [245, 180, 55];
+            const mix = onBorder ? 0.62 : 0.14;
+            r = r * (1 - mix) + tint[0] * mix;
+            g = g * (1 - mix) + tint[1] * mix;
+            b = b * (1 - mix) + tint[2] * mix;
+          }
         }
         const i = (sy * S + sx) * 4;
         img.data[i] = r; img.data[i + 1] = g; img.data[i + 2] = b; img.data[i + 3] = 255;
@@ -9037,7 +9372,9 @@ export class Game {
     ctx.fillRect(S / 2, S / 2 - 5, 1, 4);
   }
 
-  dispose() {
+  dispose(closeNet = true) {
+    if (this.disposed) return;
+    this.disposed = true;
     this.sharedDisposed=true;
     this.bedItemMat?.dispose();
     this.meshWorker?.dispose();
@@ -9055,12 +9392,15 @@ export class Game {
       if (!w) continue;
       for (const c of w.chunks.values()) for (const m of c.meshes) m.geometry.dispose();
     }
+    for (const id of [...this.remotes.keys()]) this.dropRemote(id);
     for (const m of this.mobs) m.dispose();
     for (const t of this.tnts) (t.mesh.material as THREE.Material).dispose();
     this.tnts = [];
     // 2.19: ostatni zapis postępu, zanim zamkniemy kanał.
-    this.saveProfileNow();
-    this.net?.close('Koniec gry');
+    if (closeNet) {
+      this.saveProfileNow();
+      this.net?.close('Koniec gry');
+    }
     this.net = null;
     for (const a of this.arrows) this.scene.remove(a.mesh);
     this.arrows = [];
@@ -9071,14 +9411,16 @@ export class Game {
       mesh.geometry.dispose();
       if (mesh.material !== this.handMat && !Array.isArray(mesh.material)) mesh.material.dispose();
     }
-    this.handMat.dispose();
     this.orbGeo.dispose();
     this.orbMat.dispose();
     for (const f of this.falling) this.scene.remove(f.mesh);
     this.falling = [];
     this.leafDecay = [];
+    this.growables.clear();
     for (const d of this.drops) this.scene.remove(d.mesh);
     this.drops = [];
+    for (const g of this.dropGeos.values()) g.dispose();
+    this.dropGeos.clear();
     // obiekty odłożone w drugim wymiarze
     for (const st of [this.dimStash.home, this.dimStash.nether]) {
       for (const m of st.mobs) m.dispose();
@@ -9108,6 +9450,34 @@ export class Game {
       this.stormClouds.geometry.dispose();
       (this.stormClouds.material as THREE.Material).dispose();
     }
+    if (this.voxelClouds) {
+      this.scene.remove(this.voxelClouds.mesh);
+      this.voxelClouds.dispose();
+      this.voxelClouds = null;
+    }
+    if (this.blobShadows) {
+      this.scene.remove(this.blobShadows.mesh);
+      this.blobShadows.dispose();
+      this.blobShadows = null;
+    }
+    if (this.plotSigns) {
+      this.scene.remove(this.plotSigns.group);
+      this.plotSigns.dispose();
+      this.plotSigns = null;
+    }
+    const disposeSky = (obj: THREE.Mesh | THREE.Points | undefined) => {
+      if (!obj) return;
+      this.scene.remove(obj);
+      obj.geometry.dispose();
+      const mat = obj.material as THREE.Material & { map?: THREE.Texture | null };
+      if (mat.map instanceof THREE.CanvasTexture) mat.map.dispose();
+      mat.dispose();
+    };
+    disposeSky(this.sun);
+    disposeSky(this.moon);
+    disposeSky(this.stars);
+    disposeSky(this.clouds);
+    disposeSky(this.rain);
     this.stormTex?.dispose();
     this.cloudTex?.dispose();
     this.cloudFadeTex?.dispose();
@@ -9115,8 +9485,10 @@ export class Game {
     this.skyDome?.geometry.dispose();
     if (this.skyDome) (this.skyDome.material as THREE.Material).dispose();
     this.heldField.dispose();
+    this.biomeField.dispose();
     for (const mat of this.materials) mat.dispose();
     this.materials = [];
+    this.atlasTex?.dispose();
     // 2.28: pasmo LOD ma własny materiał (bez tekstur) – zwalniamy je razem
     // ze sceną, inaczej każde wejście do świata zostawiałoby siatki w GPU.
     this.clearLod();

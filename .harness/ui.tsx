@@ -30,6 +30,7 @@ import BrewingScreen from '../src/components/BrewingScreen';
 import ChestScreen from '../src/components/ChestScreen';
 import InventoryScreen from '../src/components/InventoryScreen';
 import ChatScreen from '../src/components/ChatScreen';
+import PlotScreen from '../src/components/PlotScreen';
 import MultiplayerScreen from '../src/components/MultiplayerScreen';
 import { SkinPicker, SkinAvatar, EquippedSkinAvatar, SkinHead } from '../src/components/SkinPicker';
 import { SKINS, DEFAULT_SKIN_ID } from '../src/game/skins';
@@ -1211,6 +1212,65 @@ section('4.4.1: inventory armor preview');
   check('unequipped preview shows the original skin without armor', !empty.includes('data-armor-slot') && empty.includes('Podgląd skórki'));
   const invalid = renderToStaticMarkup(<EquippedSkinAvatar skin="steve" armor={[{ id: I.DIAMOND_CHEST, count: 1 }]} />);
   check('an item in the wrong slot cannot paint a helmet', !invalid.includes('data-armor-slot'));
+}
+
+section('4.4.2: slash chat prefill, HUD plot sign & Java Plot GUI');
+{
+  const slashChat = renderToStaticMarkup(
+    <ChatScreen onSubmit={noop} onClose={noop} initialText="/" playerNames={['Bob', 'Kuba']} onOpenPlots={noop} />,
+  );
+  check('chat opened via slash key prefills "/" in the text input', slashChat.includes('value="/"'));
+  check('chat with prefilled "/" immediately renders command suggestions', slashChat.includes('java-chat-suggestions') && slashChat.includes('/dzialka'));
+  check('chat exposes quick Działki (P) button on public servers', slashChat.includes('Działki (P)'));
+
+  const argChat = renderToStaticMarkup(
+    <ChatScreen onSubmit={noop} onClose={noop} initialText="/dzialka dodaj B" playerNames={['Bob', 'Kuba']} />,
+  );
+  check('chat suggests online player names for /dzialka dodaj', argChat.includes('java-chat-suggestions') && argChat.includes('Bob') && argChat.includes('gracz online'));
+
+  const hudWithPlot = renderToStaticMarkup(
+    <HUD
+      hud={{
+        mode: 'survival', health: 20, maxHealth: 20, hunger: 20, air: 20, maxAir: 20, xp: 0, xpLevel: 0, xpProgress: 0,
+        hotbar: Array(9).fill(null), selected: 0, offhand: null, armor: [null, null, null, null], armorPoints: 0,
+        pos: [20, 65, 35], facing: 'N', time: 6000, day: 1, weather: 'clear', biome: 'Łąka', fps: 60, locked: true,
+        debug: false, messages: [], target: null, heldName: '', heldHint: null, mobHint: null, crafting: false,
+        flying: false, sprinting: false, sneaking: false, underwater: false, onFire: false, hurt: 0, portal: 0,
+        inNether: false, showMinimap: false, lockCooldown: false, showFps: false, drawCalls: 10, waypoint: null,
+        zoom: false, fishing: 'idle', effects: [], tpa: null, tpaSent: null,
+        plot: { title: 'Twierdza Alicji', owner: 'Alice', role: 'trusted', membersCount: 2 },
+      }}
+      icons={{}}
+      chatSettings={DEFAULT_SETTINGS}
+    />,
+  );
+  check('HUD displays custom plot title and owner sign', hudWithPlot.includes('Twierdza Alicji') && hudWithPlot.includes('Właściciel: Alice'));
+  check('HUD displays trusted permission badge and member count', hudWithPlot.includes('Uprawnienia') && hudWithPlot.includes('+2 upr.'));
+
+  const alice = 'a'.repeat(64);
+  const bob = 'b'.repeat(64);
+  const fakeGame = {
+    body: { pos: { x: 20, y: 65, z: 35, set: noop }, vel: { set: noop } },
+    isInNether: false,
+    world: { heightAt: () => 64 },
+    net: {
+      public: true,
+      city: false,
+      name: 'Alice',
+      players: [{ id: '1', name: 'Alice', self: true, skin: 'steve' }, { id: '2', name: 'Bob', skin: 'alex' }],
+      plotOwnerHash: () => alice,
+      allPlots: () => [{ cx: 1, cz: 2, owner: alice, name: 'Alice', title: 'Twierdza Alicji', members: [{ hash: bob, name: 'Bob' }] }],
+      plotAt: () => ({ cx: 1, cz: 2, owner: alice, name: 'Alice', title: 'Twierdza Alicji', members: [{ hash: bob, name: 'Bob' }] }),
+      plotAction: async () => ({ ok: true, message: 'OK' }),
+    },
+    refreshPlotVisuals: noop,
+    addWaypoint: () => null,
+    setActiveWaypoint: noop,
+    emitHud: noop,
+  } as any;
+  const plotGui = renderToStaticMarkup(<PlotScreen game={fakeGame} onClose={noop} />);
+  check('Java Plot GUI renders authentic JavaPage and tabs', plotGui.includes('Ta działka') && plotGui.includes('Uprawnienia') && plotGui.includes('Lista (1)'));
+  check('Java Plot GUI renders custom plot title, owner, rename and trusted list', plotGui.includes('Twierdza Alicji') && plotGui.includes('Właściciel: Alice') && plotGui.includes('Zapisz nazwę') && plotGui.includes('Bob'));
 }
 
 // =================================================================== report

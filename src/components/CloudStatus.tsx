@@ -27,7 +27,9 @@ export default function CloudStatus({ onAccount, playing }: { onAccount: () => v
       {(state.phase === 'error' || state.phase === 'conflict') && state.owner && <button className="underline" onClick={download}>Pobierz kopię lokalną</button>}
       {state.phase === 'conflict' && <button className="underline text-amber-200" onClick={() => void resolve()}>Zachowaj kopię i wczytaj chmurę</button>}
       {state.owner && recovery(state.owner) && <button className="underline" onClick={() => {
-        const blob = new Blob([recovery(state.owner!)!], { type: 'application/json' }); const href = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = href; a.download = 'minecraft-kopia-konfliktu.json'; a.click(); setTimeout(() => URL.revokeObjectURL(href), 1000);
+        const data = recovery(state.owner!);
+        if (!data) return;
+        const blob = new Blob([data], { type: 'application/json' }); const href = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = href; a.download = 'minecraft-kopia-konfliktu.json'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(href), 1000);
       }}>Kopia wcześniejszego konfliktu</button>}
     </div>}
   </aside>;

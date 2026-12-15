@@ -1,4 +1,6 @@
 import { heldFieldGLSL } from './heldLightField';
+import type { BiomeFieldUniforms } from './biomeMap';
+import { T } from './blocks';
 import * as THREE from 'three';
 
 /**
@@ -103,9 +105,10 @@ export interface SunState {
 export function patchChunkMaterial(
   mat: THREE.MeshBasicMaterial,
   uDay: { value: number },
-  opts: { heldField?: THREE.DataTexture; water?: boolean; fire?: boolean; time?: { value: number }; held?: HeldLightState; remoteLights?: THREE.Vector4[]; sun?: SunState; brightness?: { value: number } } = {}
+  opts: { heldField?: THREE.DataTexture; biome?: BiomeFieldUniforms; atlasRows?: number; water?: boolean; fire?: boolean; time?: { value: number }; held?: HeldLightState; remoteLights?: THREE.Vector4[]; sun?: SunState; brightness?: { value: number } } = {}
 ) {
   const water = !!opts.water, fire = !!opts.fire;
+  const atlasRows = opts.atlasRows ?? 16;
   const uTime = opts.time ?? { value: 0 };
   const heldPos = opts.held?.pos ?? new THREE.Vector3(0, -1000, 0);
   const uHeldStrength = { value: 0 };
@@ -123,6 +126,11 @@ export function patchChunkMaterial(
   mat.customProgramCacheKey = () => (opts.heldField ? 'voxel-held-1-' : '') + (water ? 'blockcraft-light-10-water' : fire ? 'blockcraft-light-9-fire' : 'blockcraft-light-8');
   mat.onBeforeCompile = (shader) => {
     if (opts.heldField) shader.uniforms.uHeldField = { value: opts.heldField };
+    if (opts.biome) {
+      shader.uniforms.uBiomeTex = { value: water ? opts.biome.water : opts.biome.foliage };
+      shader.uniforms.uBiomeBounds = { value: opts.biome.bounds };
+      shader.uniforms.uBiomeOn = opts.biome.enabled;
+    }
     shader.uniforms.uBrightness = uBrightness;
     shader.uniforms.uDay = uDay;
     shader.uniforms.uRemoteLights = { value: opts.remoteLights ?? Array.from({ length: 4 }, () => new THREE.Vector4(0, -1000, 0, 0)) };
@@ -165,6 +173,7 @@ uniform float uSun;
 varying float vBlock;
 varying float vFace;
 varying vec3 vWorldPos;
+${opts.biome ? 'uniform sampler2D uBiomeTex;\nuniform vec3 uBiomeBounds;\nuniform float uBiomeOn;' : ''}
 
 // 2.8.2: numer ściany (0..5) → jej normalna. Bez tablic, żeby działało
 // na każdym sterowniku (WebGL1 i WebGL2).
@@ -219,7 +228,24 @@ vec3 faceNormal(float f) {
 		float baseLight = min(lit + ${AMBIENT.toFixed(3)} + moon, 2.4);
         float low = clamp(baseLight, 0.0, 1.0);
         float gammaLight = baseLight + ((1.0 - pow(1.0 - low, 4.0)) - low) * clamp(uBrightness, 0.0, 1.0);
-        vec3 lightColor = tint * gammaLight;
+        vec3 biomeTint = vec3(1.0);
+        ${opts.biome ? (water ? `
+        if (uBiomeOn > 0.5) {
+          vec2 buv = clamp((vWorldPos.xz - uBiomeBounds.xy) * uBiomeBounds.z, vec2(0.008), vec2(0.992));
+          biomeTint = texture2D(uBiomeTex, buv).rgb * 2.0;
+        }` : `
+        #ifdef USE_MAP
+        if (uBiomeOn > 0.5) {
+          float bCol = floor(clamp(vMapUv.x, 0.0, 0.9999) * 16.0);
+          float bRow = floor(clamp(1.0 - vMapUv.y, 0.0, 0.9999) * ${atlasRows.toFixed(1)});
+          float bTile = bRow * 16.0 + bCol;
+          if (abs(bTile - ${T.grass_top.toFixed(1)}) < 0.5 || abs(bTile - ${T.leaves.toFixed(1)}) < 0.5 || abs(bTile - ${T.tallgrass.toFixed(1)}) < 0.5 || abs(bTile - ${T.birch_leaves.toFixed(1)}) < 0.5 || abs(bTile - ${T.acacia_leaves.toFixed(1)}) < 0.5 || abs(bTile - ${T.jungle_leaves.toFixed(1)}) < 0.5) {
+            vec2 buv = clamp((vWorldPos.xz - uBiomeBounds.xy) * uBiomeBounds.z, vec2(0.008), vec2(0.992));
+            biomeTint = texture2D(uBiomeTex, buv).rgb * 2.0;
+          }
+        }
+        #endif`) : ''}
+        vec3 lightColor = tint * gammaLight * biomeTint;
 		diffuseColor.rgb *= lightColor;
 	}`
       );

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import GameView from './components/GameView';
 import { type WorldCard, type WorldType } from './components/Menus';
 import { JavaMainMenu as MainMenu } from './components/JavaMenus';
@@ -77,14 +77,26 @@ export default function App() {
   const [shared, setShared] = useState(readSharedWorld);
   const [multiplayer, setMultiplayer] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
+  const [banner, setBanner] = useState<string | null>(null);
+  const enteringRef = useRef(false);
   const closeAccount = useCallback(() => setAccountOpen(false), []);
   useEffect(() => startAccountWorlds(() => { setSession(null); setMultiplayer(false); }, () => setSaves(cards())), []);
   useEffect(() => {
-    const disconnected = () => { setSession(null); setMultiplayer(false); window.alert('Utracono potwierdzenie sesji multiplayer. Połącz się ponownie. Kopia profilu pozostaje na urządzeniu.'); };
+    const disconnected = () => {
+      setSession(null);
+      setMultiplayer(false);
+      setBanner('Utracono potwierdzenie sesji multiplayer. Połącz się ponownie. Kopia profilu pozostaje na urządzeniu.');
+    };
     window.addEventListener('mconline-server-disconnected', disconnected);
     return () => window.removeEventListener('mconline-server-disconnected', disconnected);
   }, []);
   const status = (playing = false) => <CloudStatus playing={playing} onAccount={() => setAccountOpen(true)} />;
+  const alertBanner = banner ? (
+    <div role="alert" className="fixed left-1/2 top-3 z-[70] flex max-w-[min(520px,calc(100vw-24px))] -translate-x-1/2 items-center gap-3 border-2 border-amber-400/70 bg-black/90 px-4 py-2 text-xs text-amber-100 shadow-lg">
+      <span>{banner}</span>
+      <button type="button" className="shrink-0 underline" onClick={() => setBanner(null)}>Zamknij</button>
+    </div>
+  ) : null;
 
   useEffect(() => {
     const resumeAccount = () => { if (shouldOpenAccountOnReturn(window)) setAccountOpen(true); };
@@ -93,6 +105,7 @@ export default function App() {
   }, []);
   const startMultiplayer = (s: NetStart) => {
     setMultiplayer(false);
+    setBanner(null);
     try {
       window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     } catch {
@@ -113,41 +126,61 @@ export default function App() {
 
   /** 2.24: wspólne wejście do świata dla launchera i klasycznego menu. */
   const playWorld = async (id: string) => {
-    const owner = cloudState().owner;
-    if (owner) await refreshCloud();
-    if (!cloudPlayable() || owner !== cloudState().owner) { window.alert('Poczekaj na potwierdzenie synchronizacji lub rozwiąż konflikt w menu.'); return; }
-    registerSaveTarget(id);
-    const s = loadSaves().find((w) => w.id === id);
-    if (!s) return;
-    const save = asSave(s);
-    setSession({
-      seed: save.seed,
-      mode: save.mode ?? 'survival',
-      save,
-      id: Date.now(),
-      worldId: save.id || id,
-      worldName: save.name || 'Świat',
-      worldType: save.worldType === 'flat' ? 'flat' : 'normal',
-    });
+    if (enteringRef.current) return;
+    enteringRef.current = true;
+    try {
+      const owner = cloudState().owner;
+      if (owner) await refreshCloud();
+      if (!cloudPlayable() || owner !== cloudState().owner) {
+        setBanner('Poczekaj na potwierdzenie synchronizacji lub rozwiąż konflikt w menu.');
+        return;
+      }
+      registerSaveTarget(id);
+      const s = loadSaves().find((w) => w.id === id);
+      if (!s) return;
+      const save = asSave(s);
+      setBanner(null);
+      setSession({
+        seed: save.seed,
+        mode: save.mode ?? 'survival',
+        save,
+        id: Date.now(),
+        worldId: save.id || id,
+        worldName: save.name || 'Świat',
+        worldType: save.worldType === 'flat' ? 'flat' : 'normal',
+      });
+    } finally {
+      enteringRef.current = false;
+    }
   };
 
   /** 2.24: nowy świat z launchera albo z klasycznego menu. */
   const newWorld = async (seed: number, mode: GameMode, name: string, worldType: WorldType) => {
-    const owner = cloudState().owner;
-    if (owner) await refreshCloud();
-    if (!cloudPlayable() || owner !== cloudState().owner) { window.alert('Poczekaj na potwierdzenie konta i synchronizacji lub kontynuuj jako gość po rozłączeniu projektu.'); return; }
-    if (loadSaves().length >= MAX_SAVES) {
-      window.alert(`Możesz mieć najwyżej ${MAX_SAVES} światów. Usuń jeden, żeby utworzyć nowy.`);
-      return;
-    }
+    if (enteringRef.current) return;
+    enteringRef.current = true;
     try {
-      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
-    } catch {
-      /* ignore */
+      const owner = cloudState().owner;
+      if (owner) await refreshCloud();
+      if (!cloudPlayable() || owner !== cloudState().owner) {
+        setBanner('Poczekaj na potwierdzenie konta i synchronizacji lub kontynuuj jako gość po rozłączeniu projektu.');
+        return;
+      }
+      if (loadSaves().length >= MAX_SAVES) {
+        setBanner(`Możesz mieć najwyżej ${MAX_SAVES} światów. Usuń jeden, żeby utworzyć nowy.`);
+        return;
+      }
+      try {
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+      } catch {
+        /* ignore */
+      }
+      setShared({ seed: null, mode: null });
+      setBanner(null);
+      const worldId = newSaveId(); registerSaveTarget(worldId);
+      setSession({ seed, mode, id: Date.now(), worldId, worldName: name, worldType });
+    } finally {
+      enteringRef.current = false;
     }
-    setShared({ seed: null, mode: null });
-    const worldId = newSaveId(); registerSaveTarget(worldId);
-    setSession({ seed, mode, id: Date.now(), worldId, worldName: name, worldType });
   };
 
   if (session) {
@@ -165,7 +198,8 @@ export default function App() {
         net={session.net}
         onQuit={() => {
           setSession(null);
-          setTimeout(() => { void refreshCloud().then(refresh); }, 50);
+          refresh();
+          void refreshCloud().then(refresh);
         }}
       />
       </>
@@ -178,6 +212,7 @@ export default function App() {
         <div className="relative min-h-0 w-full flex-1">
           <MultiplayerScreen onStart={startMultiplayer} onClose={() => setMultiplayer(false)} onAccount={() => setAccountOpen(true)} />
           {status()}
+          {alertBanner}
           {accountOpen && <CommunityAccount onClose={closeAccount} />}
         </div>
       </div>
@@ -189,6 +224,7 @@ export default function App() {
     <div className="flex h-full w-full flex-col">
       <div className="relative min-h-0 w-full flex-1">
         {status()}
+        {alertBanner}
         <MainMenu
           onAccount={() => setAccountOpen(true)}
           onMultiplayer={() => setMultiplayer(true)}

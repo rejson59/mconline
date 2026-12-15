@@ -55,6 +55,26 @@ export const T = {
   // 2.29: łóżko 1:1 – siedem brakujących ścian z modelu `template_bed_*`.
   bed_head_north: 168, bed_head_east: 169, bed_head_west: 170,
   bed_foot_up: 171, bed_foot_east: 172, bed_foot_west: 173, bed_foot_south: 174,
+  // 4.46: Expanded 16×32 atlas (rows 16–31, tiles 256–511; 0–255 untouched).
+  spruce_side: 256, spruce_top: 257, spruce_planks: 258,
+  birch_planks: 259,
+  dark_oak_side: 260, dark_oak_top: 261, dark_oak_planks: 262,
+  cherry_side: 263, cherry_top: 264, cherry_planks: 265, cherry_leaves: 266,
+  bamboo_planks: 267,
+  crimson_planks: 268, warped_planks: 269,
+  deepslate_side: 270, deepslate_top: 271, cobbled_deepslate: 272, deepslate_bricks: 273, deepslate_tiles: 274,
+  polished_andesite: 275, polished_diorite: 276, polished_granite: 277,
+  polished_blackstone_bricks: 278, mud_bricks: 279,
+  prismarine: 280, prismarine_bricks: 281, sea_lantern: 282,
+  cut_copper: 283, exposed_copper: 284, oxidized_copper: 285,
+  chiseled_stone_bricks: 286, cracked_stone_bricks: 287, smooth_stone: 288,
+  concrete_orange: 289, concrete_magenta: 290, concrete_light_blue: 291, concrete_lime: 292,
+  concrete_pink: 293, concrete_gray: 294, concrete_cyan: 295, concrete_purple: 296, concrete_brown: 297,
+  stained_glass_white: 298, stained_glass_blue: 299, stained_glass_red: 300,
+  stained_glass_yellow: 301, stained_glass_lime: 302, stained_glass_purple: 303,
+  soul_lantern: 304,
+  barrel_top: 305, barrel_side: 306, barrel_bottom: 307,
+  moss_block: 308, calcite: 309, tuff: 310, copper_block: 311,
 } as const;
 
 export const B = {
@@ -154,6 +174,24 @@ export const B = {
   TRAP_TOP_N: 507, TRAP_TOP_E: 508, TRAP_TOP_S: 509, TRAP_TOP_W: 510,
   TRAP_OPEN_BOTTOM_N: 511, TRAP_OPEN_BOTTOM_E: 512, TRAP_OPEN_BOTTOM_S: 513, TRAP_OPEN_BOTTOM_W: 514,
   TRAP_OPEN_TOP_N: 515, TRAP_OPEN_TOP_E: 516, TRAP_OPEN_TOP_S: 517, TRAP_OPEN_TOP_W: 518,
+  // 4.46: Expanded building palette (append-only IDs 519–572, below item range 600+).
+  SPRUCE_LOG: 519, SPRUCE_PLANKS: 520, BIRCH_PLANKS: 521,
+  DARK_OAK_LOG: 522, DARK_OAK_PLANKS: 523,
+  CHERRY_LOG: 524, CHERRY_PLANKS: 525, CHERRY_LEAVES: 526,
+  BAMBOO_PLANKS: 527, CRIMSON_PLANKS: 528, WARPED_PLANKS: 529,
+  DEEPSLATE: 530, COBBLED_DEEPSLATE: 531, DEEPSLATE_BRICKS: 532, DEEPSLATE_TILES: 533,
+  POLISHED_ANDESITE: 534, POLISHED_DIORITE: 535, POLISHED_GRANITE: 536,
+  POLISHED_BLACKSTONE_BRICKS: 537, MUD_BRICKS: 538,
+  PRISMARINE: 539, PRISMARINE_BRICKS: 540, SEA_LANTERN: 541,
+  CUT_COPPER: 542, EXPOSED_COPPER: 543, OXIDIZED_COPPER: 544,
+  CHISELED_STONE_BRICKS: 545, CRACKED_STONE_BRICKS: 546, SMOOTH_STONE: 547,
+  CONCRETE_ORANGE: 548, CONCRETE_MAGENTA: 549, CONCRETE_LIGHT_BLUE: 550, CONCRETE_LIME: 551,
+  CONCRETE_PINK: 552, CONCRETE_GRAY: 553, CONCRETE_CYAN: 554, CONCRETE_PURPLE: 555, CONCRETE_BROWN: 556,
+  WHITE_STAINED_GLASS: 557, BLUE_STAINED_GLASS: 558, RED_STAINED_GLASS: 559,
+  YELLOW_STAINED_GLASS: 560, LIME_STAINED_GLASS: 561, PURPLE_STAINED_GLASS: 562,
+  SOUL_LANTERN: 563, BARREL: 564, MOSS_BLOCK: 565, CALCITE: 566, TUFF: 567,
+  WHITE_CARPET: 568, RED_CARPET: 569, BLUE_CARPET: 570, GREEN_CARPET: 571, YELLOW_CARPET: 572,
+  COPPER_BLOCK: 573,
 } as const;
 
 export type RenderType =
@@ -451,6 +489,62 @@ def(B.ACACIA_LOG, 'Pień akacji', [T.acacia_top, T.acacia_top, T.acacia_side], {
 def(B.ACACIA_LEAVES, 'Liście akacji', T.acacia_leaves, { opaque: true, layer: 1, hardness: 0.2, drop: -1, sound: 'grass' });
 def(B.JUNGLE_LEAVES, 'Gęste liście tropikalne', T.jungle_leaves, { opaque: true, layer: 1, hardness: 0.2, drop: -1, sound: 'grass' });
 def(B.LILY_PAD, 'Lilia wodna', T.lily_pad, { solid: false, opaque: false, layer: 1, render: 'lily', hardness: 0, sound: 'grass' });
+// 4.46: Expanded building palette (519–572).
+def(B.SPRUCE_LOG, 'Świerkowy pień', [T.spruce_top, T.spruce_top, T.spruce_side], { hardness: 2, sound: 'wood' });
+def(B.SPRUCE_PLANKS, 'Świerkowe deski', T.spruce_planks, { hardness: 2, sound: 'wood' });
+def(B.BIRCH_PLANKS, 'Brzozowe deski', T.birch_planks, { hardness: 2, sound: 'wood' });
+def(B.DARK_OAK_LOG, 'Pień ciemnego dębu', [T.dark_oak_top, T.dark_oak_top, T.dark_oak_side], { hardness: 2, sound: 'wood' });
+def(B.DARK_OAK_PLANKS, 'Deski ciemnego dębu', T.dark_oak_planks, { hardness: 2, sound: 'wood' });
+def(B.CHERRY_LOG, 'Wiśniowy pień', [T.cherry_top, T.cherry_top, T.cherry_side], { hardness: 2, sound: 'wood' });
+def(B.CHERRY_PLANKS, 'Wiśniowe deski', T.cherry_planks, { hardness: 2, sound: 'wood' });
+def(B.CHERRY_LEAVES, 'Wiśniowe liście', T.cherry_leaves, { opaque: true, layer: 1, hardness: 0.2, drop: -1, sound: 'grass' });
+def(B.BAMBOO_PLANKS, 'Bambusowe deski', T.bamboo_planks, { hardness: 2, sound: 'wood' });
+def(B.CRIMSON_PLANKS, 'Szkarłatne deski', T.crimson_planks, { hardness: 2, sound: 'wood' });
+def(B.WARPED_PLANKS, 'Spaczowe deski', T.warped_planks, { hardness: 2, sound: 'wood' });
+def(B.DEEPSLATE, 'Łupek', [T.deepslate_top, T.deepslate_top, T.deepslate_side], { hardness: 3, drop: B.COBBLED_DEEPSLATE });
+def(B.COBBLED_DEEPSLATE, 'Brukowany łupek', T.cobbled_deepslate, { hardness: 3.5 });
+def(B.DEEPSLATE_BRICKS, 'Cegły z łupku', T.deepslate_bricks, { hardness: 3.5 });
+def(B.DEEPSLATE_TILES, 'Płytki z łupku', T.deepslate_tiles, { hardness: 3.5 });
+def(B.POLISHED_ANDESITE, 'Polerowany andezyt', T.polished_andesite, { hardness: 1.5 });
+def(B.POLISHED_DIORITE, 'Polerowany dioryt', T.polished_diorite, { hardness: 1.5 });
+def(B.POLISHED_GRANITE, 'Polerowany granit', T.polished_granite, { hardness: 1.5 });
+def(B.POLISHED_BLACKSTONE_BRICKS, 'Polerowane cegły z czernitu', T.polished_blackstone_bricks, { hardness: 1.5 });
+def(B.MUD_BRICKS, 'Cegły z błota', T.mud_bricks, { hardness: 1.5 });
+def(B.PRISMARINE, 'Pryzmaryn', T.prismarine, { hardness: 1.5 });
+def(B.PRISMARINE_BRICKS, 'Pryzmarynowe cegły', T.prismarine_bricks, { hardness: 1.5 });
+def(B.SEA_LANTERN, 'Latarnia morska', T.sea_lantern, { hardness: 0.3, sound: 'glass' });
+def(B.CUT_COPPER, 'Rzeźbiona miedź', T.cut_copper, { hardness: 3, sound: 'metal' });
+def(B.EXPOSED_COPPER, 'Zwietrzała miedź', T.exposed_copper, { hardness: 3, sound: 'metal' });
+def(B.OXIDIZED_COPPER, 'Utleniona miedź', T.oxidized_copper, { hardness: 3, sound: 'metal' });
+def(B.CHISELED_STONE_BRICKS, 'Rzeźbione kamienne cegły', T.chiseled_stone_bricks, { hardness: 1.5 });
+def(B.CRACKED_STONE_BRICKS, 'Popękane kamienne cegły', T.cracked_stone_bricks, { hardness: 1.5 });
+def(B.SMOOTH_STONE, 'Gładki kamień', T.smooth_stone, { hardness: 2 });
+def(B.CONCRETE_ORANGE, 'Pomarańczowy beton', T.concrete_orange, { hardness: 1.8 });
+def(B.CONCRETE_MAGENTA, 'Karmazynowy beton', T.concrete_magenta, { hardness: 1.8 });
+def(B.CONCRETE_LIGHT_BLUE, 'Jasnoniebieski beton', T.concrete_light_blue, { hardness: 1.8 });
+def(B.CONCRETE_LIME, 'Jasnozielony beton', T.concrete_lime, { hardness: 1.8 });
+def(B.CONCRETE_PINK, 'Różowy beton', T.concrete_pink, { hardness: 1.8 });
+def(B.CONCRETE_GRAY, 'Szary beton', T.concrete_gray, { hardness: 1.8 });
+def(B.CONCRETE_CYAN, 'Błękitny beton', T.concrete_cyan, { hardness: 1.8 });
+def(B.CONCRETE_PURPLE, 'Fioletowy beton', T.concrete_purple, { hardness: 1.8 });
+def(B.CONCRETE_BROWN, 'Brązowy beton', T.concrete_brown, { hardness: 1.8 });
+def(B.WHITE_STAINED_GLASS, 'Białe barwione szkło', T.stained_glass_white, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
+def(B.BLUE_STAINED_GLASS, 'Niebieskie barwione szkło', T.stained_glass_blue, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
+def(B.RED_STAINED_GLASS, 'Czerwone barwione szkło', T.stained_glass_red, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
+def(B.YELLOW_STAINED_GLASS, 'Żółte barwione szkło', T.stained_glass_yellow, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
+def(B.LIME_STAINED_GLASS, 'Zielone barwione szkło', T.stained_glass_lime, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
+def(B.PURPLE_STAINED_GLASS, 'Fioletowe barwione szkło', T.stained_glass_purple, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
+def(B.SOUL_LANTERN, 'Latarnia dusz', T.soul_lantern, { solid: false, opaque: false, layer: 1, render: 'lantern', hardness: 3.5, sound: 'metal' });
+def(B.BARREL, 'Beczka', [T.barrel_top, T.barrel_bottom, T.barrel_side], { hardness: 2.5, sound: 'wood' });
+def(B.MOSS_BLOCK, 'Blok mchu', T.moss_block, { hardness: 0.1, sound: 'grass' });
+def(B.CALCITE, 'Kalcyt', T.calcite, { hardness: 0.75 });
+def(B.TUFF, 'Tuf', T.tuff, { hardness: 1.5 });
+def(B.WHITE_CARPET, 'Biały dywan', T.wool_white, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
+def(B.RED_CARPET, 'Czerwony dywan', T.wool_red, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
+def(B.BLUE_CARPET, 'Niebieski dywan', T.wool_blue, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
+def(B.GREEN_CARPET, 'Zielony dywan', T.wool_green, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
+def(B.YELLOW_CARPET, 'Żółty dywan', T.wool_yellow, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
+def(B.COPPER_BLOCK, 'Blok miedzi', T.copper_block, { hardness: 3, sound: 'metal' });
 
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;
@@ -483,7 +577,7 @@ for (const d of defs) {
   if (!d) continue;
   IS_SOLID[d.id] = d.solid ? 1 : 0;
   IS_OPAQUE[d.id] = d.opaque ? 1 : 0;
-  IS_LEAFY[d.id] = d.id === B.LEAVES || d.id === B.BIRCH_LEAVES || d.id === B.ACACIA_LEAVES || d.id === B.JUNGLE_LEAVES ? 1 : 0;
+  IS_LEAFY[d.id] = d.id === B.LEAVES || d.id === B.BIRCH_LEAVES || d.id === B.ACACIA_LEAVES || d.id === B.JUNGLE_LEAVES || d.id === B.CHERRY_LEAVES ? 1 : 0;
   OCCLUDES[d.id] = d.opaque && IS_LEAFY[d.id] === 0 ? 1 : 0;
   LAYER[d.id] = d.layer;
   if (d.render === 'cube') RENDER[d.id] = 0;
@@ -518,6 +612,8 @@ EMIT[B.CAMPFIRE] = 15;
 EMIT[B.FIRE] = 15;
 EMIT[B.SOUL_FIRE] = 10;
 EMIT[B.LANTERN] = 15;
+EMIT[B.SOUL_LANTERN] = 10;
+EMIT[B.SEA_LANTERN] = 15;
 EMIT[B.REDSTONE_TORCH] = 7;
 EMIT[B.REDSTONE_BLOCK] = 0;
 EMIT[B.REDSTONE_LAMP_ON] = 15;
@@ -575,6 +671,7 @@ function collisionFor(d: BlockDef): Float32Array | null {
   }
   if (d.id === B.FARMLAND || d.id === B.FARMLAND_WET) return new Float32Array([0, 0, 0, 1, 0.9375, 1]);
   if (d.id === B.CAMPFIRE || d.id === B.CAMPFIRE_OFF) return new Float32Array([0, 0, 0, 1, 0.4375, 1]);
+  if (isCarpet(d.id)) return new Float32Array([0, 0, 0, 1, 1 / 16, 1]);
   if (isDoor(d.id)) {
     // 2.29: drzwi to płyta 3/16 przy krawędzi – zamknięta po stronie
     // przeciwnej do `facing`, otwarta obrócona o 90° wokół zawiasu.
@@ -607,7 +704,13 @@ export function collisionBoxes(id: number): Float32Array | null {
 
 /** N/E/S/W connection bits. Only full cubes, glass and other panes join. */
 export function paneConnects(id: number): boolean {
-  return id === B.GLASS_PANE || id === B.GLASS || (!!CULLS[id] && !IS_LEAFY[id]);
+  return id === B.GLASS_PANE || id === B.GLASS || isStainedGlass(id) || (!!CULLS[id] && !IS_LEAFY[id]);
+}
+export function isCarpet(id: number): boolean {
+  return id >= B.WHITE_CARPET && id <= B.YELLOW_CARPET;
+}
+export function isStainedGlass(id: number): boolean {
+  return id >= B.WHITE_STAINED_GLASS && id <= B.PURPLE_STAINED_GLASS;
 }
 const PANE_BOXES: Float32Array[] = [];
 export function paneBoxes(mask: number): Float32Array {

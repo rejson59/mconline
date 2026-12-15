@@ -167,7 +167,11 @@ import {
 import { lightFactor, heldFalloff, patchChunkMaterial, HELD_POWER, HELD_RANGE, AMBIENT } from '../src/game/lighting';
 import { cloudLook, rainFogMix } from '../src/game/sky';
 import { treeShape, trunkHeight, treeKindForBiome, type TreeKind } from '../src/game/trees';
-import { densifyTileData, TILE as ATLAS_TILE, ATLAS_TILES, ATLAS_SIZE } from '../src/game/textures';
+import { densifyTileData, TILE as ATLAS_TILE, ATLAS_TILES, ATLAS_ROWS, ATLAS_SIZE } from '../src/game/textures';
+import { isBlockSupported, findUnsupportedNeighbors } from '../src/game/support';
+import { BlobShadowSystem, findShadowSurface } from '../src/game/shadows';
+import { VoxelCloudLayer } from '../src/game/clouds3d';
+import { BiomeTintField } from '../src/game/biomeMap';
 import { COMMANDS, COMMAND_CATEGORIES, commandByName, searchCommands, applyCommandSuggestion } from '../src/game/commands';
 import { cleanStacks, isPlayerId, loadPlayerId, profileRow, sanitizeProfile, spreadSpawn, PROFILE_TABLE } from '../src/game/profile';
 import { filterRecipes } from '../src/utils/recipeSearch';
@@ -389,8 +393,15 @@ section('blocks: definitions and helpers');
   check('torch has its own slim model', RENDER[B.TORCH] === 10);
   check('grass is a cube', RENDER[B.GRASS] === 0);
   check('tiles are inside the atlas', (() => {
-    for (const d of BLOCKS) if (d && tileFor(d.id, 0) >= 256) return false;
+    for (const d of BLOCKS) if (d && tileFor(d.id, 0) >= ATLAS_TILES * ATLAS_ROWS) return false;
     return true;
+  })());
+  check('expanded 16x32 blocks have valid collision, light and categories', (() => {
+    const carpet = collisionBoxes(B.RED_CARPET);
+    return !!carpet && carpet.length === 6 && Math.abs(carpet[4] - 1 / 16) < 1e-6 &&
+      EMIT[B.SOUL_LANTERN] === 10 && EMIT[B.SEA_LANTERN] === 15 &&
+      !CULLS[B.BLUE_STAINED_GLASS] && BLOCKS[B.BLUE_STAINED_GLASS]?.layer === 2 &&
+      tileFor(B.COPPER_BLOCK, 0) === T.copper_block && T.copper_block >= 256;
   })());
   eq('door facing round trip', doorFacing(B.DOOR_N), 0);
   check('door top detection', isDoorTop(B.DOOR_UN) && !isDoorTop(B.DOOR_N));
@@ -2628,7 +2639,7 @@ section('2.3: anvil rules');
 
   // przemianowanie
   eq('names are trimmed', cleanItemName('  Miecz   Wędrowca  '), 'Miecz Wędrowca');
-  eq('control characters never reach a name', cleanItemName('Kilof zła'), 'Kilof zła');
+  eq('control characters never reach a name', cleanItemName('Kilof\x07\x00zła'), 'Kilof zła');
   eq('a long name is cut to 28 characters', cleanItemName('x'.repeat(60)).length, 28);
   const rename = anvilResult({ id: I.IRON_SWORD, count: 1, dur: 100 }, null, 'Żelazny miec');
   eq('renaming produces the item', rename.out?.name, 'Żelazny miec');
@@ -10148,6 +10159,144 @@ section('4.28.3: honey bottles, torch gravity, shared light and discard grace');
   check('compact house doorway audit covers all four entrance orientations', faces.size === 4 && checkedHomes > 20);
   eq('beds and furniture never block compact house entrances', blockedDoors, 0);
 
+}
+
+section('4.47: visual upgrades, 16x32 atlas and block support physics');
+{
+  // Etap B: shadows, 3D clouds, GPU biome field
+  const w = new World(447, true);
+  w.getChunk(0, 0);
+  w.setBlock(6, 70, 6, B.STONE);
+  w.setBlock(6, 71, 6, B.AIR);
+  w.setBlock(6, 72, 6, B.AIR);
+  eq('shadow surface finds top of stone block below entity', findShadowSurface(w, 6.5, 72.2, 6.5), 71);
+  const shadows = new BlobShadowSystem();
+  shadows.update(w, [{ x: 6.5, y: 72.2, z: 6.5, radius: 0.45 }], 0.9);
+  eq('blob shadow instanced count tracks pushed shadows', shadows.mesh.count, 1);
+  shadows.dispose();
+
+  const clouds3d = new VoxelCloudLayer();
+  clouds3d.update(12, -8, 128, 3.5, [0.95, 0.97, 1.0], 0.85);
+  check('3D voxel cloud layer has non-empty extruded geometry', (clouds3d.mesh.geometry.getAttribute('position')?.count ?? 0) > 100);
+  clouds3d.dispose();
+
+  const biomeField = new BiomeTintField();
+  biomeField.update(new World(447, false), 0, 0, false);
+  eq('GPU biome field activates in normal Overworld', biomeField.uniforms.enabled.value, 1);
+  biomeField.update(w, 0, 0, false);
+  eq('GPU biome field disables on flat worlds', biomeField.uniforms.enabled.value, 0);
+  biomeField.dispose();
+
+  // Etap C: expanded 16×32 atlas sync + worker meshing parity
+  const { snapshotMesh, meshSnapshot, unpackGeometry } = await import('../src/game/meshProtocol');
+  const { meshFingerprint } = await import('./meshFingerprint');
+  const wC = new World(448, true);
+  wC.getChunk(0, 0);
+  wC.setBlock(4, 80, 4, B.DEEPSLATE_BRICKS);
+  wC.setBlock(5, 80, 4, B.BLUE_STAINED_GLASS);
+  wC.setBlock(6, 80, 4, B.RED_CARPET);
+  wC.setBlock(7, 80, 4, B.SOUL_LANTERN);
+  wC.setBlock(8, 80, 4, B.COPPER_BLOCK);
+  const syncG = wC.buildMesh(wC.getChunk(0, 0));
+  const { snapshot } = snapshotMesh(wC, 0, 0);
+  const workerG = meshSnapshot(snapshot, 1).geometries.map(unpackGeometry);
+  check('expanded 16x32 blocks mesh identically on main thread and worker', JSON.stringify(meshFingerprint(syncG)) === JSON.stringify(meshFingerprint(workerG)));
+  [...syncG, ...workerG].forEach(g => g.dispose());
+
+  // Etap D: pure & engine-integrated block support physics
+  const map = new Map<string, number>();
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const get = (x: number, y: number, z: number) => map.get(key(x, y, z)) ?? B.AIR;
+  const set = (x: number, y: number, z: number, id: number) => { if (id === B.AIR) map.delete(key(x, y, z)); else map.set(key(x, y, z), id); };
+
+  // Rails & carpets pop when floor removed
+  set(0, 10, 0, B.STONE); set(0, 11, 0, B.RAIL);
+  check('rail supported on stone', isBlockSupported(B.RAIL, 0, 11, 0, get));
+  set(0, 10, 0, B.AIR);
+  check('rail unsupported without floor', !isBlockSupported(B.RAIL, 0, 11, 0, get));
+  eq('findUnsupportedNeighbors detects floating rail', findUnsupportedNeighbors(0, 10, 0, get).length, 1);
+
+  map.clear();
+  set(0, 10, 0, B.STONE); set(0, 11, 0, B.RED_CARPET);
+  set(0, 10, 0, B.AIR);
+  check('carpet unsupported when floor breaks', !isBlockSupported(B.RED_CARPET, 0, 11, 0, get));
+
+  // Lanterns survive if EITHER floor OR ceiling supports them, pop when both gone
+  map.clear();
+  set(0, 12, 0, B.STONE); set(0, 11, 0, B.SOUL_LANTERN);
+  check('hanging soul lantern supported by ceiling', isBlockSupported(B.SOUL_LANTERN, 0, 11, 0, get));
+  set(0, 12, 0, B.AIR);
+  check('hanging soul lantern pops when ceiling breaks', !isBlockSupported(B.SOUL_LANTERN, 0, 11, 0, get));
+  eq('findUnsupportedNeighbors checks below for hanging lantern', findUnsupportedNeighbors(0, 12, 0, get).length, 1);
+
+  // Wall-mounted levers/buttons stay anchored to a side wall even without floor
+  map.clear();
+  set(1, 11, 0, B.STONE); set(0, 11, 0, B.LEVER);
+  check('wall lever supported by side wall', isBlockSupported(B.LEVER, 0, 11, 0, get));
+  set(1, 11, 0, B.AIR);
+  check('lever pops when last wall breaks', !isBlockSupported(B.LEVER, 0, 11, 0, get));
+
+  // Lily pad requires water below
+  map.clear();
+  set(0, 10, 0, B.WATER); set(0, 11, 0, B.LILY_PAD);
+  check('lily pad supported on water', isBlockSupported(B.LILY_PAD, 0, 11, 0, get));
+  set(0, 10, 0, B.AIR);
+  check('lily pad unsupported over air', !isBlockSupported(B.LILY_PAD, 0, 11, 0, get));
+
+  // Cascading sugar cane stack through real Game.breakBlock
+  const wS = new World(449, true);
+  wS.getChunk(0, 0);
+  const gS = Object.assign(Object.create(Game.prototype), {
+    world: wS, mode: 'creative', canModify: () => true, growables: new Set(),
+    falling: [], scene: new THREE.Scene(), spawnParticles() {}, spawnDrop() {}, spawnOrb() {},
+    fallGravity() {}, decayLeaves() {},
+  }) as any;
+  wS.setBlock(3, 60, 3, B.STONE);
+  wS.setBlock(3, 61, 3, B.SUGARCANE);
+  wS.setBlock(3, 62, 3, B.SUGARCANE);
+  wS.setBlock(3, 63, 3, B.SUGARCANE);
+  wS.setBlock(4, 60, 3, B.STONE);
+  wS.setBlock(4, 61, 3, B.YELLOW_CARPET);
+  gS.breakBlock(3, 60, 3, true);
+  check('breaking ground cascades through entire 3-block sugar cane column',
+    wS.getBlock(3, 61, 3) === B.AIR && wS.getBlock(3, 62, 3) === B.AIR && wS.getBlock(3, 63, 3) === B.AIR);
+  gS.breakBlock(4, 60, 3, true);
+  eq('breaking ground pops carpet above', wS.getBlock(4, 61, 3), B.AIR);
+}
+
+section('4.48: plot permissions, custom titles & slash command completion');
+{
+  const { PlotAccess, plotDisplayTitle, plotHasMember } = await import('../src/game/plots');
+  const { suggestCommandArgs } = await import('../src/game/commands');
+  const alice = 'a'.repeat(64);
+  const bob = 'b'.repeat(64);
+  const charlie = 'c'.repeat(64);
+
+  const bobAccess = new PlotAccess(false);
+  bobAccess.update(bob, [
+    { cx: 1, cz: 2, owner: alice, name: 'Alice', title: 'Twierdza', members: [{ hash: bob, name: 'Bob' }] },
+    { cx: 3, cz: 4, owner: charlie, name: 'Charlie' },
+  ]);
+  const sharedPlot = bobAccess.at(16, 32)!;
+  check('plotDisplayTitle uses custom title when present', plotDisplayTitle(sharedPlot) === 'Twierdza');
+  check('plotDisplayTitle falls back to Działka <owner> on legacy plots', plotDisplayTitle(bobAccess.at(48, 64)!) === 'Działka Charlie');
+  check('plotHasMember identifies trusted hash', plotHasMember(sharedPlot, bob) && !plotHasMember(sharedPlot, charlie));
+  check('trusted member can edit owner survival plot', bobAccess.isTrusted(sharedPlot) && !bobAccess.isOwner(sharedPlot) && bobAccess.canEdit(20, 35, 'o'));
+  check('untrusted plot stays protected', !bobAccess.canEdit(50, 66, 'o'));
+  eq('trusted() lists plots shared with actor', bobAccess.trusted().length, 1);
+  eq('all() lists all plots sorted with accessible ones first', bobAccess.all()[0].name, 'Alice');
+
+  const cityBob = new PlotAccess(true);
+  cityBob.update(bob, [
+    { cx: 0, cz: 0, owner: alice, name: 'Alice', title: 'Ratusz', members: [{ hash: bob, name: 'Bob' }] },
+  ]);
+  check('trusted member can build on city parcel', cityBob.canEdit(20, 20, 'o'));
+  check('city avenue remains protected even for trusted member', !cityBob.canEdit(5, 20, 'o'));
+
+  const subSugs = suggestCommandArgs('/dzialka ', ['Bob', 'Kuba']);
+  check('slash completion suggests /dzialka subcommands', subSugs.some((s) => s.label === 'dodaj') && subSugs.some((s) => s.label === 'nazwa'));
+  const playerSugs = suggestCommandArgs('/dzialka dodaj b', ['Bob', 'Kuba']);
+  check('slash completion suggests matching online player names for /dzialka dodaj', playerSugs.length === 1 && playerSugs[0].value === '/dzialka dodaj Bob');
 }
 
 // =================================================================== report

@@ -12,7 +12,7 @@ import JavaPanorama from './JavaPanorama';
 import { PANORAMA_SCENES, loadPanoramaPreferences, savePanoramaPreferences, resolvePanoramaScene, nextPanoramaScene, lastPanoramaScene, rememberPanoramaScene, startPanoramaCycle, type PanoramaChoice } from '../utils/menuPanorama';
 
 export function JavaButton({ children, onClick, disabled, width = 200 }: { children: ReactNode; onClick?: () => void; disabled?: boolean; width?: number }) {
-  return <button className="java-btn" style={{ width }} onClick={() => { const s = loadSettings(); setVolume(s.volume); setSoundLevels(s.soundVolumes); playClick(); onClick?.(); }} disabled={disabled}>{children}</button>;
+  return <button type="button" className="java-btn" style={{ width }} onClick={() => { const s = loadSettings(); setVolume(s.volume); setSoundLevels(s.soundVolumes); playClick(); onClick?.(); }} disabled={disabled}>{children}</button>;
 }
 export function JavaPage({ title, children, footer, overlay = false, optionsLayout = false }: { title: string; children: ReactNode; footer?: ReactNode; overlay?: boolean; optionsLayout?: boolean }) {
   const scale = useJavaScale();
@@ -58,6 +58,10 @@ export function JavaMainMenu(props: ComponentProps<typeof LegacyMainMenu>) {
   const [mode, setMode] = useState<'survival'|'creative'>(sharedMode ?? 'survival'), [flat, setFlat] = useState(false), [notice, setNotice] = useState('');
   const [worldTab, setWorldTab] = useState<'game'|'world'>('game');
   const scale = useJavaScale(), world = saves.find(s => s.id === selected);
+  useEffect(() => {
+    if (selected && !saves.some(s => s.id === selected)) setSelected(saves[0]?.id ?? null);
+    else if (!selected && saves.length) setSelected(saves[0].id);
+  }, [saves, selected]);
   useEffect(() => { if (/^#(?:launcher|client)$/.test(window.location.hash)) { try { window.history.replaceState(null, '', window.location.pathname + window.location.search); } catch { /* unavailable history */ } } }, []);
   const back = () => setView('main');
   useEffect(() => {
@@ -70,7 +74,7 @@ export function JavaMainMenu(props: ComponentProps<typeof LegacyMainMenu>) {
   };
   const download = () => {
     if (!selected) return; const json = exportSave(selected); if (!json) return;
-    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = `${world?.name || 'swiat'}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+    const url = URL.createObjectURL(new Blob([json], { type: 'application/json' })), a = document.createElement('a'); a.href = url; a.download = `${world?.name || 'swiat'}.json`; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
   };
   if (view === 'options') return <JavaSettings settings={settings} onChange={s => { setSettings(s); saveSettings(s); }} onClose={back} />;
   if (view === 'controls') return <JavaPage title="Sterowanie" footer={<JavaButton onClick={back}>Gotowe</JavaButton>}><Controls /></JavaPage>;
@@ -133,7 +137,7 @@ export function JavaPauseMenu(props: ComponentProps<typeof LegacyPauseMenu>) {
   if (view === 'options') return <JavaSettings settings={props.settings} onChange={props.onSettings} onClose={() => setView('main')} onSkin={props.onSkin} overlay />;
   return <JavaPage title={view === 'main' ? 'Menu gry' : view === 'controls' ? 'Sterowanie' : 'Rozszerzenia przeglądarkowe'} overlay footer={view !== 'main' ? <JavaButton onClick={() => setView('main')}>Gotowe</JavaButton> : undefined}>
     {view === 'main' ? <div className="java-pause-buttons"><JavaButton onClick={props.onResume}>Powrót do gry</JavaButton><div className="java-button-row"><JavaButton width={98} onClick={props.onJournal}>Postępy</JavaButton><JavaButton width={98} onClick={() => setView('extensions')}>Rozszerzenia...</JavaButton></div><div className="java-button-row"><JavaButton width={98} onClick={() => setView('options')}>Opcje...</JavaButton><JavaButton width={98} onClick={() => setView('controls')}>Sterowanie...</JavaButton></div><JavaButton onClick={() => { if (!props.session) props.onSave(); props.onQuit(); }}>{props.session ? 'Rozłącz' : 'Zapisz i wyjdź do menu'}</JavaButton></div> : view === 'controls' ? <Controls /> : <div className="java-centered">
-      {props.onWaypoints && <JavaButton onClick={props.onWaypoints}>Punkty podróży</JavaButton>}{props.onCommands && <JavaButton onClick={props.onCommands}>Czat i komendy</JavaButton>}{!props.session && <JavaButton onClick={props.onSave}>Zapisz świat</JavaButton>}
+      {props.onPlots && <JavaButton onClick={props.onPlots}>Działki (P)</JavaButton>}{props.onWaypoints && <JavaButton onClick={props.onWaypoints}>Punkty podróży</JavaButton>}{props.onCommands && <JavaButton onClick={props.onCommands}>Czat i komendy</JavaButton>}{!props.session && <JavaButton onClick={props.onSave}>Zapisz świat</JavaButton>}
       {props.session?.players.map(p => <p key={p.id}>{p.name} — {p.ping} ms</p>)}<p className="java-muted">Dziennik, działki i punkty podróży są dodatkami tego projektu, nie elementami oryginalnej Javy.</p>
     </div>}
   </JavaPage>;

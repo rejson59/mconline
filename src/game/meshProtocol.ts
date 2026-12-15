@@ -5,6 +5,8 @@ type ArrayData = THREE.BufferAttribute["array"];
 export interface MeshSnapshot {
   cx: number;
   cz: number;
+  seed?: number;
+  flat?: boolean;
   chunks: {
     cx: number;
     cz: number;
@@ -63,6 +65,8 @@ export function snapshotMesh(world: World, cx: number, cz: number) {
   const snapshot: MeshSnapshot = {
     cx,
     cz,
+    seed: world.seed,
+    flat: world.flat,
     hidden,
     chunks: chunks.map((c) => ({
       cx: c.cx,
@@ -138,10 +142,22 @@ export function replyTransfers(reply: MeshReply): ArrayBuffer[] {
   }
   return [...buffers];
 }
+let cachedWorkerWorld: { key: string; world: World } | null = null;
 /** Exact same mesher, but a bounded isolated world with no generation or DOM. */
 export function meshSnapshot(snapshot: MeshSnapshot, id: number): MeshReply {
   const start = performance.now();
-  const world = new World(0);
+  const seed = snapshot.seed ?? 0;
+  const flat = Boolean(snapshot.flat);
+  const cacheKey = `${seed}:${flat ? 1 : 0}`;
+  let world: World;
+  if (cachedWorkerWorld && cachedWorkerWorld.key === cacheKey) {
+    world = cachedWorkerWorld.world;
+    world.chunks.clear();
+    world.hiddenChestLids.clear();
+  } else {
+    world = new World(seed, flat);
+    cachedWorkerWorld = { key: cacheKey, world };
+  }
   for (const data of snapshot.chunks) {
     const c = new Chunk(data.cx, data.cz, data.data, data.heightMap);
     Object.assign(c, data);

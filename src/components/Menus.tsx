@@ -154,7 +154,9 @@ export function Controls() {
     ['1-9 (także numeryczne) / kółko', 'Wybór slotu'],
     ['E', 'Ekwipunek / wytwarzanie'],
     ['Q', 'Wyrzuć przedmiot dla innych · Ctrl+Q: cały stos'],
-    ['T lub /', 'Czat i komendy'],
+    ['T', 'Czat'],
+    ['/', 'Czat z gotowym ukośnikiem / (komendy)'],
+    ['P', 'Menu działek GUI (nazwy, uprawnienia, lista)'],
     ['PPM na jedzeniu', 'Jedzenie'],
     ['PPM na piecu', 'Przetapianie'],
     ['PPM na łóżku', 'Sen i punkt odrodzenia'],
@@ -707,6 +709,7 @@ export function PauseMenu({
   onResume,
   onJournal,
   onWaypoints,
+  onPlots,
   onCommands,
   onQuit,
   onSave,
@@ -726,6 +729,7 @@ export function PauseMenu({
   onResume: () => void;
   onJournal: () => void;
   onWaypoints?: () => void;
+  onPlots?: () => void;
   /** 2.9: otwiera czat z pełną listą komend. */
   onCommands?: () => void;
   onQuit: () => void;
@@ -809,6 +813,11 @@ export function PauseMenu({
               <button className="mc-btn col-span-2 !py-2 !text-[15px]" onClick={onJournal}>
                 Dziennik przygód · J
               </button>
+              {onPlots && (
+                <button className="mc-btn col-span-2 !py-2 !text-[15px]" onClick={onPlots}>
+                  Działki · P
+                </button>
+              )}
               {onWaypoints && (
                 <button className="mc-btn col-span-2 !py-2 !text-[15px]" onClick={onWaypoints}>
                   Punkty podróży · K

@@ -10,7 +10,9 @@ import { applyJavaFireTextures, applyJavaRailTextures, applyEntityTextures, appl
 
 export const TILE = 16;
 export const ATLAS_TILES = 16; // tiles per row
+export const ATLAS_ROWS = 32; // vertical expansion: 512 tile slots (0..255 untouched, 256..511 new)
 export const ATLAS_SIZE = TILE * ATLAS_TILES;
+export const ATLAS_HEIGHT = TILE * ATLAS_ROWS;
 
 type RGB = [number, number, number];
 
@@ -527,9 +529,9 @@ export interface AtlasResult {
 export function buildAtlas(): AtlasResult {
   const canvas = document.createElement('canvas');
   canvas.width = ATLAS_SIZE;
-  canvas.height = ATLAS_SIZE;
+  canvas.height = ATLAS_HEIGHT;
   const ctx = canvas.getContext('2d')!;
-  img = ctx.createImageData(ATLAS_SIZE, ATLAS_SIZE);
+  img = ctx.createImageData(ATLAS_SIZE, ATLAS_HEIGHT);
   const R = (s: number) => mulberry32(s * 7919 + 13);
 
   // ------------------------------------------------------------ 2.9: ziemia
@@ -1314,6 +1316,212 @@ export function buildAtlas(): AtlasResult {
     }
   }
 
+  // --------------------------------------------------------------- 4.46: 16×32 Expanded Atlas (tiles 256–310)
+  const paintPlanks = (tile: number, base: RGB, seam: RGB, seed: number) => {
+    const r = R(seed);
+    for (let y = 0; y < 16; y++) {
+      const plankRow = Math.floor(y / 4);
+      const isHorizSeam = y % 4 === 0;
+      const jointX = (plankRow * 7 + 3) % 16;
+      const rowTint = 0.94 + ((plankRow * 37) % 11) * 0.012;
+      for (let x = 0; x < 16; x++) {
+        const isVertSeam = x === jointX;
+        if (isHorizSeam || isVertSeam) {
+          px(tile, x, y, seam, 0.92 + r() * 0.12);
+        } else {
+          const grain = fbm(x * 0.6, y * 1.8, seed + plankRow * 13, 2);
+          const hi = y % 4 === 1 ? 1.05 : y % 4 === 3 ? 0.95 : 1;
+          px(tile, x, y, base, rowTint * hi * (0.9 + grain * 0.2));
+        }
+      }
+    }
+  };
+  const paintBark = (tile: number, dark: RGB, mid: RGB, hi: RGB, seed: number) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = fbm(x * 1.4, y * 0.35, seed, 3);
+      const ridge = (x + Math.floor(n * 3)) % 4 === 0;
+      px(tile, x, y, ridge ? dark : n > 0.62 ? hi : mid, 0.88 + n * 0.24);
+    }
+  };
+  const paintPolished = (tile: number, base: RGB, speckA: RGB, speckB: RGB, seed: number) => {
+    const r = R(seed);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const border = x === 0 || y === 0 || x === 15 || y === 15;
+      const n = fbm(x, y, seed, 3);
+      const c = r() < 0.14 ? speckA : r() < 0.24 ? speckB : base;
+      const edgeF = x === 0 || y === 0 ? 1.12 : x === 15 || y === 15 ? 0.82 : 1;
+      px(tile, x, y, c, (border ? edgeF : 0.92 + n * 0.16));
+    }
+  };
+  const paintStainedGlass = (tile: number, rgb: RGB) => {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const rim = x === 0 || y === 0 || x === 15 || y === 15;
+      const glint = (x === 2 && y === 2) || (x === 3 && y === 2) || (x === 2 && y === 3) || (x === 12 && y === 12);
+      if (rim) px(tile, x, y, shade(rgb, 0.84), 1, 210);
+      else if (glint) px(tile, x, y, mixRGB(rgb, [255, 255, 255], 0.55), 1, 165);
+      else px(tile, x, y, rgb, 1, 108);
+    }
+  };
+
+  // Wood families
+  paintBark(T.spruce_side, [42, 28, 16], [66, 44, 24], [84, 58, 34], 201);
+  logTop(T.spruce_top, [126, 94, 58], [94, 68, 40], [56, 36, 18], R(202));
+  paintPlanks(T.spruce_planks, [118, 86, 52], [74, 52, 30], 203);
+  paintPlanks(T.birch_planks, [202, 186, 134], [148, 134, 92], 204);
+  paintBark(T.dark_oak_side, [36, 26, 18], [58, 42, 28], [74, 56, 38], 205);
+  logTop(T.dark_oak_top, [82, 58, 36], [62, 42, 26], [42, 30, 20], R(206));
+  paintPlanks(T.dark_oak_planks, [72, 48, 28], [44, 28, 16], 207);
+  paintBark(T.cherry_side, [44, 26, 36], [68, 42, 54], [92, 58, 72], 208);
+  logTop(T.cherry_top, [224, 174, 176], [194, 136, 140], [64, 38, 50], R(209));
+  paintPlanks(T.cherry_planks, [226, 178, 174], [176, 126, 124], 210);
+  {
+    const r = R(211);
+    leaves(T.cherry_leaves, [238, 168, 198], r);
+    for (let i = 0; i < 18; i++) px(T.cherry_leaves, Math.floor(r() * 16), Math.floor(r() * 16), [252, 212, 228], 1, 255);
+  }
+  paintPlanks(T.bamboo_planks, [212, 188, 92], [154, 132, 54], 212);
+  paintPlanks(T.crimson_planks, [122, 52, 80], [78, 30, 50], 213);
+  paintPlanks(T.warped_planks, [46, 126, 120], [26, 80, 76], 214);
+
+  // Deepslate & Stones
+  {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = fbm(x * 0.5, y * 1.4, 215, 3);
+      const band = (y + Math.floor(n * 2)) % 4 === 0 ? 0.84 : 1.04;
+      px(T.deepslate_side, x, y, [78, 80, 88], band * (0.86 + n * 0.28));
+      const nt = fbm(x, y, 216, 3);
+      px(T.deepslate_top, x, y, [82, 84, 92], 0.86 + nt * 0.26);
+    }
+    voronoi(T.cobbled_deepslate, R(217), 11, (c, e) => e ? [46, 48, 54] : shade([80, 82, 90], 0.82 + (c % 5) * 0.08));
+    bricksPattern(T.deepslate_bricks, [74, 76, 84], [46, 48, 54], 8, 4, R(218));
+    bricksPattern(T.deepslate_tiles, [62, 64, 70], [38, 40, 44], 4, 4, R(219));
+  }
+  paintPolished(T.polished_andesite, [138, 140, 142], [116, 118, 120], [164, 166, 168], 220);
+  paintPolished(T.polished_diorite, [206, 206, 210], [156, 156, 162], [234, 234, 238], 221);
+  paintPolished(T.polished_granite, [160, 108, 92], [126, 82, 68], [190, 140, 124], 222);
+  bricksPattern(T.polished_blackstone_bricks, [54, 50, 62], [30, 28, 36], 8, 4, R(223));
+  bricksPattern(T.mud_bricks, [146, 116, 88], [104, 82, 62], 8, 4, R(224));
+
+  // Prismarine & Sea Lantern
+  {
+    voronoi(T.prismarine, R(225), 9, (c, e) => e ? [72, 134, 128] : shade([104, 166, 156], 0.84 + (c % 4) * 0.1));
+    bricksPattern(T.prismarine_bricks, [104, 174, 162], [68, 126, 118], 8, 4, R(226));
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5);
+      const d = Math.max(dx, dy);
+      const c: RGB = d > 6.4 ? [116, 168, 164] : d > 4.6 ? [168, 218, 212] : d > 2.4 ? [216, 244, 240] : [242, 254, 252];
+      px(T.sea_lantern, x, y, c, 0.96 + fbm(x, y, 227, 2) * 0.08);
+    }
+  }
+
+  // Copper oxidation stages
+  const paintCopper = (tile: number, base: RGB, seam: RGB, accent: RGB, seed: number) => {
+    const r = R(seed);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const isSeam = x === 0 || y === 0 || x === 8 || y === 8;
+      const isRivet = (x === 2 || x === 6 || x === 10 || x === 14) && (y === 2 || y === 6 || y === 10 || y === 14);
+      const n = fbm(x, y, seed, 3);
+      if (isSeam) px(tile, x, y, seam, 0.92 + r() * 0.12);
+      else if (isRivet) px(tile, x, y, accent, 1.05);
+      else px(tile, x, y, mixRGB(base, accent, n * 0.35), 0.92 + n * 0.16);
+    }
+  };
+  paintCopper(T.cut_copper, [196, 112, 82], [136, 72, 50], [224, 146, 110], 228);
+  paintCopper(T.exposed_copper, [162, 126, 102], [108, 86, 72], [116, 158, 134], 229);
+  paintCopper(T.oxidized_copper, [82, 166, 138], [52, 112, 96], [112, 198, 168], 230);
+  storageBlock(T.copper_block, [198, 112, 80], R(249));
+
+  // Chiseled, Cracked & Smooth Stone
+  {
+    mottle(T.chiseled_stone_bricks, [126, 126, 128], 0.08, 231);
+    for (let i = 0; i < 16; i++) {
+      for (const ring of [0, 3, 6]) {
+        const hi = 15 - ring;
+        if (i >= ring && i <= hi) {
+          px(T.chiseled_stone_bricks, i, ring, [82, 82, 86]);
+          px(T.chiseled_stone_bricks, i, hi, [154, 154, 158]);
+          px(T.chiseled_stone_bricks, ring, i, [82, 82, 86]);
+          px(T.chiseled_stone_bricks, hi, i, [154, 154, 158]);
+        }
+      }
+    }
+    bricksPattern(T.cracked_stone_bricks, [124, 124, 126], [84, 84, 88], 8, 4, R(232));
+    for (const [cx, cy] of [[3, 2], [4, 3], [5, 3], [5, 4], [11, 6], [10, 7], [9, 8], [10, 9], [4, 11], [5, 12], [6, 13], [12, 13], [13, 14]]) {
+      px(T.cracked_stone_bricks, cx, cy, [56, 56, 60]);
+    }
+    mottle(T.smooth_stone, [160, 160, 162], 0.05, 233);
+    bevel(T.smooth_stone, 0.14);
+  }
+
+  // Remaining 9 concrete colors
+  concrete(T.concrete_orange, [224, 98, 14], R(234));
+  concrete(T.concrete_magenta, [172, 48, 162], R(235));
+  concrete(T.concrete_light_blue, [52, 146, 206], R(236));
+  concrete(T.concrete_lime, [98, 174, 28], R(237));
+  concrete(T.concrete_pink, [218, 110, 148], R(238));
+  concrete(T.concrete_gray, [60, 64, 68], R(239));
+  concrete(T.concrete_cyan, [22, 126, 138], R(240));
+  concrete(T.concrete_purple, [104, 36, 158], R(241));
+  concrete(T.concrete_brown, [102, 64, 36], R(242));
+
+  // Stained glass (translucent layer 2)
+  paintStainedGlass(T.stained_glass_white, [242, 244, 248]);
+  paintStainedGlass(T.stained_glass_blue, [56, 98, 214]);
+  paintStainedGlass(T.stained_glass_red, [202, 52, 52]);
+  paintStainedGlass(T.stained_glass_yellow, [238, 212, 56]);
+  paintStainedGlass(T.stained_glass_lime, [112, 204, 48]);
+  paintStainedGlass(T.stained_glass_purple, [148, 62, 208]);
+
+  // Soul Lantern (matches template_lantern.json UV layout: 6×7 body at 0..6, 2..9)
+  {
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) setPx(T.soul_lantern, x, y, 0, 0, 0, 0);
+    for (let y = 2; y < 9; y++) for (let x = 0; x < 6; x++) {
+      const frame = x === 0 || x === 5 || y === 2 || y === 8;
+      const core = x >= 2 && x <= 3 && y >= 4 && y <= 6;
+      const c: RGB = frame ? [58, 66, 78] : core ? [168, 250, 255] : [48, 198, 214];
+      px(T.soul_lantern, x, y, c);
+    }
+    for (let y = 0; y < 2; y++) for (let x = 1; x < 5; x++) px(T.soul_lantern, x, y, [66, 74, 86]);
+    for (let y = 9; y < 15; y++) for (let x = 0; x < 6; x++) px(T.soul_lantern, x, y, [54, 62, 74]);
+    for (let x = 11; x < 14; x++) for (let y = 1; y < 13; y++) if ((x + y) % 2 === 0) px(T.soul_lantern, x, y, [78, 86, 98]);
+  }
+
+  // Barrel (iron-hooped wooden staves)
+  {
+    paintPlanks(T.barrel_bottom, [126, 90, 56], [84, 58, 34], 244);
+    copyTile(T.barrel_bottom, T.barrel_top);
+    for (let y = 4; y <= 6; y++) for (let x = 10; x <= 12; x++) px(T.barrel_top, x, y, [46, 36, 28]);
+    for (let y = 0; y < 16; y++) {
+      const hoop = y === 3 || y === 12;
+      for (let x = 0; x < 16; x++) {
+        if (hoop) px(T.barrel_side, x, y, [72, 74, 82], x % 4 === 0 ? 1.15 : 0.94);
+        else {
+          const stave = x % 4 === 0;
+          px(T.barrel_side, x, y, stave ? [88, 60, 36] : [134, 96, 60], 0.92 + fbm(x, y, 245, 2) * 0.16);
+        }
+      }
+    }
+  }
+
+  // Moss, Calcite & Tuff
+  {
+    const r = R(246);
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = fbm(x, y, 246, 3);
+      px(T.moss_block, x, y, mixRGB([74, 114, 42], [116, 154, 58], n), 0.9 + r() * 0.18);
+    }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = fbm(x, y, 247, 3);
+      const vein = Math.abs(n - 0.5) < 0.05;
+      px(T.calcite, x, y, vein ? [194, 192, 186] : [232, 232, 226], 0.94 + n * 0.1);
+    }
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = fbm(x, y, 248, 3);
+      const speck = r() < 0.15;
+      px(T.tuff, x, y, speck ? [82, 86, 80] : [112, 116, 108], 0.88 + n * 0.24);
+    }
+  }
+
   // --------------------------------------------------------------- 2.17 „Grafika jak w Minecrafcie”
   // Podmieniamy kafelki na prawdziwe tekstury z paczki Pixel Perfection CE.
   // Robimy to **przed** zagęszczeniem liści, bo oficjalne liście mają
@@ -1330,7 +1538,7 @@ export function buildAtlas(): AtlasResult {
   // muszą zniknąć – inaczej w miejscu „przezroczystych” pikseli pojawiłaby
   // się czerń. Każdy pusty piksel dostaje kolor sąsiada przyciemniony o 18%,
   // dzięki czemu korona wygląda gęsto, ale wciąż ma rysunek liści.
-  densifyTiles([T.leaves, T.birch_leaves, T.jungle_leaves, T.acacia_leaves]);
+  densifyTiles([T.leaves, T.birch_leaves, T.jungle_leaves, T.acacia_leaves, T.cherry_leaves]);
 
   // --------------------------------------------------------------- 2.8 „Płynny świat”
   // Mikro-odetnienia: każdy nieprzezroczysty kafelek dostaje miękkie,
@@ -1476,7 +1684,7 @@ function polishTiles() {
     if (!isOpaqueTile(tile)) continue;
     // 2.17: kafelki z paczki są już dopracowane przez autora – nie ruszamy
     // ich krawędzi, bo „wygładzanie” zjadało drobny rysunek (cegły, deski).
-    if (isOfficialTile(tile)) continue;
+    if (isOfficialTile(tile) || tile >= 256) continue;
     for (let y = 0; y < TILE; y++)
       for (let x = 0; x < TILE; x++) {
         const tx = (tile % ATLAS_TILES) * TILE + x;
@@ -1620,6 +1828,9 @@ export function tileUVRect(tile: number, rect: readonly [number, number, number,
   const a = (rect[0] + u * (rect[2] - rect[0])) / 16;
   const b = (rect[1] + v * (rect[3] - rect[1])) / 16;
   // Half-block cuts lie inside the tile; pad only its outer boundaries.
+  // Rows 0..15 stay in legacy V ∈ [0,1] and rows 16..31 extend into V ∈ [-1,0];
+  // the GPU CanvasTexture applies repeat.y = 16/32, offset.y = 16/32 so both halves
+  // sample the exact 256×512 atlas without disturbing existing UV coordinates.
   const U = (col + a) / ATLAS_TILES + (u === 0 ? e : u === 1 ? -e : 0);
   const V = 1 - (row + 1 - b) / ATLAS_TILES + (v === 0 ? e : v === 1 ? -e : 0);
   return [U, V];
@@ -1639,8 +1850,8 @@ export function tileUVRect(tile: number, rect: readonly [number, number, number,
  * w `FACES`.
  */
 export const TILE_UV4 = (() => {
-  const out = new Float32Array(ATLAS_TILES * ATLAS_TILES * 4 * 2);
-  for (let tile = 0; tile < ATLAS_TILES * ATLAS_TILES; tile++) {
+  const out = new Float32Array(ATLAS_TILES * ATLAS_ROWS * 4 * 2);
+  for (let tile = 0; tile < ATLAS_TILES * ATLAS_ROWS; tile++) {
     const col = tile % ATLAS_TILES;
     const row = Math.floor(tile / ATLAS_TILES);
     const e = 0.0004;

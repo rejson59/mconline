@@ -29,8 +29,14 @@ async function bounded(response: Response | Request, max = 8192) {
   }
 }
 async function missing(r: Response) {
-  if (r.status === 404) return true;
-  if (r.status !== 400) return false;
+  if (r.status === 404) {
+    await r.body?.cancel().catch(() => {});
+    return true;
+  }
+  if (r.status !== 400) {
+    await r.body?.cancel().catch(() => {});
+    return false;
+  }
   try {
     const b = JSON.parse(await bounded(r));
     return (
@@ -93,11 +99,13 @@ export function referenceStorage(
         body: JSON.stringify({ p_token: b.token }),
         signal: AbortSignal.timeout(12000),
       });
-      if (!ir.ok)
+      if (!ir.ok) {
+        await ir.body?.cancel().catch(() => {});
         return reply(
           { error: "Nie udało się potwierdzić sesji." },
           ir.status >= 500 ? 503 : 401,
         );
+      }
       const identity = JSON.parse(await bounded(ir));
       if (identity.id !== OWNER)
         return reply(
@@ -140,7 +148,11 @@ export function referenceStorage(
             ],
           }),
         });
-        if (!r.ok && ![400, 409].includes(r.status)) throw new Error("bucket");
+        if (!r.ok && ![400, 409].includes(r.status)) {
+          await r.body?.cancel().catch(() => {});
+          throw new Error("bucket");
+        }
+        await r.body?.cancel().catch(() => {});
         bucket = await checkBucket();
       }
       if (!bucket.valid) throw new Error("private bucket");
@@ -154,6 +166,7 @@ export function referenceStorage(
           headers: { "Content-Type": "text/plain", "x-upsert": "false" },
           body: CONTENT,
         });
+        await written.body?.cancel().catch(() => {});
         // A concurrent request can create the same immutable probe. Always verify by reading.
         if (!written.ok && ![400, 409].includes(written.status))
           throw new Error("write");
@@ -161,7 +174,10 @@ export function referenceStorage(
         stage = "odczyt";
         r = await api(`object/${BUCKET}/${OBJECT}`);
       }
-      if (!r.ok) throw new Error("read");
+      if (!r.ok) {
+        await r.body?.cancel().catch(() => {});
+        throw new Error("read");
+      }
       const actual = await bounded(r);
       if (actual !== CONTENT)
         throw new Error("content differs; never overwrite");

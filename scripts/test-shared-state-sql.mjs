@@ -148,6 +148,228 @@ try {
     'new chest at the same position starts empty',
     !replaced.destroyed && replaced.slots.every((s) => s === null),
   );
+  // Security & data-integrity hardening checks (202612150001)
+  const negDup = {
+    op: 'commit',
+    id: crypto.randomUUID(),
+    ref: r2,
+    revision: replaced.revision,
+    slots: empty(),
+    drops: [],
+    profile: {
+      ...profile([
+        { id: 264, count: 64 },
+        { id: 264, count: -64 },
+      ]),
+      mconline_base: destroyed.profile.updated_at,
+    },
+  };
+  await assert.rejects(() => call(alice, negDup), /Nieprawidłowa liczba przedmiotów/);
+  checks++;
+  await assert.rejects(
+    () => save(alice, profile([{ id: 264, count: -5 }])),
+    /Nieprawidłowa liczba przedmiotów/,
+  );
+  checks++;
+  await assert.rejects(
+    () => call(alice, { op: 'open', ref: { ...ref, x: 20 }, seed: [{ id: 1, count: 99 }] }),
+    /Nieprawidłowa liczba przedmiotów/,
+  );
+  checks++;
+  // Non-chest block in blockcraft_blocks cannot be opened as a chest
+  await db.exec(`insert into blockcraft_blocks(world,dim,x,y,z,block) values('public','o',24,65,4,1)`);
+  await assert.rejects(
+    () => call(alice, { op: 'open', ref: { ...ref, x: 24 }, seed: empty() }),
+    /nie ma skrzyni/i,
+  );
+  checks++;
+  // Malformed non-numeric 'created' in blockcraft_drop_op fails with controlled validation error (not 22P02)
+  await assert.rejects(
+    () =>
+      sql(
+        `select * from blockcraft_drop_op('public',$1,'put',$2,null,null)`,
+        [
+          'p' + alice.replaceAll('-', '').slice(0, 19),
+          {
+            uid: 'bad-created',
+            owner: 'p' + alice.replaceAll('-', '').slice(0, 19),
+            d: 'o',
+            created: 'not-a-number',
+            expires: Date.now() + 60000,
+            pickupAfter: Date.now() + 1000,
+            stack: { id: 1, count: 1 },
+            pos: [0, 65, 0],
+            vel: [0, 1, 0],
+          },
+        ],
+      ),
+    /Invalid drop/,
+  );
+  checks++;
+  // Operations table has created_at and indexes exist
+  const hasCreatedAt = await sql(
+    `select count(*)::int n from information_schema.columns where table_name='mconline_chest_operations' and column_name='created_at'`,
+  );
+  check('mconline_chest_operations tracks created_at for pruning', hasCreatedAt.n === 1);
+  const idxCount = await sql(
+    `select count(*)::int n from pg_indexes where indexname in ('mconline_chest_operations_world_created','mconline_mob_hits_world_target','mconline_mob_hits_created','mconline_mob_regions_lease')`,
+  );
+  check('growth & lookup indexes installed', idxCount.n === 4);
+
+  // Verify 202612150002 mconline_poll piggybacked revision cursors (block_rev, plot_rev, drop_rev)
+  await db.exec(`
+    create table if not exists public.mconline_members (
+      account uuid primary key, pid text not null, username text not null,
+      session text, world text, lease_until timestamptz, presence jsonb not null default '{}'::jsonb
+    );
+    create table if not exists public.mconline_messages (
+      id bigserial primary key, world text not null, sender text not null,
+      message_id text not null, payload jsonb not null, created_at timestamptz not null default now(),
+      unique(world, sender, message_id)
+    );
+  `);
+  await db.exec(
+    await (await import('node:fs/promises')).readFile(
+      new URL('../supabase/migrations/202612150002_multiplayer_responsiveness.sql', import.meta.url),
+      'utf8',
+    ),
+  );
+  const pollSess = crypto.randomUUID();
+  await db.query(
+    `insert into public.mconline_members(account, pid, username, session, world, lease_until, presence)
+     values($1, 'palice00000000000000', 'Alice', $2, 'public', now() + interval '60 seconds', '{}'::jsonb)`,
+    [alice, pollSess],
+  );
+  await db.exec(`insert into blockcraft_blocks(world,dim,x,y,z,block,version) values('public','o',99,65,99,1,777)`);
+  const polled = (
+    await db.query(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,'[]'::jsonb,0) r`, [
+      alice,
+      pollSess,
+    ])
+  ).rows[0].r;
+  check('mconline_poll returns piggybacked block_rev >= 777', Number(polled.block_rev) >= 777);
+  check('mconline_poll returns plot_rev and drop_rev strings', typeof polled.plot_rev === 'string' && typeof polled.drop_rev === 'string');
+
+  // Verify 202612150004 plot custom titles, trusted members, block/chest authorization & live plot_rev
+  const fsMod = await import('node:fs/promises');
+  await db.exec(`alter table public.mconline_members add column if not exists capability text not null default '';`);
+  const bobAcc = '22222222-2222-4222-8222-222222222222';
+  const charlieAcc = '33333333-3333-4333-8333-333333333333';
+  const aliceCap = 'a'.repeat(64);
+  const bobCap = 'b'.repeat(64);
+  const charlieCap = 'c'.repeat(64);
+  await db.query(`update public.mconline_members set capability=$2 where account=$1`, [alice, aliceCap]);
+  await db.query(
+    `insert into public.mconline_members(account, pid, username, capability, session, world, lease_until, presence)
+     values($1,'pbob0000000000000000','Bob',$2,'s-bob','public',now()+interval '60 seconds','{}'::jsonb),
+           ($3,'pcharlie000000000000','Charlie',$4,'s-charlie','public',now()+interval '60 seconds','{}'::jsonb)
+     on conflict(account) do update set capability=excluded.capability, username=excluded.username`,
+    [bobAcc, bobCap, charlieAcc, charlieCap],
+  );
+  const plotMigration = await fsMod.readFile(
+    new URL('../supabase/migrations/202612150004_plot_names_and_members.sql', import.meta.url),
+    'utf8',
+  );
+  await db.exec(plotMigration);
+  // Idempotent re-run
+  await db.exec(plotMigration);
+  checks++;
+
+  // Survival: claim with initial custom title
+  const claimed = (
+    await db.query(`select public.blockcraft_plot('public',$1,'claim',4,5,'Alice','Twierdza Alicji') r`, [aliceCap])
+  ).rows[0].r;
+  const alicePlot = claimed.plots.find((p) => p.cx === 4 && p.cz === 5);
+  check('claim stores custom plot title alongside owner username', alicePlot?.name === 'Alice' && alicePlot?.title === 'Twierdza Alicji');
+
+  // Rename updates title and bumps mconline_poll.plot_rev
+  const revBefore = (
+    await db.query(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,'[]'::jsonb,0) r`, [alice, pollSess])
+  ).rows[0].r.plot_rev;
+  await new Promise((res) => setTimeout(res, 15));
+  const renamed = (
+    await db.query(`select public.blockcraft_plot('public',$1,'rename',4,5,'Alice','Zamek Północy') r`, [aliceCap])
+  ).rows[0].r;
+  const revAfter = (
+    await db.query(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,'[]'::jsonb,0) r`, [alice, pollSess])
+  ).rows[0].r.plot_rev;
+  check('rename updates plot title', renamed.plots.find((p) => p.cx === 4 && p.cz === 5)?.title === 'Zamek Północy');
+  check('rename advances mconline_poll.plot_rev for instant client refresh', revAfter !== revBefore);
+
+  // Non-owner cannot rename or trust
+  await assert.rejects(
+    db.query(`select public.blockcraft_plot('public',$1,'rename',4,5,'Bob','Hacked')`, [bobCap]),
+    /Tylko właściciel/,
+  );
+  await assert.rejects(
+    db.query(`select public.blockcraft_plot('public',$1,'trust',4,5,'Alice','Alice')`, [aliceCap]),
+    /właścicielem/,
+  );
+  await assert.rejects(
+    db.query(`select public.blockcraft_plot('public',$1,'trust',4,5,'Alice','NieznanyGracz')`, [aliceCap]),
+    /Nie znaleziono gracza/,
+  );
+  checks += 3;
+
+  // Owner trusts Bob (case-insensitive lookup on server, private capability never leaves Postgres)
+  const trusted = (
+    await db.query(`select public.blockcraft_plot('public',$1,'trust',4,5,'Alice','bob') r`, [aliceCap])
+  ).rows[0].r;
+  const plotWithBob = trusted.plots.find((p) => p.cx === 4 && p.cz === 5);
+  check('trust resolves canonical username and stores only 64-hex hash', plotWithBob?.members?.length === 1 && plotWithBob.members[0].name === 'Bob' && /^[a-f0-9]{64}$/.test(plotWithBob.members[0].hash) && plotWithBob.members[0].hash !== bobCap);
+
+  // Trusted Bob can write blocks (including Etap C block 573) on Alice's plot; Charlie is rejected
+  const bobWrite = (
+    await db.query(`select public.blockcraft_write_blocks('public',$1,$2) r`, [bobCap, JSON.stringify([{ x: 65, y: 65, z: 81, id: 573, d: 'o' }])])
+  ).rows[0].r;
+  check('trusted plot member can build (including block 573) on owner plot', bobWrite.accepted.length === 1 && bobWrite.rejected.length === 0);
+  const charlieWrite = (
+    await db.query(`select public.blockcraft_write_blocks('public',$1,$2) r`, [charlieCap, JSON.stringify([{ x: 66, y: 65, z: 81, id: 1, d: 'o' }])])
+  ).rows[0].r;
+  check('untrusted player is still rejected on owner plot', charlieWrite.accepted.length === 0 && charlieWrite.rejected.length === 1);
+
+  // Trusted Bob can access shared chests on Alice's plot; Charlie is rejected
+  await db.query(`select public.mconline_container_access('public',$1,$2)`, [
+    JSON.stringify({ capability: bobCap }),
+    JSON.stringify({ x: 65, y: 65, z: 81, d: 'o' }),
+  ]);
+  checks++;
+  await assert.rejects(
+    db.query(`select public.mconline_container_access('public',$1,$2)`, [
+      JSON.stringify({ capability: charlieCap }),
+      JSON.stringify({ x: 65, y: 65, z: 81, d: 'o' }),
+    ]),
+    /To nie twoja działka/,
+  );
+  checks++;
+
+  // Untrust Bob revokes both block writes and chest access immediately
+  const untrusted = (
+    await db.query(`select public.blockcraft_plot('public',$1,'untrust',4,5,'Alice','Bob') r`, [aliceCap])
+  ).rows[0].r;
+  check('untrust removes member from plot', untrusted.plots.find((p) => p.cx === 4 && p.cz === 5)?.members?.length === 0);
+  const bobAfterUntrust = (
+    await db.query(`select public.blockcraft_write_blocks('public',$1,$2) r`, [bobCap, JSON.stringify([{ x: 65, y: 66, z: 81, id: 1, d: 'o' }])])
+  ).rows[0].r;
+  check('revoked player can no longer build on plot', bobAfterUntrust.accepted.length === 0 && bobAfterUntrust.rejected.length === 1);
+
+  // Builder City: claim with title, trust Bob, Bob edits parcel (18,18), road (2,2) stays protected
+  const cityClaimed = (
+    await db.query(`select public.blockcraft_city_plot('city',$1,'claim',0,0,'Alice','Ratusz') r`, [aliceCap])
+  ).rows[0].r;
+  check('city plot supports custom title', cityClaimed.plots.find((p) => p.cx === 0 && p.cz === 0)?.title === 'Ratusz');
+  await db.query(`select public.blockcraft_city_plot('city',$1,'trust',0,0,'Alice','Bob')`, [aliceCap]);
+  const bobCityWrite = (
+    await db.query(`select public.blockcraft_city_write_blocks('city',$1,$2) r`, [
+      bobCap,
+      JSON.stringify([
+        { x: 18, y: 65, z: 18, id: 573, d: 'o' },
+        { x: 2, y: 65, z: 2, id: 1, d: 'o' },
+      ]),
+    ])
+  ).rows[0].r;
+  check('trusted member builds on city parcel while road remains protected', bobCityWrite.accepted.length === 1 && bobCityWrite.rejected.length === 1);
+
   console.log(`${checks} shared-container PostgreSQL checks passed`);
 } finally {
   await db.close();

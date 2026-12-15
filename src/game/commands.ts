@@ -42,7 +42,7 @@ export const COMMAND_CATEGORIES: { id: CommandCategory; label: string; icon: str
  */
 export const COMMANDS: CommandInfo[] = [
   { name: 'kopie', aliases: ['backups'], usage: 'kopie', description: 'Pobiera zachowane kopie rozbieżnego postępu. Nie zmienia ekwipunku.', example: '/kopie', category: 'pomoc', keywords: ['zapis', 'odzyskiwanie', 'ekwipunek'] },
-  { name: 'dzialka', aliases: ['działka', 'plot'], usage: 'dzialka <info|lista|zajmij|zwolnij>', description: 'Chronione działki: survival 16×16, Miasto budowniczych 32×32. Do czterech na klucz przeglądarki.', example: '/dzialka zajmij', category: 'świat', keywords: ['ochrona', 'teren', 'claim'] },
+  { name: 'dzialka', aliases: ['działka', 'plot'], usage: 'dzialka <menu|info|lista|zajmij|nazwa|dodaj|usun|zwolnij>', description: 'Chronione działki (lub klawisz P dla GUI): zajmowanie, nazwy działek i uprawnienia dla innych graczy.', example: '/dzialka menu', category: 'świat', keywords: ['ochrona', 'teren', 'claim', 'trust', 'uprawnienia', 'nazwa', 'gui'] },
   {
     name: 'gamemode',
     aliases: ['gm'],
@@ -270,4 +270,72 @@ export function applyCommandSuggestion(text: string, cmd: CommandInfo): string {
   const rest = parts.slice(1).join(' ');
   const hasArgs = rest.length > 0;
   return `/${cmd.name}${hasArgs ? ' ' + rest : ' '}`;
+}
+
+export interface ArgSuggestion {
+  /** Full text to place into the chat input. */
+  value: string;
+  /** Short label highlighted in the suggestion bar. */
+  label: string;
+  /** Brief description. */
+  hint: string;
+}
+
+const PLOT_SUBS: readonly [string, string][] = [
+  ['menu', 'otwórz menu GUI działek (klawisz P)'],
+  ['zajmij', 'zajmij działkę pod sobą (opcjonalnie z nazwą)'],
+  ['nazwa', 'nadaj lub zmień nazwę swojej działki'],
+  ['dodaj', 'daj uprawnienia innemu graczowi (/dzialka dodaj <nick>)'],
+  ['usun', 'odbierz uprawnienia graczowi (/dzialka usun <nick>)'],
+  ['info', 'pokaż właściciela, nazwę i uprawnionych'],
+  ['lista', 'pokaż Twoje działki i udostępnione Ci działki'],
+  ['zwolnij', 'zwolnij swoją działkę'],
+];
+
+/**
+ * Native Java-style argument completion when the command name is followed by a space.
+ * Suggests subcommands and online player names.
+ */
+export function suggestCommandArgs(text: string, playerNames: readonly string[] = []): ArgSuggestion[] {
+  if (!text.startsWith('/') || !text.includes(' ')) return [];
+  const trailingSpace = /\s$/.test(text);
+  const raw = text.slice(1).trim();
+  const tokens = raw.split(/\s+/);
+  const cmd = commandByName(tokens[0]);
+  if (!cmd) return [];
+
+  const argIdx = trailingSpace ? tokens.length : tokens.length - 1;
+  const prefix = trailingSpace ? '' : foldCommand(tokens[tokens.length - 1] ?? '');
+  const baseTokens = trailingSpace ? tokens : tokens.slice(0, -1);
+  const joinWith = (arg: string, addSpace = false) => `/${[...baseTokens, arg].join(' ')}${addSpace ? ' ' : ''}`;
+
+  const matchList = (pairs: readonly [string, string][], addSpace = false): ArgSuggestion[] =>
+    pairs
+      .filter(([k]) => !prefix || foldCommand(k).startsWith(prefix))
+      .slice(0, 6)
+      .map(([k, hint]) => ({ value: joinWith(k, addSpace), label: k, hint }));
+
+  if (cmd.name === 'dzialka') {
+    if (argIdx === 1) return matchList(PLOT_SUBS, true);
+    const sub = foldCommand(tokens[1] ?? '');
+    if (argIdx === 2 && ['dodaj', 'trust', 'uprawnienia', 'usun', 'untrust'].includes(sub)) {
+      return matchList(playerNames.map((n) => [n, 'gracz online'] as [string, string]));
+    }
+  }
+  if (cmd.name === 'gamemode' && argIdx === 1) {
+    return matchList([['survival', 'tryb przetrwania'], ['creative', 'tryb kreatywny']]);
+  }
+  if (cmd.name === 'time') {
+    if (argIdx === 1) return matchList([['set', 'ustaw porę dnia']], true);
+    if (argIdx === 2 && foldCommand(tokens[1] ?? '') === 'set') {
+      return matchList([['day', 'rano'], ['noon', 'południe'], ['night', 'noc'], ['midnight', 'północ']]);
+    }
+  }
+  if (cmd.name === 'weather' && argIdx === 1) {
+    return matchList([['clear', 'bezchmurnie'], ['rain', 'deszcz']]);
+  }
+  if ((cmd.name === 'tpa' || cmd.name === 'tp') && argIdx === 1 && playerNames.length) {
+    return matchList(playerNames.map((n) => [n, 'gracz online'] as [string, string]));
+  }
+  return [];
 }

@@ -295,6 +295,7 @@ test("private read job only grants OIDC on explicit owner main dispatch, no arti
       "github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.reference_private_read",
     ),
   );
+  assert.ok(part.includes("github.actor_id == '185239338'"));
   assert.ok(part.includes("id-token: write"));
   assert.ok(part.includes("contents: read"));
   assert.ok(!part.includes("secrets."));

@@ -85,15 +85,18 @@ function select(event: string) {
   return variants.find(v => (roll -= v.weight ?? 1) < 0) ?? variants[variants.length - 1];
 }
 /** Returns a stop handle even while decoding; used for rain cancellation and teardown. */
-function sample(event: string, category: SoundCategory | null, gain = 1, pitch = 1, pos?: Position, loop = false): () => void {
-  const variant = select(event); if (!variant) return () => {};
+function sample(event: string, category: SoundCategory | null, gain = 1, pitch = 1, pos?: Position, loop = false, onFail?: () => void): () => void {
+  const variant = select(event); if (!variant) { onFail?.(); return () => {}; }
   const c = ensure();
-  if (!c || (!loop && (volume <= 0 || (category && levels[category] <= 0)))) return () => {};
+  if (!c || (!loop && (volume <= 0 || (category && levels[category] <= 0)))) { onFail?.(); return () => {}; }
   const epoch = worldEpoch;
   let cancelled = false, source: AudioBufferSourceNode | null = null;
   const queued = performance.now();
   void decode(variant.name).then(buffer => {
-    if (cancelled || (category !== null && epoch !== worldEpoch) || !buffer || (!loop && performance.now() - queued > 500)) return;
+    if (cancelled || (category !== null && epoch !== worldEpoch) || !buffer || (!loop && performance.now() - queued > 500)) {
+      if (!buffer && !cancelled) onFail?.();
+      return;
+    }
     // Don't queue a burst of old one-shots behind the browser's autoplay gate.
     if (!loop && c.state !== 'running') return;
     const where = pos ? placeAt(pos.x, pos.y, pos.z, pos.distance ?? 16) : undefined;
@@ -105,16 +108,25 @@ function sample(event: string, category: SoundCategory | null, gain = 1, pitch =
     src.playbackRate.value = pitch * (variant.pitch ?? 1);
     g.gain.value = gain * (variant.volume ?? 1) * (where?.gain ?? 1);
     src.connect(g);
+    const filter = where && where.dull > 0.05 && typeof c.createBiquadFilter === 'function' ? c.createBiquadFilter() : null;
+    if (filter && where) {
+      filter.type = 'lowpass';
+      filter.frequency.value = Math.max(800, 16000 * (1 - where.dull * 0.85));
+    }
     const pan = where ? c.createStereoPanner() : null;
-    if (pan) { pan.pan.value = where!.pan; g.connect(pan).connect(dest); } else g.connect(dest);
-    src.onended = () => { active.delete(src); src.disconnect(); g.disconnect(); pan?.disconnect(); };
+    if (pan) pan.pan.value = where!.pan;
+    let tail: AudioNode = g;
+    if (filter) { tail.connect(filter); tail = filter; }
+    if (pan) { tail.connect(pan); tail = pan; }
+    tail.connect(dest);
+    src.onended = () => { active.delete(src); src.disconnect(); g.disconnect(); filter?.disconnect(); pan?.disconnect(); };
     // Bound simultaneous short effects; never evict the persistent rain loop.
     if (!loop) {
       if (active.size >= 64) { const first = active.values().next().value; first?.stop(); if (first) active.delete(first); }
       active.add(src);
     }
     src.start();
-  }).catch(() => {});
+  }).catch(() => { if (!cancelled) onFail?.(); });
   return () => { cancelled = true; try { source?.stop(); } catch { /* already ended */ } };
 }
 const material = (kind: Kind) => kind === 'cloth' ? 'wool' : kind === 'slime' ? 'slime_block' : kind;
@@ -163,8 +175,12 @@ export function playSlime() { sample('entity.slime.jump', 'hostile', .5); }
 export function playClick() { sample('ui.button.click', null, .25); }
 let stopRain: (() => void) | null = null;
 export function setRain(on: boolean) {
-  if (on && !stopRain) stopRain = sample('weather.rain', 'weather', .35, 1, undefined, true);
-  else if (!on && stopRain) { stopRain(); stopRain = null; }
+  if (on && !stopRain) {
+    const handle = sample('weather.rain', 'weather', .35, 1, undefined, true, () => {
+      if (stopRain === handle) stopRain = null;
+    });
+    stopRain = handle;
+  } else if (!on && stopRain) { stopRain(); stopRain = null; }
 }
 /** Clear asynchronous/looped world sounds when leaving a game. */
 export function stopWorldAudio() {

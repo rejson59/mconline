@@ -5,8 +5,12 @@ import {
   COMMAND_CATEGORIES,
   applyCommandSuggestion,
   searchCommands,
+  suggestCommandArgs,
   type CommandInfo,
 } from '../game/commands';
+
+/** Persistent chat history across chat openings (matches Minecraft Java Edition). */
+const CHAT_HISTORY: string[] = [];
 
 /**
  * 2.9: czat i komendy w wersji „na telefon i komputer”.
@@ -27,20 +31,29 @@ export function ChatInput({
   onSubmit,
   onClose,
   showListInitially = false,
+  initialText = '',
+  playerNames = [],
+  onOpenPlots,
 }: {
   onSubmit: (t: string) => void;
   onClose: () => void;
   /** Od razu otwiera pełną listę komend (np. z przycisku „Komendy”). */
   showListInitially?: boolean;
+  /** Prefilled text when opening chat (e.g. "/" on Slash key, matching Minecraft Java). */
+  initialText?: string;
+  /** Online player names for Tab-completion in /dzialka dodaj, /tp, /tpa. */
+  playerNames?: string[];
+  /** Optional quick button to open the Java Plot GUI on public servers. */
+  onOpenPlots?: () => void;
 }) {
   const scale = useJavaScale();
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialText);
   const [showList, setShowList] = useState(showListInitially);
   const [expanded, setExpanded] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
-  const history = useRef<string[]>([]);
   const hIdx = useRef(-1);
+  const draft = useRef('');
   // 2.9: iOS nie zmniejsza layoutu przy wirtualnej klawiaturze – bez tego
   // pole tekstowe znikało POD klawiaturą i nie dało się wysłać komendy.
   const [keyboard, setKeyboard] = useState(0);
@@ -68,7 +81,17 @@ export function ChatInput({
   useEffect(() => {
     // Opóźnienie chroni przed utratą fokusu, gdy przeglądarka dopiero
     // pokazuje wirtualną klawiaturę po zmianie stanu UI.
-    const t = window.setTimeout(() => inputRef.current?.focus(), 40);
+    const t = window.setTimeout(() => {
+      const el = inputRef.current;
+      if (!el) return;
+      el.focus();
+      const end = el.value.length;
+      try {
+        el.setSelectionRange(end, end);
+      } catch {
+        /* ignore */
+      }
+    }, 40);
     return () => window.clearTimeout(t);
   }, []);
 
@@ -76,15 +99,23 @@ export function ChatInput({
     if (showList) listRef.current?.scrollTo({ top: 0 });
   }, [showList]);
 
-  const suggestions = useMemo(() => {
+  const argSuggestions = useMemo(() => {
     if (!text.startsWith('/')) return [];
+    return suggestCommandArgs(text, playerNames);
+  }, [text, playerNames]);
+
+  const suggestions = useMemo(() => {
+    if (!text.startsWith('/') || argSuggestions.length > 0) return [];
     return searchCommands(text);
-  }, [text]);
+  }, [text, argSuggestions.length]);
 
   const send = (raw?: string) => {
     const value = (raw ?? text).trim();
     if (value) {
-      history.current.unshift(value);
+      if (CHAT_HISTORY[0] !== value) {
+        CHAT_HISTORY.unshift(value);
+        if (CHAT_HISTORY.length > 50) CHAT_HISTORY.length = 50;
+      }
       hIdx.current = -1;
       onSubmit(value);
     }
@@ -92,8 +123,8 @@ export function ChatInput({
     onClose();
   };
 
-  const insert = (cmd: CommandInfo) => {
-    setText(applyCommandSuggestion(text, cmd));
+  const applyRawText = (next: string) => {
+    setText(next);
     setShowList(false);
     // Fokus wraca do pola, żeby od razu można było dopisać argument.
     window.setTimeout(() => {
@@ -108,6 +139,8 @@ export function ChatInput({
       }
     }, 10);
   };
+
+  const insert = (cmd: CommandInfo) => applyRawText(applyCommandSuggestion(text, cmd));
 
   const quick = COMMANDS.filter((c) => ['help', 'dzialka', 'gamemode', 'time', 'give', 'tp', 'weather'].includes(c.name));
 
@@ -136,6 +169,16 @@ export function ChatInput({
             {text.startsWith('/') ? 'wpisz argumenty i wyślij' : 'napisz wiadomość albo zacznij od /'}
           </span>
           <div className="ml-auto flex items-center gap-2">
+            {onOpenPlots && (
+              <button
+                type="button"
+                className="flex min-h-[36px] items-center gap-1 border-2 border-emerald-400/45 px-2 text-xs font-semibold text-emerald-200"
+                style={{ background: 'rgba(30,90,45,0.38)' }}
+                onClick={onOpenPlots}
+              >
+                <span>Działki (P)</span>
+              </button>
+            )}
             <button
               type="button"
               className="flex min-h-[36px] items-center gap-1 border-2 border-white/25 px-2 text-xs font-semibold"
@@ -238,6 +281,25 @@ export function ChatInput({
           </div>
         )}
 
+        {/* Podpowiedzi argumentów (podkomendy /dzialka, nicki graczy, tryby). */}
+        {!showList && argSuggestions.length > 0 && (
+          <div className="java-chat-suggestions mx-2 mt-2 overflow-hidden border border-white/10">
+            {argSuggestions.map((s, i) => (
+              <button
+                key={s.value}
+                type="button"
+                className={`flex w-full items-center gap-2 px-2 py-1.5 text-left text-xs ${
+                  i === 0 ? 'bg-green-400/10' : 'bg-black/20'
+                } hover:bg-white/10`}
+                onClick={() => applyRawText(s.value)}
+              >
+                <code className="font-bold text-emerald-300">{s.label}</code>
+                <span className="truncate text-white/50">{s.hint}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
         {/* Podpowiedzi dopasowane do tego, co już wpisano. */}
         {!showList && suggestions.length > 0 && (
           <div className="java-chat-suggestions mx-2 mt-2 overflow-hidden border border-white/10">
@@ -275,7 +337,10 @@ export function ChatInput({
             autoCapitalize="off"
             spellCheck={false}
             enterKeyHint="send"
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              hIdx.current = -1;
+              setText(e.target.value);
+            }}
             onKeyDown={(e) => {
               e.stopPropagation();
               if (e.key === 'Enter') {
@@ -286,12 +351,17 @@ export function ChatInput({
                 onClose();
               } else if (e.key === 'ArrowUp') {
                 e.preventDefault();
-                hIdx.current = Math.min(history.current.length - 1, hIdx.current + 1);
-                if (history.current[hIdx.current]) setText(history.current[hIdx.current]);
+                if (!CHAT_HISTORY.length) return;
+                if (hIdx.current === -1) draft.current = text;
+                hIdx.current = Math.min(CHAT_HISTORY.length - 1, hIdx.current + 1);
+                if (CHAT_HISTORY[hIdx.current]) setText(CHAT_HISTORY[hIdx.current]);
               } else if (e.key === 'ArrowDown') {
                 e.preventDefault();
                 hIdx.current = Math.max(-1, hIdx.current - 1);
-                setText(hIdx.current >= 0 ? history.current[hIdx.current] ?? '' : '');
+                setText(hIdx.current >= 0 ? CHAT_HISTORY[hIdx.current] ?? '' : draft.current);
+              } else if (e.key === 'Tab' && argSuggestions.length) {
+                e.preventDefault();
+                applyRawText(argSuggestions[0].value);
               } else if (e.key === 'Tab' && suggestions.length) {
                 e.preventDefault();
                 insert(suggestions[0]);

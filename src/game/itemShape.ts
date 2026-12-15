@@ -1,6 +1,7 @@
-import { isDoor, RENDER } from "./blocks";
+import { isCarpet, isDoor, RENDER } from "./blocks";
 /** [x0,z0,x1,z1,y0,y1], shared by hand/drop geometry and GUI projection. */
 export function itemBox(id: number): number[] | null {
+  if (isCarpet(id)) return [0, 0, 1, 1, 0, 1 / 16];
   const r = RENDER[id];
   return r === 16
     ? [0, 7 / 16, 1, 9 / 16, 0, 1]

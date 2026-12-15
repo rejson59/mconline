@@ -11,7 +11,7 @@ import { isWater, isFire, waterHeight } from './blocks';
 import { applyStructures } from './structures';
 import * as THREE from 'three';
 import { SimplexNoise } from './noise';
-import { B, T, EMIT, isFurnace, furnaceCapCorner, IS_LEAFY, IS_OPAQUE, IS_SOLID, LAYER, OCCLUDES, CULLS, RENDER, collisionBoxesAt, selectionBoxesAt, fenceMask, paneBoxes, paneConnects, isTrap, isTrapOpen, trapFacing, isDoor, isDoorOpen, doorFacing, doorHinge, doorPlate, isFence, ladderFacing, tileFor, stairsBoxesAt, isStairs, isSlab, collisionBoxes, isBed, isBedHead, bedFacing, chestFacing, isChestBlock, chestLeftDir } from './blocks';
+import { B, T, EMIT, isFurnace, furnaceCapCorner, IS_LEAFY, IS_OPAQUE, IS_SOLID, LAYER, OCCLUDES, CULLS, RENDER, collisionBoxesAt, selectionBoxesAt, fenceMask, paneBoxes, paneConnects, isTrap, isTrapOpen, trapFacing, isDoor, isDoorOpen, doorFacing, doorHinge, doorPlate, isFence, ladderFacing, tileFor, stairsBoxesAt, isStairs, isSlab, collisionBoxes, isBed, isBedHead, bedFacing, chestFacing, isChestBlock, chestLeftDir, isCarpet } from './blocks';
 import { TILE_UV4, entityUV, tileUV, tileUVInset, tileUVRect } from './textures';
 import { treeShape, treeKindForBiome, type TreeKind } from './trees';
 import { CH, CS, FLAT_H, SEA } from './constants';
@@ -29,6 +29,29 @@ import {
 export { CH, CS, FLAT_H, SEA };
 
 export type Biome = 'Równiny' | 'Las' | 'Pustynia' | 'Tundra' | 'Góry' | 'Plaża' | 'Ocean' | 'Brzozowy las' | 'Bagno' | 'Sawanna' | 'Dżungla' | 'Nether';
+
+/**
+ * Biome color multipliers relative to the pre-tinted Plains atlas textures
+ * (grass 124,189,108; foliage 91,171,71; ocean water neutral).
+ */
+const BIOME_TINTS: Record<Biome, { grass: [number, number, number]; foliage: [number, number, number]; water: [number, number, number] }> = {
+  'Równiny':      { grass: [1.00, 1.00, 1.00], foliage: [1.00, 1.00, 1.00], water: [1.00, 1.00, 1.00] },
+  'Las':          { grass: [0.95, 1.03, 0.92], foliage: [0.92, 1.04, 0.88], water: [0.98, 1.00, 1.00] },
+  'Brzozowy las': { grass: [0.98, 1.04, 0.94], foliage: [0.96, 1.05, 0.90], water: [0.98, 1.02, 1.00] },
+  'Dżungla':      { grass: [0.84, 1.12, 0.74], foliage: [0.80, 1.14, 0.70], water: [0.76, 1.08, 1.06] },
+  'Sawanna':      { grass: [1.32, 1.05, 0.68], foliage: [1.28, 1.04, 0.64], water: [0.98, 0.98, 0.92] },
+  'Pustynia':     { grass: [1.36, 1.08, 0.74], foliage: [1.30, 1.06, 0.70], water: [0.90, 1.06, 1.02] },
+  'Plaża':        { grass: [1.08, 1.02, 0.90], foliage: [1.04, 1.02, 0.90], water: [0.82, 1.08, 1.06] },
+  'Bagno':        { grass: [0.80, 0.84, 0.66], foliage: [0.76, 0.82, 0.62], water: [0.64, 0.82, 0.60] },
+  'Tundra':       { grass: [0.86, 0.98, 1.04], foliage: [0.84, 0.96, 1.04], water: [0.78, 0.85, 1.06] },
+  'Góry':         { grass: [0.92, 0.98, 0.98], foliage: [0.90, 0.97, 0.98], water: [0.88, 0.94, 1.04] },
+  'Ocean':        { grass: [0.98, 1.00, 0.98], foliage: [0.98, 1.00, 0.98], water: [0.94, 0.98, 1.04] },
+  'Nether':       { grass: [1.00, 1.00, 1.00], foliage: [1.00, 1.00, 1.00], water: [1.00, 1.00, 1.00] },
+};
+
+export function biomeTintFor(biome: Biome, kind: 'grass' | 'foliage' | 'water'): [number, number, number] {
+  return (BIOME_TINTS[biome] ?? BIOME_TINTS['Równiny'])[kind];
+}
 
 export interface SurfaceInfo {
   h: number;
@@ -736,6 +759,10 @@ function specialBoxes(id: number): SpecialBox[] | null {
       crops: [side, side, null, null, side, side],
     }];
   }
+  if (isCarpet(id)) {
+    const t = tileFor(id, 3);
+    return [{ b: [0, 0, 0, 1, 1 / 16, 1], side: t, top: t, bottom: t }];
+  }
   if (id === B.ANVIL) {
     // 2.21: dokładne waniliowe elementy kowadła (template_anvil.json) –
     // podstawa, zwężenie, korpus i blat, z UV każdej ściany z osobna.
@@ -788,7 +815,7 @@ function specialBoxes(id: number): SpecialBox[] | null {
       inset: 1,
     }];
   }
-  if (id === B.LANTERN) {
+  if (id === B.LANTERN || id === B.SOUL_LANTERN) {
     // 2.21: waniliowy model latarni (template_lantern.json) – korpus 6×7 px
     // i czapka 4×2 px z dokładnymi wycinkami tekstury z paczki, plus uchwyt
     // z dwóch cienkich prętów. Wcześniej był to billboard z ikony przedmiotu.
@@ -2156,7 +2183,7 @@ export class World {
             // sąsiad 15/16-bloku (ścieżka, grządka, skrzynia) rysuje swoją
             // ścianę i znika 1-pikselowa szpara „x-ray” nad jego krawędzią.
             if (CULLS[nb]) continue;
-            if (!water && nb === id && id !== B.LEAVES && id !== B.BIRCH_LEAVES && id !== B.ACACIA_LEAVES && id !== B.JUNGLE_LEAVES) continue;
+            if (!water && nb === id && !IS_LEAFY[id]) continue;
             let neighborHeight = 0;
             if (water && isWater(nb)) {
               if (F.dir[1] !== 0) continue;
