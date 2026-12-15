@@ -75,6 +75,10 @@ export const T = {
   soul_lantern: 304,
   barrel_top: 305, barrel_side: 306, barrel_bottom: 307,
   moss_block: 308, calcite: 309, tuff: 310, copper_block: 311,
+  // 4.48: Signs, Pressure Plates, Redstone Wire & The End
+  oak_sign: 312, redstone_dust_off: 313, redstone_dust_on: 314,
+  end_portal_frame_top: 315, end_portal_frame_side: 316, end_portal_frame_eye: 317,
+  end_portal: 318, dragon_egg: 319,
 } as const;
 
 export const B = {
@@ -192,6 +196,13 @@ export const B = {
   SOUL_LANTERN: 563, BARREL: 564, MOSS_BLOCK: 565, CALCITE: 566, TUFF: 567,
   WHITE_CARPET: 568, RED_CARPET: 569, BLUE_CARPET: 570, GREEN_CARPET: 571, YELLOW_CARPET: 572,
   COPPER_BLOCK: 573,
+  // 4.48: Placeable custom signs, pressure plates, redstone dust wire & The End blocks (574–584).
+  OAK_SIGN: 574,
+  OAK_PRESSURE_PLATE: 575, OAK_PRESSURE_PLATE_ON: 576,
+  STONE_PRESSURE_PLATE: 577, STONE_PRESSURE_PLATE_ON: 578,
+  REDSTONE_WIRE: 579, REDSTONE_WIRE_ON: 580,
+  END_PORTAL_FRAME: 581, END_PORTAL_FRAME_EYE: 582,
+  END_PORTAL: 583, DRAGON_EGG: 584,
 } as const;
 
 export type RenderType =
@@ -545,6 +556,18 @@ def(B.BLUE_CARPET, 'Niebieski dywan', T.wool_blue, { opaque: false, layer: 1, ha
 def(B.GREEN_CARPET, 'Zielony dywan', T.wool_green, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
 def(B.YELLOW_CARPET, 'Żółty dywan', T.wool_yellow, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
 def(B.COPPER_BLOCK, 'Blok miedzi', T.copper_block, { hardness: 3, sound: 'metal' });
+// 4.48: Signs, Pressure Plates, Redstone Wire & The End
+def(B.OAK_SIGN, 'Dębowa tabliczka', T.oak_sign, { solid: false, opaque: false, layer: 1, hardness: 1, sound: 'wood' });
+def(B.OAK_PRESSURE_PLATE, 'Dębowa płytka naciskowa', T.planks, { solid: false, opaque: false, layer: 1, hardness: 0.5, sound: 'wood' });
+def(B.OAK_PRESSURE_PLATE_ON, 'Wciśnięta dębowa płytka', T.planks, { solid: false, opaque: false, layer: 1, hardness: 0.5, sound: 'wood', drop: B.OAK_PRESSURE_PLATE });
+def(B.STONE_PRESSURE_PLATE, 'Kamienna płytka naciskowa', T.stone, { solid: false, opaque: false, layer: 1, hardness: 0.5, sound: 'stone' });
+def(B.STONE_PRESSURE_PLATE_ON, 'Wciśnięta kamienna płytka', T.stone, { solid: false, opaque: false, layer: 1, hardness: 0.5, sound: 'stone', drop: B.STONE_PRESSURE_PLATE });
+def(B.REDSTONE_WIRE, 'Proszek redstone', T.redstone_dust_off, { solid: false, opaque: false, layer: 1, hardness: 0, sound: 'stone', drop: -1 });
+def(B.REDSTONE_WIRE_ON, 'Zasilony proszek redstone', T.redstone_dust_on, { solid: false, opaque: false, layer: 1, hardness: 0, sound: 'stone', drop: -1 });
+def(B.END_PORTAL_FRAME, 'Rama portalu Kresu', [T.end_portal_frame_top, T.end_stone, T.end_portal_frame_side], { opaque: false, layer: 1, hardness: 99, drop: -1, sound: 'stone' });
+def(B.END_PORTAL_FRAME_EYE, 'Rama portalu Kresu (Oko)', [T.end_portal_frame_eye, T.end_stone, T.end_portal_frame_side], { opaque: false, layer: 1, hardness: 99, drop: -1, sound: 'stone' });
+def(B.END_PORTAL, 'Portal Kresu', T.end_portal, { solid: false, opaque: false, layer: 1, hardness: 99, drop: -1, sound: 'glass' });
+def(B.DRAGON_EGG, 'Jajo Smoka', T.dragon_egg, { opaque: false, layer: 1, hardness: 3, sound: 'stone' });
 
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;
@@ -621,6 +644,10 @@ EMIT[B.SHROOMLIGHT] = 15;
 EMIT[B.MAGMA] = 3;
 EMIT[B.NETHER_PORTAL] = 11;
 EMIT[B.REDSTONE_ORE] = 9;
+EMIT[B.REDSTONE_WIRE_ON] = 7;
+EMIT[B.END_PORTAL_FRAME_EYE] = 2;
+EMIT[B.END_PORTAL] = 15;
+EMIT[B.DRAGON_EGG] = 1;
 
 // ---------------------------------------------------------------- collision
 /**
@@ -672,6 +699,13 @@ function collisionFor(d: BlockDef): Float32Array | null {
   if (d.id === B.FARMLAND || d.id === B.FARMLAND_WET) return new Float32Array([0, 0, 0, 1, 0.9375, 1]);
   if (d.id === B.CAMPFIRE || d.id === B.CAMPFIRE_OFF) return new Float32Array([0, 0, 0, 1, 0.4375, 1]);
   if (isCarpet(d.id)) return new Float32Array([0, 0, 0, 1, 1 / 16, 1]);
+  if (d.id === B.OAK_SIGN) return new Float32Array([1 / 16, 0, 6.5 / 16, 15 / 16, 1, 9.5 / 16]);
+  if (d.id === B.OAK_PRESSURE_PLATE || d.id === B.STONE_PRESSURE_PLATE) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 1 / 16, 15 / 16]);
+  if (d.id === B.OAK_PRESSURE_PLATE_ON || d.id === B.STONE_PRESSURE_PLATE_ON) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 0.5 / 16, 15 / 16]);
+  if (d.id === B.REDSTONE_WIRE || d.id === B.REDSTONE_WIRE_ON) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 0.5 / 16, 15 / 16]);
+  if (d.id === B.END_PORTAL_FRAME || d.id === B.END_PORTAL_FRAME_EYE) return new Float32Array([0, 0, 0, 1, 13 / 16, 1]);
+  if (d.id === B.END_PORTAL) return new Float32Array([0, 11 / 16, 0, 1, 12 / 16, 1]);
+  if (d.id === B.DRAGON_EGG) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 1, 15 / 16]);
   if (isDoor(d.id)) {
     // 2.29: drzwi to płyta 3/16 przy krawędzi – zamknięta po stronie
     // przeciwnej do `facing`, otwarta obrócona o 90° wokół zawiasu.
@@ -801,6 +835,7 @@ function creativeVisible(id: number): boolean {
   if (id >= B.BED_E && id <= B.BED_W) return false;
   if (id >= B.BED_HEAD_N && id <= B.BED_HEAD_W) return false;
   if (id === B.REDSTONE_LAMP_ON || id === B.REDSTONE_TORCH_OFF || id === B.LEVER_ON || id === B.BUTTON_ON) return false;
+  if (id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON || id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON || id === B.END_PORTAL || id === B.END_PORTAL_FRAME_EYE) return false;
   if (id === B.PISTON_HEAD) return false;
   if (id === B.OAK_SLAB_TOP || id === B.STONE_SLAB_TOP || id === B.COBBLE_SLAB_TOP || id === B.BRICK_SLAB_TOP || id === B.SANDSTONE_SLAB_TOP || id === B.NETHER_BRICK_SLAB_TOP || id === B.QUARTZ_SLAB_TOP) return false;
   if (id >= B.DOOR_E && id <= B.DOOR_OW) return false;
@@ -1144,8 +1179,17 @@ export function isPortal(id: number): boolean {
 export function isRail(id: number): boolean {
   return id === B.RAIL || id === B.POWERED_RAIL || id === B.DETECTOR_RAIL || id === B.RAIL_EW || id === B.POWERED_RAIL_EW || id === B.DETECTOR_RAIL_EW;
 }
+export function isPressurePlate(id: number): boolean {
+  return id === B.OAK_PRESSURE_PLATE || id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE || id === B.STONE_PRESSURE_PLATE_ON;
+}
+export function isPressurePlateOn(id: number): boolean {
+  return id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON;
+}
+export function isRedstoneWire(id: number): boolean {
+  return id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON;
+}
 export function isRedstoneSource(id: number): boolean {
-  return id === B.REDSTONE_BLOCK || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_TORCH;
+  return id === B.REDSTONE_BLOCK || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_TORCH || id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON;
 }
 export function isNetherBlock(id: number): boolean {
   return id === B.NETHERRACK || id === B.SOUL_SAND || id === B.SOUL_SOIL || id === B.NETHER_BRICKS || id === B.BASALT || id === B.BLACKSTONE || id === B.MAGMA || id === B.SHROOMLIGHT || id === B.CRYING_OBSIDIAN || id === B.QUARTZ_BLOCK || id === B.QUARTZ_PILLAR || id === B.QUARTZ_ORE;

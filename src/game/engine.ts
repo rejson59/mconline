@@ -40,8 +40,8 @@ import { explorationLootKind } from './explorationLoot';
 import * as THREE from 'three';
 import { World, CS, CH, SEA, plantTree, chestLidGeometry, closedChestGeometry, buildingBlockGeometry, type Biome, type Chunk } from './world';
 import { hardwareHint, shouldRestoreTouch, type HardwareKind, type InputKind } from '../utils/input';
-import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
-import { tickRedstone, toggleLever as rsToggleLever, pressButton as rsPressButton, tryLightPortalAt } from './redstone';
+import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isPressurePlate, isPressurePlateOn, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
+import { tickRedstone, toggleLever as rsToggleLever, pressButton as rsPressButton, tryLightPortalAt, isPoweredRailActive, tryActivateEndPortal } from './redstone';
 import { biteDelay, cookedOf, isFishStack, rollCatch, BITE_WINDOW, PATIENCE } from './fishing';
 import { anvilKey, anvilResult, cleanItemName, emptyAnvil, type AnvilResult, type AnvilState } from './anvil';
 import {
@@ -136,14 +136,21 @@ import { isVillageMob } from './mobs';
 import { PlotSignSystem } from './plotSigns';
 import { PLOT_SIZE, plotDisplayTitle, plotHasMember } from './plots';
 import { cityPlotStart } from './city';
+import { LightningSystem } from './lightning';
+import { formatDeathMessage, mobDisplayName, type DeathCause } from './deathMessages';
+import { CustomSignSystem, type SignLines, type SignRecord } from './signs';
+import {
+  EnderDragonFight, END_SPAWN, activateEndExitPortal, buildEndIsland,
+  buildStrongholdPortalRoom, strongholdLocation,
+} from './endDimension';
 
 export type GameMode = 'survival' | 'creative';
-export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots';
+export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots' | 'sign';
 /** Exhaustive so a new container cannot accidentally freeze the whole world. */
 const SIMULATING_UI: Record<UIState, boolean> = {
   playing: true, paused: false, inventory: true, chat: true, dead: true,
   furnace: true, chest: true, enchant: true, trade: true, journal: false,
-  waypoints: false, anvil: true, brewing: true, plots: true,
+  waypoints: false, anvil: true, brewing: true, plots: true, sign: true,
 };
 export function worldSimulationActive(ui: UIState, multiplayer = false): boolean {
   return multiplayer || SIMULATING_UI[ui];
@@ -195,6 +202,8 @@ interface RemoteAvatar {
   seen: number;
   /** 2.12: aktualna skórka (żeby nie odtwarzać awatara bez potrzeby). */
   skinId: string;
+  /** Floating nametag sprite above avatar (dimmed & depth-tested when sneaking). */
+  tag?: THREE.Sprite;
 }
 
 export interface HUDState {
@@ -233,7 +242,7 @@ export interface HUDState {
   day: number;
   locked: boolean;
   hunger: number;
-  weather: 'clear' | 'rain';
+  weather: 'clear' | 'rain' | 'thunder';
   toast: { title: string; text: string } | null;
   sprinting: boolean;
   worldName: string;
@@ -293,6 +302,20 @@ export interface HUDState {
     role: 'owner' | 'trusted' | 'other';
     membersCount: number;
   } | null;
+  /** F1 toggle: hides the entire HUD and first-person hand. */
+  hideHud?: boolean;
+  /** F5 camera perspective: 0 = 1st person, 1 = 3rd person back, 2 = 3rd person front. */
+  cameraMode?: 0 | 1 | 2;
+  /** Exact F3 light levels & target block coords. */
+  skyLight?: number;
+  blockLight?: number;
+  targetCoords?: [number, number, number] | null;
+  /** Ender Dragon top boss bar while in The End. */
+  bossBar?: { title: string; frac: number } | null;
+  /** Horse jump charge bar (0..1) while riding a horse. */
+  horseJump?: number | null;
+  /** True while riding a horse. */
+  riding?: boolean;
 }
 
 export interface TradeRow {
@@ -329,7 +352,8 @@ export interface SaveData {
   furnaces?: FurnaceState[];
   chests?: ChestState[];
   unlocked?: string[];
-  weather?: 'clear' | 'rain';
+  signs?: SignRecord[];
+  weather?: 'clear' | 'rain' | 'thunder';
   xp?: number;
   armor?: (Stack | null)[];
   /** 1.6: licznik wymian (osiągnięcie „Kupiec”). */
@@ -382,6 +406,9 @@ export const MOB_NAMES: Record<MobType, string> = {
   enderman: 'Enderman',
   slime: 'Slime',
   ghast: 'Ghast',
+  horse: 'Koń',
+  cat: 'Kot',
+  squid: 'Kałamarnica',
 };
 
 /** A sand/gravel block tumbling down until it lands. */
@@ -665,7 +692,7 @@ function makeCanvasTex(size: number, draw: (ctx: CanvasRenderingContext2D) => vo
 
 const FACING = ['Północ (-Z)', 'Zachód (-X)', 'Południe (+Z)', 'Wschód (+X)'];
 
-const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL]);
+const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT]);
 // Stateful ranged/zoom actions use the main hand; F always transfers them.
 const MAIN_HAND_USE_ITEMS: ReadonlySet<number> = new Set([I.BOW, I.FISHING_ROD, I.SPYGLASS]);
 
@@ -679,10 +706,12 @@ export class Game {
   homeWorld: World;
   /** Nether – osobny wymiar z własnymi chunkami i modyfikacjami. */
   netherWorld: World;
+  /** The End – wymiar Kresu ze Smokiem Kresu i obsydianowymi filarami. */
+  endWorld: World | null = null;
   /** Powrót: pozycja (stopy) portalu w nadświanie, przez który gracz wszedł. */
   portalExit: [number, number, number] | null = null;
   /** Obiekty odłożone na czas pobytu w drugim wymiarze. */
-  private dimStash = { home: emptyStash(), nether: emptyStash() };
+  private dimStash = { home: emptyStash(), nether: emptyStash(), end: emptyStash() };
   mode: GameMode;
   ui: UIState = 'paused';
   orientationBlocked = false;
@@ -832,6 +861,14 @@ export class Game {
   private voxelClouds: VoxelCloudLayer | null = null;
   private blobShadows: BlobShadowSystem | null = null;
   private plotSigns: PlotSignSystem | null = null;
+  private lightningBolts: LightningSystem | null = null;
+  private selfAvatar: RemoteAvatar | null = null;
+  /** F5 camera perspective: 0 = 1st person, 1 = 3rd person back, 2 = 3rd person front. */
+  cameraMode: 0 | 1 | 2 = 0;
+  /** F1 toggle: hide HUD and first-person hands. */
+  hideHud = false;
+  private lastDeathCause: DeathCause | null = null;
+  private bubbleTimer = 0;
   private lastHudPlotKey = '';
   /** Initial text placed into chat input when opened (e.g. '/' on Slash key, '' on T). */
   chatInitialText = '';
@@ -1022,12 +1059,23 @@ export class Game {
   private redstoneDirty = new Set<string>();
   portalCooldown = 0;
   isInNether = false;
+  isInEnd = false;
+  private customSigns: CustomSignSystem | null = null;
+  editingSign: { x: number; y: number; z: number; d: 'o' | 'n' | 'e'; lines: SignLines } | null = null;
+  private pistonDirs = new Map<string, [number, number, number]>();
+  private activePlates = new Set<string>();
+  private ridingMob: Mob | null = null;
+  private horseJumpCharge = 0;
+  private horseSpaceWasDown = false;
+  private dragonFight: EnderDragonFight | null = null;
+  private strongholdBuilt = false;
+  private eyeProjectiles: { mesh: THREE.Mesh; pos: THREE.Vector3; vel: THREE.Vector3; life: number }[] = [];
   private growAcc = 0;
   private growCursor = 0;
   private eatCooldown = 0;
   private toldPick = false;
   private wasInWater = false;
-  weather: 'clear' | 'rain' = 'clear';
+  weather: 'clear' | 'rain' | 'thunder' = 'clear';
   private weatherTimer = 70;
   private lightning = 0;
   private musicTimer = 90 + Math.random() * 150;
@@ -1331,6 +1379,14 @@ export class Game {
     this.plotSigns = new PlotSignSystem();
     this.scene.add(this.plotSigns.group);
 
+    // 3D jagged lightning bolts for thunderstorms.
+    this.lightningBolts = new LightningSystem();
+    this.scene.add(this.lightningBolts.group);
+
+    // 3D custom wooden sign text plaques.
+    this.customSigns = new CustomSignSystem();
+    this.scene.add(this.customSigns.group);
+
     // hand
     this.handMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, depthTest: true, depthWrite: true, alphaTest: 0.3, side: THREE.FrontSide });
     // Held meshes belong to the final viewmodel pass, never the world pass.
@@ -1372,12 +1428,13 @@ export class Game {
         const clean = cleanBrewing(b);
         this.brewings.set((b.dim ? 'n:' : '') + brewingKey(b.x, b.y, b.z), clean);
       }
+      if (opts.save.signs) this.customSigns?.deserialize(opts.save.signs);
       this.fishCaught = Math.max(0, Math.floor(opts.save.fishCaught ?? 0));
       for (const id of Array.isArray(opts.save.potionsDrunk) ? opts.save.potionsDrunk : []) {
         if (typeof id === 'number' && POTIONS[id]) this.potionsDrunk.add(id);
       }
       for (const id of opts.save.unlocked ?? []) this.unlocked.add(id);
-      this.weather = opts.save.weather === 'rain' ? 'rain' : 'clear';
+      this.weather = opts.save.weather === 'thunder' ? 'thunder' : opts.save.weather === 'rain' ? 'rain' : 'clear';
       this.xp = new Xp(opts.save.xp ?? 0);
       this.trades = opts.save.trades ?? 0;
       this.waypoints = (opts.save.waypoints ?? []).filter((w) =>
@@ -1835,6 +1892,11 @@ export class Game {
       case 'tpa':
         this.onTeleportReply(m);
         break;
+      case 'sign':
+        if (Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.z)) {
+          this.customSigns?.set(m.d === 'n' ? 'n' : m.d === 'e' ? 'e' : 'o', m.x, m.y, m.z, m.lines);
+        }
+        break;
       case 'state':
         if (this.net?.role !== 'guest') break;
         if (Number.isFinite(m.time)) this.time = m.time;
@@ -1854,10 +1916,10 @@ export class Game {
   }
 
   /** Pogoda z sieci: bez lokalnego komunikatu i bez przestawiania zegara. */
-  private applyNetWeather(w: 'clear' | 'rain') {
+  private applyNetWeather(w: 'clear' | 'rain' | 'thunder') {
     if (this.weather === w) return;
     this.weather = w;
-    Sfx.setRain(w === 'rain');
+    Sfx.setRain(w !== 'clear');
   }
 
   private applyNetEdits(list: NetEdit[]) {
@@ -1987,6 +2049,12 @@ export class Game {
         a.sneakBlend += ((a.sneak ? 1 : 0) - a.sneakBlend) * Math.min(1, dt * 14);
         a.figure.position.y = -0.18 * a.sneakBlend;
         a.figure.rotation.x = 0.24 * a.sneakBlend;
+        if (a.tag) {
+          const mat = a.tag.material as THREE.SpriteMaterial;
+          mat.depthTest = a.sneak;
+          mat.opacity = a.sneak ? 0.38 : 1;
+          a.tag.position.y = 2.12 - 0.16 * a.sneakBlend;
+        }
         if (a.swingAnim > 0) a.swingAnim = Math.max(0, a.swingAnim - dt * 4.5);
         const punch = a.swingAnim > 0 ? Math.sin(a.swingAnim * Math.PI) * 1.15 : 0;
         a.legL.rotation.x = swing;
@@ -2198,7 +2266,7 @@ export class Game {
     group.add(sprite);
 
     return {
-      group, figure, head: neck, armL, armR, legL, legR, hand, offHand, offhandId: -1,
+      group, figure, head: neck, armL, armR, legL, legR, hand, offHand, offhandId: -1, tag: sprite,
       armor: new ArmorVisual({ head: neck, body, armL, armR, legL, legR }),
       track: new RemoteTrack(),
       yaw: 0, pitch: 0, held: 0, heldId: -1, offhand: 0, alive: true,
@@ -2248,6 +2316,7 @@ export class Game {
   setSkin(id: string) {
     const prev = this.netSkin;
     this.netSkin = skinById(id).id;
+    if (this.selfAvatar && this.selfAvatar.skinId !== this.netSkin) this.disposeSelfAvatar();
     // Własna głowa w HUD zmienia się natychmiast, bez czekania na obsadę.
     this.netPlayers = this.netPlayers.map((p) => (p.self ? { ...p, skin: this.netSkin } : p));
     if (this.net) {
@@ -2983,7 +3052,10 @@ export class Game {
       return;
     }
     if (e.code === 'ControlLeft' || e.code === 'ControlRight') this.message('Sprint: R lub dwa razy W. Ctrl+W bywa zarezerwowane przez przeglądarkę.');
+    if (e.code === 'F1') { e.preventDefault(); this.hideHud = !this.hideHud; this.emitHud(); return; }
+    if (e.code === 'F2') { e.preventDefault(); this.takeScreenshot(); return; }
     if (e.code === 'F3') { e.preventDefault(); this.debug = !this.debug; this.emitHud(); return; }
+    if (e.code === 'F5') { e.preventDefault(); this.cameraMode = ((this.cameraMode + 1) % 3) as 0 | 1 | 2; this.emitHud(); return; }
     if (e.code === 'KeyM') { this.showMinimap = !this.showMinimap; this.emitHud(); return; }
     if (e.code === 'KeyJ') { e.preventDefault(); this.setUI('journal'); return; }
     if (e.code === 'KeyK') { e.preventDefault(); this.setUI('waypoints'); return; }
@@ -4270,7 +4342,7 @@ export class Game {
       this.starveAcc = (this.starveAcc ?? 0) + dt;
       if (this.starveAcc >= 4) {
         this.starveAcc -= 4;
-        if (this.health > 1) this.damage(1, false, true);
+        if (this.health > 1) this.damage(1, false, true, 'normal', { kind: 'starve' });
       }
     } else this.starveAcc = 0;
   }
@@ -4580,7 +4652,11 @@ export class Game {
 
     // 3. przeskocz
     this.world = next;
-    this.isInNether = next !== this.homeWorld;
+    this.isInNether = next === this.netherWorld;
+    this.isInEnd = next === this.endWorld;
+    this.customSigns?.setDimension(this.isInEnd ? 'e' : this.isInNether ? 'n' : 'o');
+    if (this.dragonFight) this.dragonFight.group.visible = this.isInEnd;
+    this.dismountHorse();
 
     // 4. przypnij siatki nowego wymiaru
     for (const c of next.chunks.values()) for (const m of c.meshes) this.scene.add(m);
@@ -4603,8 +4679,12 @@ export class Game {
     this.unloadTimer = 0;
   }
 
+  private dimKey(): 'home' | 'nether' | 'end' {
+    return this.isInEnd ? 'end' : this.isInNether ? 'nether' : 'home';
+  }
+
   private stashLiveEntities() {
-    const s = this.dimStash[this.isInNether ? 'nether' : 'home'];
+    const s = this.dimStash[this.dimKey()];
     for (const m of this.mobs) this.scene.remove(m.group);
     for (const d of this.drops) this.scene.remove(d.mesh);
     // Awatary są przywiązane do współrzędnych wymiaru – po przejściu chowamy
@@ -4637,7 +4717,7 @@ export class Game {
   }
 
   private restoreStashedEntities() {
-    const s = this.dimStash[this.isInNether ? 'nether' : 'home'];
+    const s = this.dimStash[this.dimKey()];
     for (const m of s.mobs) this.scene.add(m.group);
     for (const d of s.drops) this.scene.add(d.mesh);
     for (const a of s.arrows) this.scene.add(a.mesh);
@@ -5003,8 +5083,20 @@ export class Game {
       case 'weather': case 'pogoda': {
         const v = (args[0] || '').toLowerCase();
         if (['clear', 'sun', 'slonce', 'słońce', 'jasno'].includes(v)) this.setWeather('clear');
-        else if (['rain', 'deszcz', 'burza'].includes(v)) this.setWeather('rain');
-        else this.message('Użycie: /weather <clear|rain>');
+        else if (['rain', 'deszcz'].includes(v)) this.setWeather('rain');
+        else if (['thunder', 'burza', 'storm'].includes(v)) this.setWeather('thunder');
+        else this.message('Użycie: /weather <clear|rain|thunder>');
+        break;
+      }
+      case 'msg': case 'w': case 'tell': {
+        if (!this.net?.whisper) { this.message('Szepty /msg są dostępne w trybie wieloosobowym.'); break; }
+        const targetNick = args[0] ?? '';
+        const textBody = args.slice(1).join(' ').trim();
+        if (!targetNick || !textBody) { this.message('Użycie: /msg <nick> <wiadomość>'); break; }
+        const target = this.netPlayers.find((p) => !p.self && p.name.toLowerCase() === targetNick.toLowerCase());
+        if (!target) { this.message(`Nie znaleziono gracza online: ${targetNick}.`); break; }
+        this.net.whisper(target.id, textBody);
+        this.message(`[Ty → ${target.name}] ${textBody}`);
         break;
       }
       case 'xp': {
@@ -5024,7 +5116,7 @@ export class Game {
       case 'blocks':
         this.message(BLOCKS.filter((b) => b && b.id > 0).map((b) => `${b.id}:${b.name}`).join(', '));
         break;
-      case 'summon': {
+      case 'summon': case 'przyzwij': {
         if (this.net?.city) { this.message('Miasto jest przeznaczone do budowania, bez przyzywania mobów.'); return; }
         const raw = (args[0] || 'pig').toLowerCase();
         const map: Record<string, MobType> = {
@@ -5037,10 +5129,13 @@ export class Game {
           enderman: 'enderman', endermen: 'enderman', enderman_pl: 'enderman',
           slime: 'slime', szlam: 'slime',
           ghast: 'ghast',
+          horse: 'horse', kon: 'horse', koń: 'horse',
+          cat: 'cat', kot: 'cat',
+          squid: 'squid', kalamarnica: 'squid', kałamarnica: 'squid',
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast');
           break;
         }
         const d = this.lookDir();
@@ -5081,8 +5176,22 @@ export class Game {
         break;
       }
       case 'kill':
-        this.damage(1000, true);
+        this.damage(1000, true, false, 'normal', { kind: 'kill' });
         break;
+      case 'end': case 'kres':
+        if (this.isInEnd) this.exitEnd();
+        else this.enterEnd();
+        break;
+      case 'stronghold': case 'twierdza': {
+        if (this.isInNether || this.isInEnd) this.switchDimension(this.homeWorld);
+        const loc = strongholdLocation(this.homeWorld.seed);
+        this.ensureStronghold();
+        this.body.pos.set(loc.x + 0.5, loc.y + 1.5, loc.z + 3.2);
+        this.body.vel.set(0, 0, 0);
+        this.fallStart = this.body.pos.y;
+        this.message(`Przeniesiono do Twierdzy (${loc.x}, ${loc.y}, ${loc.z}). Włóż Oczy Kresu w ramy Portalu Kresu!`);
+        break;
+      }
       case 'seed':
         this.message('Ziarno świata: ' + this.world.seed);
         break;
@@ -5192,6 +5301,7 @@ export class Game {
         netherMods: this.netherWorld ? this.netherWorld.serializeMods() : {},
         isInNether: !!this.isInNether,
         portalExit: this.portalExit ?? undefined,
+        signs: this.customSigns?.serialize() ?? [],
         pos: [this.body.pos.x, this.body.pos.y, this.body.pos.z],
         yaw: this.yaw,
         pitch: this.pitch,
@@ -5640,6 +5750,195 @@ export class Game {
       this.mode === 'creative' ? 7 : 5, { fluids });
   }
 
+  /** Opens the Java 4-line oak sign editor for a placed sign block. */
+  openSignEditor(x: number, y: number, z: number) {
+    const d: 'o' | 'n' | 'e' = this.isInEnd ? 'e' : this.isInNether ? 'n' : 'o';
+    const lines = this.customSigns?.get(d, x, y, z) ?? ['', '', '', ''];
+    this.editingSign = { x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines };
+    this.setUI('sign');
+  }
+
+  /** Saves custom 4-line sign text, refreshes 3D text plaque, and broadcasts to multiplayer. */
+  saveSignText(lines: SignLines) {
+    const ed = this.editingSign;
+    this.editingSign = null;
+    if (ed) {
+      const rec = this.customSigns?.set(ed.d, ed.x, ed.y, ed.z, lines);
+      if (rec) this.net?.sendSign?.(rec.x, rec.y, rec.z, rec.d, rec.lines);
+    }
+    this.setUI('playing');
+  }
+
+  /** Mounts a tamed horse so WASD steers at gallop speed and Space charges jumps. */
+  private mountHorse(mob: Mob) {
+    if (this.ridingMob) this.dismountHorse();
+    this.ridingMob = mob;
+    mob.ridden = true;
+    this.horseJumpCharge = 0;
+    this.horseSpaceWasDown = false;
+    this.flying = false;
+    this.message('Dosiadłeś konia! WASD = jazda, przytrzymaj Spację = wysoki skok, Shift = zsiądź.');
+    this.emitHud();
+  }
+
+  dismountHorse() {
+    if (!this.ridingMob) return;
+    this.ridingMob.ridden = false;
+    this.ridingMob = null;
+    this.horseJumpCharge = 0;
+    this.horseSpaceWasDown = false;
+    this.emitHud();
+  }
+
+  /** Ensures the Stronghold End Portal room exists at the deterministic world location. */
+  private ensureStronghold() {
+    if (this.strongholdBuilt) return;
+    this.strongholdBuilt = true;
+    const loc = strongholdLocation(this.homeWorld.seed);
+    // Load chunks overlapping the Stronghold room before carving
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dz = -1; dz <= 1; dz++) {
+        this.homeWorld.getChunk(Math.floor(loc.x / CS) + dx, Math.floor(loc.z / CS) + dz);
+      }
+    }
+    buildStrongholdPortalRoom(this.homeWorld, loc.x, loc.y, loc.z);
+  }
+
+  /** Throws a floating glowing Eye of Ender pointing toward the Stronghold End Portal. */
+  private launchEyeOfEnder() {
+    const loc = strongholdLocation(this.homeWorld.seed);
+    const dx = loc.x - this.body.pos.x;
+    const dz = loc.z - this.body.pos.z;
+    const dist = Math.hypot(dx, dz);
+    if (dist < 64) this.ensureStronghold();
+    const len = dist || 1;
+    const dir = new THREE.Vector3(dx / len, 0.32, dz / len).normalize();
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.28, 0.28),
+      new THREE.MeshBasicMaterial({ color: 0x4ef0a8 }),
+    );
+    const pos = this.eyePos().addScaledVector(dir, 0.8);
+    mesh.position.copy(pos);
+    this.scene.add(mesh);
+    this.eyeProjectiles.push({ mesh, pos, vel: dir.multiplyScalar(9.5), life: 2.2 });
+    Sfx.playBow();
+    const compass = Math.abs(dx) > Math.abs(dz) ? (dx > 0 ? 'wschód (+X)' : 'zachód (-X)') : (dz > 0 ? 'południe (+Z)' : 'północ (-Z)');
+    this.message(dist < 18
+      ? `Oko Kresu opada prosto w dół! Twierdza jest pod tobą (ok. Y=${loc.y}).`
+      : `Oko Kresu leci na ${compass} (~${Math.round(dist)} bloków do Twierdzy).`);
+    if (this.mode === 'survival' && Math.random() < 0.8) this.consumeSelected();
+  }
+
+  /** Enters The End dimension, generates the End Stone island + pillars, and starts the Ender Dragon fight. */
+  enterEnd() {
+    if (this.isInEnd) return;
+    if (!this.endWorld) {
+      // Flat void world with no overworld terrain; we sculpt the central End island + obsidian pillars.
+      const ew = new World(this.homeWorld.seed ^ 0x454e44, true, false);
+      // Clear default flat ground around the island and build authentic End Stone floating island
+      for (let cx = -3; cx <= 3; cx++) {
+        for (let cz = -3; cz <= 3; cz++) {
+          const ch = ew.getChunk(cx, cz);
+          ch.data.fill(B.AIR);
+          ew.dirty.add(World.key(cx, cz));
+        }
+      }
+      buildEndIsland(ew);
+      this.endWorld = ew;
+    }
+    this.switchDimension(this.endWorld);
+    this.body.pos.set(END_SPAWN[0], END_SPAWN[1], END_SPAWN[2]);
+    this.body.vel.set(0, 0, 0);
+    this.fallStart = this.body.pos.y;
+    this.portalCooldown = 3;
+    if (!this.dragonFight) {
+      this.dragonFight = new EnderDragonFight();
+      this.scene.add(this.dragonFight.group);
+    }
+    this.dragonFight.group.visible = true;
+    // Populate a handful of patrolling Endermen on the island
+    if (this.mobs.length < 4) {
+      for (let i = 0; i < 4; i++) {
+        const ang = (i / 4) * Math.PI * 2 + 0.5;
+        this.spawnMob('enderman', Math.cos(ang) * 16, END_SPAWN[1] + 2, Math.sin(ang) * 16);
+      }
+    }
+    Sfx.playThunder();
+    this.message('Wkroczyłeś do Kresu! Zniszcz Kryształy Kresu na obsydianowych filarach i pokonaj Smoka Kresu!');
+    this.emitHud();
+  }
+
+  /** Returns from The End back to the Overworld spawn point. */
+  exitEnd() {
+    if (!this.isInEnd) return;
+    this.switchDimension(this.homeWorld);
+    this.body.pos.copy(this.spawnPoint);
+    this.body.vel.set(0, 0, 0);
+    this.fallStart = this.body.pos.y;
+    this.portalCooldown = 3;
+    this.message('Powróciłeś z Kresu do Nadświata!');
+    this.emitHud();
+  }
+
+  private damageDragonOrCrystal(dmg: number, hitOrigin: THREE.Vector3, dir: THREE.Vector3, reach: number): boolean {
+    if (!this.isInEnd || !this.dragonFight) return false;
+    // Step along ray to check End Crystals first, then Ender Dragon
+    for (let d = 1; d <= reach; d += 1.1) {
+      const px = hitOrigin.x + dir.x * d;
+      const py = hitOrigin.y + dir.y * d;
+      const pz = hitOrigin.z + dir.z * d;
+      const crystal = this.dragonFight.tryHitCrystal(px, py, pz, 2.3);
+      if (crystal) {
+        this.explode(crystal.x, crystal.y, crystal.z, 3.2);
+        this.message('Zniszczono Kryształ Kresu! Smok nie może się już z niego leczyć.');
+        return true;
+      }
+      if (this.dragonFight.hitsDragon(px, py, pz, 4.8)) {
+        const killed = this.dragonFight.damage(dmg);
+        Sfx.playHurt();
+        if (killed) {
+          activateEndExitPortal(this.world);
+          this.xp.add(12000);
+          Sfx.playLevelUp();
+          Sfx.playThunder();
+          this.message('🏆 Smok Kresu został pokonany! Na środku wyspy otworzył się portal powrotny i pojawiło się Jajo Smoka (+12 000 XP)!');
+          this.net?.say('🏆 Smok Kresu został pokonany!');
+          this.emitHud();
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private updateEndAndEyes(dt: number) {
+    // Update flying Eye of Ender projectiles
+    for (let i = this.eyeProjectiles.length - 1; i >= 0; i--) {
+      const ep = this.eyeProjectiles[i];
+      ep.life -= dt;
+      ep.pos.addScaledVector(ep.vel, dt);
+      ep.mesh.position.copy(ep.pos);
+      ep.mesh.rotation.y += dt * 6;
+      if (ep.life <= 0) {
+        this.scene.remove(ep.mesh);
+        ep.mesh.geometry.dispose();
+        (ep.mesh.material as THREE.Material).dispose();
+        this.eyeProjectiles.splice(i, 1);
+      }
+    }
+    // Tick Ender Dragon fight when in The End
+    if (this.isInEnd && this.dragonFight) {
+      this.dragonFight.update(dt, this.body.pos, (dmg, kbX, kbZ) => {
+        this.damage(dmg, false, false, 'normal', { kind: 'mob', name: 'Smok Kresu' });
+        this.body.vel.x += kbX;
+        this.body.vel.z += kbZ;
+        this.body.vel.y = Math.max(this.body.vel.y, 5.5);
+      });
+    }
+    // Sync nearby custom signs
+    this.customSigns?.syncWithWorld(this.world, this.body.pos.x, this.body.pos.z);
+  }
+
   tryAttack() {
     if(this.sharedBusy&&!this.sharedExecuting)return;
     // Mouse movement can arrive between frames: never destroy a cached floor
@@ -5649,6 +5948,14 @@ export class Game {
     const blockDist = this.target ? this.target.dist : 99;
     const { mob, dist } = this.findMobTarget(3.5);
     const player = this.findPlayerTarget(3.5);
+    if (this.isInEnd && this.dragonFight && this.attackCooldown <= 0) {
+      const heldId = this.selectedStack()?.id ?? 0;
+      const d = this.aimDir ?? this.lookDir();
+      if (this.damageDragonOrCrystal(attackDamage(heldId, this.sprinting), this.eyePos(), d, 8.5)) {
+        this.attackCooldown = attackCooldown(heldId);
+        return;
+      }
+    }
     if (player && (!mob || player.dist < dist)) {
       if (this.attackCooldown <= 0) this.attackPlayer(player.id);
       return; // a player in the crosshair must never turn into floor mining
@@ -6104,7 +6411,7 @@ export class Game {
               this.wearShield(12);
               this.unlock('guardian');
             } else {
-              this.damage(a.power);
+              this.damage(a.power, false, false, 'normal', a.pvpOwner ? { kind: 'pvp', attacker: this.netPlayers?.find((pl) => pl.id === a.pvpOwner)?.name ?? 'gracz' } : { kind: 'arrow', source: 'Szkielet' });
               this.body.vel.x += dir.x * 2.5;
               this.body.vel.z += dir.z * 2.5;
             }
@@ -6118,6 +6425,31 @@ export class Game {
             if (playerRay(prev.toArray(), dir.toArray(), [p.x, p.y, p.z], stepLen) !== null) { spent = true; break; }
           }
           if (spent) break;
+          // Player arrows in The End can shoot End Crystals & Ender Dragon!
+          if (!a.pearl && this.isInEnd && this.dragonFight) {
+            const crystal = this.dragonFight.tryHitCrystal(a.pos.x, a.pos.y, a.pos.z, 2.2);
+            if (crystal) {
+              this.explode(crystal.x, crystal.y, crystal.z, 3.2);
+              this.message('Strzała zniszczyła Kryształ Kresu!');
+              spent = true;
+              break;
+            }
+            if (this.dragonFight.hitsDragon(a.pos.x, a.pos.y, a.pos.z, 4.8)) {
+              const killed = this.dragonFight.damage(a.power);
+              Sfx.playHurt();
+              if (killed) {
+                activateEndExitPortal(this.world);
+                this.xp.add(12000);
+                Sfx.playLevelUp();
+                Sfx.playThunder();
+                this.message('🏆 Smok Kresu został pokonany! Na środku wyspy otworzył się portal powrotny i pojawiło się Jajo Smoka (+12 000 XP)!');
+                this.net?.say('🏆 Smok Kresu został pokonany!');
+                this.emitHud();
+              }
+              spent = true;
+              break;
+            }
+          }
           // player arrow vs mobs
           for (const m of this.mobs) {
             if (m.dead) continue;
@@ -6262,10 +6594,52 @@ export class Game {
       if (t.id === B.BUTTON || t.id === B.BUTTON_ON) { this.pressButton(t.x, t.y, t.z); return; }
       if (t.id === B.NOTE_BLOCK) { this.playNoteBlock(t.x, t.y, t.z); return; }
       if (t.id === B.NETHER_PORTAL) { this.enterPortal(); return; }
+      if (t.id === B.OAK_SIGN) {
+        if (this.canModify(t.x, t.z)) this.openSignEditor(t.x, t.y, t.z);
+        return;
+      }
       // 2.3: kowadło wreszcie działa – naprawa, scalanie i nazwy przedmiotów.
       if (t.id === B.ANVIL) { this.openAnvil(t.x, t.y, t.z); return; }
       // 2.4: statyw alchemiczny – PPM otwiera kocioł, a woda leci do fiolki.
       if (t.id === B.BREWING) { this.openBrewing(t.x, t.y, t.z); return; }
+    }
+    // Mounts & pets interaction (Horse saddle/tame/mount, Cat fish taming)
+    {
+      const mt = this.findMobTarget(4.5);
+      const held = this.selectedStack();
+      if (mt.mob && !mt.mob.dead) {
+        if (mt.mob.type === 'horse') {
+          if (held?.id === I.SADDLE && !mt.mob.saddled) {
+            if (mt.mob.equipSaddle()) {
+              if (this.mode === 'survival') this.consumeSelected();
+              Sfx.playPop();
+              this.message('Osiodłano konia! Kliknij PPM, aby go dosiąść.');
+              this.swingT = 0;
+              return;
+            }
+          }
+          if (!mt.mob.tamed) {
+            if (held && (held.id === I.APPLE || held.id === I.WHEAT) && this.mode === 'survival') this.consumeSelected();
+            mt.mob.tame();
+            Sfx.playLevelUp();
+            this.message('Oswoiłeś konia! Kliknij PPM, aby na nim pojeździć (lub załóż siodło).');
+            this.swingT = 0;
+            return;
+          }
+          this.mountHorse(mt.mob);
+          this.swingT = 0;
+          return;
+        }
+        if (mt.mob.type === 'cat' && !mt.mob.tamed && (held?.id === I.RAW_FISH || held?.id === I.RAW_SALMON)) {
+          if (this.mode === 'survival') this.consumeSelected();
+          mt.mob.tame();
+          Sfx.playEat();
+          Sfx.playPop();
+          this.message('Kot został oswojony! Od teraz odstrasza pobliskie Creepery.');
+          this.swingT = 0;
+          return;
+        }
+      }
     }
     const s = this.selectedStack();
     if (!s) return;
@@ -6337,6 +6711,37 @@ export class Game {
     if (s.id === I.SPYGLASS) { this.zooming = this.touchInput ? !this.zooming : true; return; }
     if (s.id === I.ENDER_PEARL) {
       this.throwPearl();
+      return;
+    }
+    if (s.id === I.EYE_OF_ENDER) {
+      if (t && t.id === B.END_PORTAL_FRAME) {
+        if (!this.canModify(t.x, t.z)) return;
+        this.world.setBlock(t.x, t.y, t.z, B.END_PORTAL_FRAME_EYE);
+        this.onBlockChanged(t.x, t.y, t.z);
+        if (this.mode === 'survival') this.consumeSelected();
+        Sfx.playLevelUp();
+        this.swingT = 0;
+        if (tryActivateEndPortal(this.world, t.x, t.y, t.z)) {
+          Sfx.playThunder();
+          this.message('Portal Kresu został otwarty! Wskocz do środka, aby zmierzyć się ze Smokiem Kresu!');
+        } else {
+          this.message('Włożono Oko Kresu do ramy portalu.');
+        }
+        return;
+      }
+      this.launchEyeOfEnder();
+      this.swingT = 0;
+      return;
+    }
+    if (s.id === I.REDSTONE && t) {
+      const rx = t.x + t.nx, ry = t.y + t.ny, rz = t.z + t.nz;
+      if (ry > 0 && ry < CH && this.world.getBlock(rx, ry, rz) === B.AIR && IS_SOLID[this.world.getBlock(rx, ry - 1, rz)] && this.canModify(rx, rz)) {
+        this.world.setBlock(rx, ry, rz, B.REDSTONE_WIRE);
+        this.onBlockChanged(rx, ry, rz);
+        Sfx.playPlace('stone', rx + 0.5, ry + 0.1, rz + 0.5);
+        this.swingT = 0;
+        if (this.mode === 'survival') this.consumeSelected();
+      }
       return;
     }
     if (isFood(s.id)) { this.tryEat(s); return; }
@@ -6485,6 +6890,15 @@ export class Game {
     const finalId = placeId ?? id;
     if (!this.canPlaceBuilding(finalId,px,py,pz)) return;
     this.world.setBlock(px, py, pz, finalId);
+    if (finalId === B.PISTON || finalId === B.STICKY_PISTON) {
+      // Piston pushes toward the player (vertical up/down when looking steeply, else horizontal)
+      const dir = this.lookDir();
+      let pDir: [number, number, number];
+      if (Math.abs(dir.y) > 0.65) pDir = [0, dir.y < 0 ? 1 : -1, 0];
+      else if (Math.abs(dir.x) > Math.abs(dir.z)) pDir = [dir.x > 0 ? -1 : 1, 0, 0];
+      else pDir = [0, 0, dir.z > 0 ? -1 : 1];
+      this.pistonDirs.set(`${px},${py},${pz}`, pDir);
+    }
     // 2.25: sypki blok postawiony w powietrzu od razu zaczyna spadać.
     this.fallGravity(px, py, pz);
     // redstone update
@@ -6495,6 +6909,7 @@ export class Game {
     Sfx.playPlace(BLOCKS[finalId].sound, px + 0.5, py + 0.5, pz + 0.5);
     this.swingT = 0;
     this.consumeSelected();
+    if (finalId === B.OAK_SIGN) this.openSignEditor(px, py, pz);
   }
 
   pickBlock() {
@@ -6762,6 +7177,8 @@ export class Game {
     if (isChestBlock(id)) this.spillChest(x, y, z);
     if (id === B.ANVIL) this.spillAnvil(x, y, z);
     if (id === B.BREWING) this.spillBrewing(x, y, z);
+    if (id === B.OAK_SIGN) this.customSigns?.remove(this.isInEnd ? 'e' : this.isInNether ? 'n' : 'o', x, y, z);
+    if (isPiston(id)) this.pistonDirs.delete(`${x},${y},${z}`);
     this.world.setBlock(x, y, z, fill);
     if (isDoor(id)) {
       const face = doorFacing(id);
@@ -6917,7 +7334,7 @@ export class Game {
       if(this.mobSimulating){this.mobCaptures.get(this.mobCaptureRegion)?.hits.push({uid:crypto.randomUUID(),target:this.net!.id,mob:source instanceof Mob?source.netId:'',damage:dmg,explosion:true});return;}
       this.body.vel.add(kb);
       this.fallStart = this.body.pos.y;
-      this.damage(dmg);
+      this.damage(dmg, false, false, 'normal', { kind: 'explosion', source: source instanceof Mob ? mobDisplayName(source.type) : undefined });
     }, this.body.w);
     if(this.sharedMobs&&!this.mobSimulating) {
       const affected=new Map<string,{id:string;damage:number;kb:THREE.Vector3}[]>();
@@ -6940,13 +7357,16 @@ export class Game {
         }
     if(!amount){this.fireContactAcc=0;return;}
     this.fireContactAcc=(this.fireContactAcc??0)+dt;
-    if(this.fireContactAcc>=.5){this.fireContactAcc%=.5;this.damage(amount);}
+    if(this.fireContactAcc>=.5){this.fireContactAcc%=.5;this.damage(amount, false, false, 'normal', { kind: 'fire' });}
   }
 
-  damage(amount: number, force = false, bypassArmor = false, kind: DamageKind = 'normal') {
+  damage(amount: number, force = false, bypassArmor = false, kind: DamageKind = 'normal', cause?: DeathCause) {
     if (!Number.isFinite(amount) || amount <= 0) return;
     if (this.mode === 'creative' && !force) return;
     if (this.ui === 'dead') return;
+    if (cause) this.lastDeathCause = cause;
+    else if (kind === 'fall') this.lastDeathCause = { kind: 'fall' };
+    else if (kind === 'drown') this.lastDeathCause = { kind: 'drown' };
     // Keep health fractional. Environmental bypass is not the same as /kill/starvation.
     // Snapshot armor attributes before wear; only surviving gear supplies enchantments.
     const armored = force || bypassArmor ? amount : damageAfterArmor(amount, this.armor, kind);
@@ -6974,7 +7394,11 @@ export class Game {
       const voidDeath = this.body.pos.y < 1;
       const deathPos = voidDeath ? this.spawnPoint : this.body.pos;
       this.addWaypoint('Ostatnia śmierć', 'death', deathPos);
-      this.message('Gracz zginął. Punkt ostatniej śmierci zaznaczono na mapie.');
+      const cause = voidDeath ? { kind: 'void' as const } : (this.lastDeathCause ?? { kind: 'generic' as const });
+      const deathText = formatDeathMessage(this.netName || 'Gracz', cause);
+      this.message(`${deathText} Punkt ostatniej śmierci zaznaczono na mapie.`);
+      this.net?.say?.(`☠ ${deathText}`);
+      this.lastDeathCause = null;
       if (this.mode === 'survival') {
         const y = deathPos.y + 0.4;
         const x = deathPos.x;
@@ -7153,6 +7577,7 @@ export class Game {
       this.updateEffects(dt);
       this.updateFishing(dt);
       this.updateRedstone(dt);
+      this.updateEndAndEyes(dt);
       this.updateWeather(dt);
       this.checkUnderground();
       this.villageCheck -= dt;
@@ -7187,6 +7612,7 @@ export class Game {
       this.emitHud();
     }
 
+    this.firstPerson.showHands = this.cameraMode === 0 && !this.hideHud;
     this.firstPerson.render(this.renderer, this.scene, this.camera);
   }
 
@@ -7214,6 +7640,59 @@ export class Game {
     const b = this.body;
     const k = this.keys;
     const playing = this.ui === 'playing';
+    // Mounted horse riding: WASD steers at gallop speed, Space charges jump bar, Shift dismounts.
+    if (this.ridingMob) {
+      const horse = this.ridingMob;
+      if (horse.dead || !this.mobs.includes(horse)) {
+        this.dismountHorse();
+      } else {
+        if (playing && (k.has('ShiftLeft') || k.has('ShiftRight'))) {
+          this.dismountHorse();
+        } else {
+          let hfx = 0, hfz = 0;
+          if (playing) {
+            if (k.has('KeyW')) hfz -= 1;
+            if (k.has('KeyS')) hfz += 1;
+            if (k.has('KeyA')) hfx -= 1;
+            if (k.has('KeyD')) hfx += 1;
+          }
+          const hLen = Math.hypot(hfx, hfz) || 1;
+          const hSin = Math.sin(this.yaw), hCos = Math.cos(this.yaw);
+          const gallop = horse.saddled ? 9.6 : 7.2;
+          const htx = ((hfx / hLen) * hCos + (hfz / hLen) * hSin) * gallop;
+          const htz = (-(hfx / hLen) * hSin + (hfz / hLen) * hCos) * gallop;
+          const hasDir = hfx !== 0 || hfz !== 0;
+          const ha = Math.min(1, 10 * dt);
+          horse.body.vel.x += ((hasDir ? htx : 0) - horse.body.vel.x) * ha;
+          horse.body.vel.z += ((hasDir ? htz : 0) - horse.body.vel.z) * ha;
+          if (hasDir) horse.yaw = Math.atan2(horse.body.vel.x, horse.body.vel.z);
+          else horse.yaw = this.yaw + Math.PI;
+          // Space jump charge bar
+          const spaceDown = playing && k.has('Space');
+          if (spaceDown && horse.body.onGround) {
+            this.horseJumpCharge = Math.min(1, this.horseJumpCharge + dt * 1.15);
+          } else if (!spaceDown && this.horseSpaceWasDown && horse.body.onGround && this.horseJumpCharge > 0.05) {
+            horse.body.vel.y = 6.8 + this.horseJumpCharge * 7.2;
+            horse.body.onGround = false;
+            Sfx.playStep('grass');
+            this.horseJumpCharge = 0;
+          } else if (!spaceDown) {
+            this.horseJumpCharge = 0;
+          }
+          this.horseSpaceWasDown = spaceDown;
+          horse.body.vel.y -= 26 * dt;
+          if (horse.body.vel.y < -35) horse.body.vel.y = -35;
+          // Step up 1-block ledges smoothly while riding
+          if (hasDir && horse.body.onGround && horse.body.hitWall) horse.body.vel.y = 6.5;
+          stepBody(this.world, horse.body, dt, false);
+          b.pos.set(horse.body.pos.x, horse.body.pos.y + 1.05, horse.body.pos.z);
+          b.vel.copy(horse.body.vel);
+          b.onGround = horse.body.onGround;
+          this.fallStart = b.pos.y;
+          return;
+        }
+      }
+    }
     if (this.autoJumpCd > 0) this.autoJumpCd -= dt;
     const feet = this.blockAt(b.pos, 0.1);
     const mid = this.blockAt(b.pos, 0.8);
@@ -7260,6 +7739,20 @@ export class Game {
     const a = Math.min(1, accel * dt * (hasInput || b.onGround || this.flying ? 1 : 0.3));
     b.vel.x += (tx - b.vel.x) * a;
     b.vel.z += (tz - b.vel.z) * a;
+    // Powered rails boost movement speed smoothly along the active track!
+    if (!this.flying && (feet === B.POWERED_RAIL || feet === B.POWERED_RAIL_EW)) {
+      const rx = Math.floor(b.pos.x), ry = Math.floor(b.pos.y + 0.1), rz = Math.floor(b.pos.z);
+      if (isPoweredRailActive(this.world, rx, ry, rz)) {
+        const boost = 11.5;
+        if (feet === B.POWERED_RAIL_EW) {
+          const sign = (Math.abs(b.vel.x) > 0.2 ? Math.sign(b.vel.x) : Math.sign(-Math.sin(this.yaw))) || 1;
+          b.vel.x = sign * boost;
+        } else {
+          const sign = (Math.abs(b.vel.z) > 0.2 ? Math.sign(b.vel.z) : Math.sign(-Math.cos(this.yaw))) || 1;
+          b.vel.z = sign * boost;
+        }
+      }
+    }
 
     const jump = playing && k.has('Space');
     if (this.flying) {
@@ -7342,7 +7835,7 @@ export class Game {
     // void
     if (b.pos.y < -30) {
       if (this.mode === 'creative') { b.pos.y = CH; b.vel.y = 0; this.fallStart = b.pos.y; }
-      else this.damage(1000, true);
+      else this.damage(1000, true, false, 'normal', { kind: 'void' });
     }
 
     // Keep Java's signed air reserve: 300 ticks = 15 s; -20 ticks deals two HP.
@@ -7390,7 +7883,7 @@ export class Game {
       this.unlock('fireproof');
     } else if (inLava && this.mode === 'survival') {
       this.lavaAcc += dt;
-      if (this.lavaAcc > 0.5) { this.lavaAcc = 0; this.damage(4); }
+      if (this.lavaAcc > 0.5) { this.lavaAcc = 0; this.damage(4, false, false, 'normal', { kind: 'lava' }); }
     }
     // cactus
     if (this.mode === 'survival') {
@@ -7398,7 +7891,7 @@ export class Game {
         this.world.peekBlock(Math.floor(b.pos.x + ox), Math.floor(b.pos.y + 0.5), Math.floor(b.pos.z + oz)) === B.CACTUS);
       if (nearCactus) {
         this.lavaAcc += dt;
-        if (this.lavaAcc > 0.5) { this.lavaAcc = 0; this.damage(1); }
+        if (this.lavaAcc > 0.5) { this.lavaAcc = 0; this.damage(1, false, false, 'normal', { kind: 'cactus' }); }
       }
     }
     if (inWater && !this.wasInWater) Sfx.playSplash();
@@ -7694,7 +8187,7 @@ export class Game {
       this.wearShield(8);
       this.unlock('guardian');
     }
-    this.damage(shielded ? Math.ceil(dmg / 2) : dmg);
+    this.damage(shielded ? Math.ceil(dmg / 2) : dmg, false, false, 'normal', { kind: 'mob', name: mobDisplayName(mob.type) });
     if (this.mode === 'survival') {
       const p = this.body.pos;
       const dx = p.x - mob.body.pos.x, dz = p.z - mob.body.pos.z;
@@ -7984,13 +8477,15 @@ export class Game {
         if (IS_SOLID[this.world.getBlock(x, h + 1, z)] || IS_SOLID[this.world.getBlock(x, h + 2, z)]) return null;
         return { x: x + 0.5, y: h + 1, z: z + 0.5, top };
       };
-      if (!this.isInNether && passive < 12 && dl > 0.5) {
+      if (!this.isInNether && !this.isInEnd && passive < 14 && dl > 0.5) {
         const pos = tryPos(20, 48);
         if (pos && pos.top === B.GRASS) {
           const roll = Math.random();
-          const type: MobType = roll < 0.1 ? 'wolf' : roll < 0.4 ? 'cow' : roll < 0.65 ? 'chicken' : roll < 0.88 ? 'pig' : 'sheep';
-          const n = type === 'chicken' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);
+          const type: MobType = roll < 0.08 ? 'wolf' : roll < 0.18 ? 'horse' : roll < 0.24 ? 'cat' : roll < 0.48 ? 'cow' : roll < 0.68 ? 'chicken' : roll < 0.86 ? 'pig' : 'sheep';
+          const n = type === 'horse' || type === 'cat' ? 1 : type === 'chicken' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);
           for (let i = 0; i < n; i++) this.spawnMob(type, pos.x + (Math.random() - 0.5) * 2, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 2);
+        } else if (pos && isWater(pos.top) && this.mobs.filter((m) => m.type === 'squid' && !m.dead).length < 4) {
+          this.spawnMob('squid', pos.x, pos.y - 1.2, pos.z);
         }
       }
       if (this.isInNether) {
@@ -8063,6 +8558,54 @@ export class Game {
     }
   }
 
+  /** F2 screenshot capture: renders a clean frame and downloads a timestamped PNG. */
+  takeScreenshot() {
+    try {
+      this.firstPerson.showHands = this.cameraMode === 0 && !this.hideHud;
+      this.firstPerson.render(this.renderer, this.scene, this.camera);
+      const dataUrl = this.renderer.domElement.toDataURL('image/png');
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      const filename = `minecraft-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}.${pad(now.getMinutes())}.${pad(now.getSeconds())}.png`;
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      this.message(`Zapisano zrzut ekranu jako ${filename}`);
+    } catch {
+      this.message('Nie udało się zapisać zrzutu ekranu.');
+    }
+  }
+
+  private ensureSelfAvatar(): RemoteAvatar {
+    if (!this.selfAvatar) {
+      const av = this.makeAvatar(this.netName || 'Gracz', this.netHue, this.netSkin);
+      if (av.tag) av.tag.visible = false;
+      this.scene.add(av.group);
+      this.selfAvatar = av;
+    }
+    return this.selfAvatar;
+  }
+
+  private disposeSelfAvatar() {
+    const a = this.selfAvatar;
+    if (!a) return;
+    this.scene.remove(a.group);
+    a.group.traverse((o) => {
+      const mesh = o as THREE.Mesh;
+      if (mesh.geometry) mesh.geometry.dispose();
+      const mat = mesh.material as THREE.Material | THREE.Material[] | undefined;
+      for (const one of Array.isArray(mat) ? mat : mat ? [mat] : []) {
+        const map = (one as THREE.SpriteMaterial).map;
+        if (map !== this.atlasTex && !one.userData.borrowedMap) map?.dispose();
+        one.dispose();
+      }
+    });
+    this.selfAvatar = null;
+  }
+
   private updateCamera(dt: number) {
     const b = this.body;
     const cam = this.camera;
@@ -8073,14 +8616,69 @@ export class Game {
     // i wygasa po zatrzymaniu, a przełącznik „Kołysanie kamery” jest
     // respektowany (wcześniej ustawienie nic nie robiło).
     const amp = this.viewBobbing ? this.bobAmp : 0;
-    const bob = Math.sin(this.bobPhase * Math.PI) * 0.045 * amp;
-    const bobX = Math.cos(this.bobPhase * Math.PI * 0.5) * 0.03 * amp;
-    cam.position.set(
-      b.pos.x + Math.cos(this.yaw) * bobX,
-      b.pos.y + this.eyeHeight + Math.abs(bob),
-      b.pos.z - Math.sin(this.yaw) * bobX,
-    );
-    cam.rotation.set(this.pitch, this.yaw, 0);
+    const bob = this.cameraMode === 0 ? Math.sin(this.bobPhase * Math.PI) * 0.045 * amp : 0;
+    const bobX = this.cameraMode === 0 ? Math.cos(this.bobPhase * Math.PI * 0.5) * 0.03 * amp : 0;
+    const eyeX = b.pos.x + Math.cos(this.yaw) * bobX;
+    const eyeY = b.pos.y + this.eyeHeight + Math.abs(bob);
+    const eyeZ = b.pos.z - Math.sin(this.yaw) * bobX;
+
+    if (this.cameraMode === 0) {
+      cam.position.set(eyeX, eyeY, eyeZ);
+      cam.rotation.set(this.pitch, this.yaw, 0);
+      if (this.selfAvatar) this.selfAvatar.group.visible = false;
+    } else {
+      // F5 third-person camera: mode 1 = behind player, mode 2 = front-facing selfie.
+      const sign = this.cameraMode === 1 ? 1 : -1;
+      const cosP = Math.cos(this.pitch);
+      const dirX = Math.sin(this.yaw) * cosP * sign;
+      const dirY = -Math.sin(this.pitch) * sign;
+      const dirZ = Math.cos(this.yaw) * cosP * sign;
+      const maxDist = 4.0;
+      let dist = maxDist;
+      for (let d = 0.25; d <= maxDist; d += 0.15) {
+        const sx = eyeX + dirX * d;
+        const sy = eyeY + dirY * d;
+        const sz = eyeZ + dirZ * d;
+        const hit = this.world.peekBlock(Math.floor(sx), Math.floor(sy), Math.floor(sz));
+        if (IS_SOLID[hit]) {
+          dist = Math.max(0.25, d - 0.28);
+          break;
+        }
+      }
+      cam.position.set(eyeX + dirX * dist, eyeY + dirY * dist, eyeZ + dirZ * dist);
+      if (this.cameraMode === 1) {
+        cam.rotation.set(this.pitch, this.yaw, 0);
+      } else {
+        cam.rotation.set(-this.pitch, this.yaw + Math.PI, 0);
+      }
+      // Update local third-person 3D player model (skin, armor, held items, sneak, walk, swing).
+      const av = this.ensureSelfAvatar();
+      av.group.visible = true;
+      av.group.position.set(b.pos.x, b.pos.y, b.pos.z);
+      av.group.rotation.y = this.yaw;
+      av.head.rotation.x = this.pitch;
+      const speed = Math.hypot(b.vel.x, b.vel.z);
+      const want = Math.min(1, speed / 3.2) * 0.55;
+      av.swing += (want - av.swing) * Math.min(1, dt * 10);
+      av.walk += dt * Math.min(9, speed * 1.7);
+      const swing = Math.sin(av.walk) * av.swing;
+      const sneaking = !this.flying && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+      av.sneak = sneaking;
+      av.sneakBlend += ((sneaking ? 1 : 0) - av.sneakBlend) * Math.min(1, dt * 14);
+      av.figure.position.y = -0.18 * av.sneakBlend;
+      av.figure.rotation.x = 0.24 * av.sneakBlend;
+      const punch = this.swingT > 0 ? Math.sin(this.swingT * Math.PI) * 1.15 : 0;
+      av.legL.rotation.x = swing;
+      av.legR.rotation.x = -swing;
+      av.armL.rotation.x = -swing * 0.8;
+      av.armR.rotation.x = swing * 0.8 + punch;
+      av.held = this.selectedStack()?.id ?? 0;
+      av.offhand = this.inventory.offhand?.id ?? 0;
+      av.alive = this.ui !== 'dead';
+      av.armor.update(this.armor.map((s) => s?.id ?? 0));
+      this.updateRemoteHeld(av);
+    }
+
     if (this.shake > 0) {
       this.shake = Math.max(0, this.shake - dt);
       cam.rotation.z = damageRoll(this.shake, this.damageTilt);
@@ -8149,6 +8747,10 @@ export class Game {
   private updateEntityLighting() {
     const lighting = this.entityLighting ??= new EntityLighting({ day: this.uDay, brightness: this.brightness,
       held: this.heldLight, field: this.heldField, remotes: this.remoteLights, sun: this.sunState });
+    if (this.selfAvatar?.group.visible) {
+      const p = this.selfAvatar.group.position;
+      lighting.update(this.world, this.selfAvatar.group, p.x, p.y + 0.9, p.z);
+    }
     for (const a of this.remotes.values()) if (a.group.visible) {
       const p = a.group.position;
       lighting.update(this.world, a.group, p.x, p.y + 0.9, p.z);
@@ -8187,22 +8789,29 @@ export class Game {
 
   private updateSky() {
     const nether = this.isInNether;
-    this.biomeField.update(this.world, this.body.pos.x, this.body.pos.z, nether);
+    const inEnd = this.isInEnd;
+    this.biomeField.update(this.world, this.body.pos.x, this.body.pos.z, nether || inEnd);
     const ang = this.time * Math.PI * 2;
     const sunY = Math.sin(ang);
-    const dl = this.daylight();
+    const dl = inEnd ? 0.55 : this.daylight();
     const sky = this.skyColor.copy(this.skyNight).lerp(this.skyDay, Math.max(0, Math.min(1, (dl - 0.16) / 0.84)));
     // Golden-amber horizon glow at both sunrise and sunset (sun crossing the horizon).
     const sunset = Math.max(0, 1 - Math.abs(sunY - 0.04) * 3.8);
     sky.lerp(this.skySunset, sunset * 0.52);
     const biome = this.biomeAt();
-    const raining = !nether && this.weather === 'rain' && biome !== 'Pustynia';
+    const raining = !nether && !inEnd && this.weather !== 'clear' && biome !== 'Pustynia';
     if (raining) sky.multiplyScalar(0.62);
     if (this.lightning > 0) sky.lerp(this.skyStorm, Math.min(1, this.lightning));
 
     const fog = this.scene.fog as THREE.Fog;
     const eyeBlock = this.world.peekBlock(Math.floor(this.camera.position.x), Math.floor(this.camera.position.y), Math.floor(this.camera.position.z));
-    if (nether) {
+    if (inEnd) {
+      // The End: eerie deep obsidian-violet void sky & haze.
+      fog.color.setRGB(0.06, 0.03, 0.11);
+      fog.near = this.viewDistance() * 0.35;
+      fog.far = this.viewDistance() * 1.1;
+      this.scene.background = fog.color;
+    } else if (nether) {
       // Nether: warm crimson-ash atmospheric haze.
       fog.color.setRGB(0.25, 0.06, 0.042);
       fog.near = this.viewDistance() * 0.34;
@@ -8411,6 +9020,16 @@ export class Game {
       touch: this.touchInput,
       // 2.5: świeże wyjście z blokady kursora – Chrome chwilę blokuje ponowny
       // Pointer Lock, więc podpowiedź tłumaczy, czemu klik „nic nie robi”.
+      hideHud: this.hideHud,
+      cameraMode: this.cameraMode,
+      skyLight: this.debug ? this.world.sampleLightAt(p.x, p.y + this.eyeHeight, p.z).sky : undefined,
+      blockLight: this.debug ? this.world.sampleLightAt(p.x, p.y + this.eyeHeight, p.z).block : undefined,
+      targetCoords: this.target ? [this.target.x, this.target.y, this.target.z] : null,
+      bossBar: this.isInEnd && this.dragonFight && !this.dragonFight.defeated
+        ? { title: 'Smok Kresu', frac: this.dragonFight.health / this.dragonFight.maxHealth }
+        : null,
+      horseJump: this.ridingMob ? this.horseJumpCharge : null,
+      riding: !!this.ridingMob,
       lockCooldown: !this.locked && !this.touchInput && this.lastLockExit > 0 && performance.now() - this.lastLockExit < 1600,
       fishing: this.fishingState(),
       // 2.4: aktywne wzmocnienia napojów (ikona + nazwa + sekundy)
@@ -8663,6 +9282,13 @@ export class Game {
       if (Math.random() < 0.8) this.spawnDrop(I.GUNPOWDER, 1, x, y, z);
       if (Math.random() < 0.3) this.spawnDrop(I.BLAZE_ROD, 1, x, y, z);
       if (Math.random() < 0.35) this.spawnDrop(I.MAGMA_CREAM, 1, x, y, z);
+    } else if (m.type === 'horse') {
+      const hide = Math.floor(Math.random() * 3);
+      for (let i = 0; i < hide; i++) this.spawnDrop(I.LEATHER, 1, x, y, z);
+      if (m.saddled) this.spawnDrop(I.SADDLE, 1, x, y, z);
+    } else if (m.type === 'squid') {
+      const ink = 1 + Math.floor(Math.random() * 3);
+      for (let i = 0; i < ink; i++) this.spawnDrop(I.BLACK_DYE, 1, x, y, z);
     } else if (m.type === 'villager') {
       this.message('Mieszkańcy nie zostawiają po sobie niczego. Golem zapamięta ten cios.');
     }
@@ -8695,7 +9321,7 @@ export class Game {
   }
 
   private allDropLists(): DropEntity[][] {
-    return [this.drops, ...(this.dimStash ? [this.dimStash.home.drops, this.dimStash.nether.drops] : [])];
+    return [this.drops, ...(this.dimStash ? [this.dimStash.home.drops, this.dimStash.nether.drops, this.dimStash.end.drops] : [])];
   }
   private removeSharedDrop(uid: string) {
     for (const list of this.allDropLists()) for (let i = list.length - 1; i >= 0; i--) {
@@ -9032,33 +9658,97 @@ export class Game {
         this.buttonTimers.set(key, nt);
       }
     }
+    // Pressure plate detection (player + live mobs stepping on oak/stone plates)
+    const occupiedPlates = new Set<string>();
+    const checkPlateAt = (x: number, y: number, z: number) => {
+      const ix = Math.floor(x), iy = Math.floor(y + 0.05), iz = Math.floor(z);
+      const pid = this.world.peekBlock(ix, iy, iz);
+      if (isPressurePlate(pid)) occupiedPlates.add(`${ix},${iy},${iz}`);
+    };
+    checkPlateAt(this.body.pos.x, this.body.pos.y, this.body.pos.z);
+    for (const m of this.mobs) {
+      if (!m.dead) checkPlateAt(m.body.pos.x, m.body.pos.y, m.body.pos.z);
+    }
+    for (const key of occupiedPlates) {
+      if (!this.activePlates.has(key)) {
+        const [x, y, z] = key.split(',').map(Number);
+        const id = this.world.peekBlock(x, y, z);
+        if (id === B.OAK_PRESSURE_PLATE || id === B.STONE_PRESSURE_PLATE) {
+          this.world.setBlock(x, y, z, id === B.OAK_PRESSURE_PLATE ? B.OAK_PRESSURE_PLATE_ON : B.STONE_PRESSURE_PLATE_ON);
+          this.onBlockChanged(x, y, z);
+          Sfx.playStep(id === B.OAK_PRESSURE_PLATE ? 'wood' : 'stone');
+        }
+        this.activePlates.add(key);
+      }
+    }
+    for (const key of [...this.activePlates]) {
+      if (!occupiedPlates.has(key)) {
+        const [x, y, z] = key.split(',').map(Number);
+        const id = this.world.peekBlock(x, y, z);
+        if (isPressurePlateOn(id)) {
+          this.world.setBlock(x, y, z, id === B.OAK_PRESSURE_PLATE_ON ? B.OAK_PRESSURE_PLATE : B.STONE_PRESSURE_PLATE);
+          this.onBlockChanged(x, y, z);
+        }
+        this.activePlates.delete(key);
+      }
+    }
     if (this.redstoneDirty.size > 0) {
-      tickRedstone(this.world, this.redstoneDirty);
+      tickRedstone(this.world, this.redstoneDirty, {
+        pistonDirs: this.pistonDirs,
+        onIgniteTnt: (tx, ty, tz) => {
+          if (!this.net?.city && !this.world.city) this.igniteTNT(tx, ty, tz, 4, 'player');
+        },
+      });
       this.redstoneDirty.clear();
     }
-    // check player standing on portal
+    // check player standing on Nether or End portal
     const px = Math.floor(this.body.pos.x), py = Math.floor(this.body.pos.y), pz = Math.floor(this.body.pos.z);
     const b = this.world.getBlock(px, py, pz);
     const b2 = this.world.getBlock(px, py + 1, pz);
     if ((b === B.NETHER_PORTAL || b2 === B.NETHER_PORTAL) && this.portalCooldown <= 0) {
       this.enterPortal();
+    } else if ((b === B.END_PORTAL || b2 === B.END_PORTAL) && this.portalCooldown <= 0) {
+      if (this.isInEnd) this.exitEnd();
+      else this.enterEnd();
     }
   }
 
-  private setWeather(w: 'clear' | 'rain') {
+  private setWeather(w: 'clear' | 'rain' | 'thunder') {
     this.weather = w;
     // 2.10: gospodarz rozsyła pogodę od razu, a nie dopiero za 4 s.
     if (this.net?.role === 'host') this.net.sendState?.({ time: this.time, day: this.day, weather: w });
-    this.weatherTimer = w === 'rain' ? 45 + Math.random() * 40 : 90 + Math.random() * 80;
-    Sfx.setRain(w === 'rain');
-    this.message(w === 'rain' ? 'Zaczyna padać.' : 'Niebo się przejaśnia.');
+    this.weatherTimer = w !== 'clear' ? 45 + Math.random() * 45 : 90 + Math.random() * 80;
+    if (w === 'thunder') this.nextBolt = 1.2 + Math.random() * 2.5;
+    Sfx.setRain(w !== 'clear');
+    this.message(w === 'thunder' ? 'Nadciąga gwałtowna burza z piorunami!' : w === 'rain' ? 'Zaczyna padać.' : 'Niebo się przejaśnia.');
   }
 
   private updateWeather(dt: number) {
+    this.lightningBolts?.update(dt);
     // 2.8.1: pogoda przechodzi płynnie – chmury gęstnieją, zamiast „przeskoczyć”.
-    const target = this.weather === 'rain' && !this.isInNether ? 1 : 0;
+    const isStorm = this.weather === 'thunder';
+    const target = this.weather !== 'clear' && !this.isInNether ? (isStorm ? 1.35 : 1) : 0;
     this.stormBlend += (target - this.stormBlend) * Math.min(1, dt * 0.6);
     if (this.stormBlend < 0.001) this.stormBlend = 0;
+    // Underwater rising bubble particles when submerged.
+    if (isWater(this.blockAt(this.body.pos, this.eyeHeight)) && this.gfx.particleScale > 0.2) {
+      this.bubbleTimer -= dt;
+      if (this.bubbleTimer <= 0) {
+        this.bubbleTimer = 0.14;
+        const pool = this.particlePool('underwater_bubble', () => new THREE.MeshBasicMaterial({ color: 0xc8ebff, transparent: true, opacity: 0.65 }), 64);
+        if (pool && pool.list.length < pool.cap) {
+          pool.list.push({
+            p: new THREE.Vector3(this.body.pos.x + (Math.random() - 0.5) * 4.5, this.body.pos.y + Math.random() * 1.4, this.body.pos.z + (Math.random() - 0.5) * 4.5),
+            v: new THREE.Vector3((Math.random() - 0.5) * 0.25, 0.9 + Math.random() * 0.7, (Math.random() - 0.5) * 0.25),
+            size: 0.08 + Math.random() * 0.06,
+            life: 0,
+            max: 1.4,
+            gravity: -0.6,
+            grow: 0,
+          });
+        }
+      }
+    }
     // Sparse ambient music – never during combat-ish menus, never on the title screen.
     if (this.ui === 'playing' || this.ui === 'chat') {
       this.musicTimer -= dt;
@@ -9089,7 +9779,7 @@ export class Game {
       this.ambientTimer = this.underground ? 18 + Math.random() * 26 : 16 + Math.random() * 30;
       const roll = Math.random();
       if (this.underground) Sfx.playCave();
-      else if (this.weather === 'rain') { if (roll < 0.6) Sfx.playWind(); }
+      else if (this.weather !== 'clear') { if (roll < 0.6) Sfx.playWind(); }
       else if (this.daylight() > 0.55) { if (roll < 0.45) Sfx.playBird(); else if (roll < 0.8) Sfx.playWind(); }
       else if (roll < 0.5) Sfx.playWind();
     }
@@ -9098,7 +9788,7 @@ export class Game {
     if (this.weatherTimer <= 0 && (!this.net || this.net.role === 'host')) this.setWeather(this.weather === 'clear' ? 'rain' : 'clear');
     this.lightning = Math.max(0, this.lightning - dt * 1.6);
     const biome = this.biomeAt();
-    const raining = this.weather === 'rain' && biome !== 'Pustynia';
+    const raining = this.weather !== 'clear' && biome !== 'Pustynia';
     this.rain.visible = raining;
     if (raining) {
       const attr = this.rainGeo.getAttribute('position') as THREE.BufferAttribute;
@@ -9157,12 +9847,25 @@ export class Game {
       }
       this.nextBolt -= dt;
       if (this.nextBolt <= 0) {
-        this.nextBolt = 9 + Math.random() * 16;
+        const isThunder = this.weather === 'thunder';
+        this.nextBolt = isThunder ? (3.5 + Math.random() * 6.5) : (11 + Math.random() * 18);
         this.lightning = 1;
+        // Strike a dramatic 3D lightning bolt at a nearby exposed surface point.
+        const angle = Math.random() * Math.PI * 2;
+        const dist = 16 + Math.random() * 38;
+        const bx = cam.x + Math.cos(angle) * dist;
+        const bz = cam.z + Math.sin(angle) * dist;
+        const ch = this.world.chunks.get(World.key(Math.floor(bx / CS), Math.floor(bz / CS)));
+        const lx = ((Math.floor(bx) % CS) + CS) % CS;
+        const lz = ((Math.floor(bz) % CS) + CS) % CS;
+        const gy = ch ? ch.heightMap[lz * CS + lx] + 1 : Math.floor(this.body.pos.y);
+        this.lightningBolts?.strike(bx, gy, bz, gy + 72);
         Sfx.playThunder();
       }
+      Sfx.setRain(!snow);
+    } else {
+      Sfx.setRain(false);
     }
-    Sfx.setRain(raining);
   }
 
   /** Emits gentle campfire smoke, torch embers, lava sparks, and Nether ash from nearby chunk emitters. */
@@ -9508,6 +10211,16 @@ export class Game {
     this.removeBobber();
     this.bobberGeo?.dispose();
     this.bobberMat?.dispose();
+    this.disposeSelfAvatar();
+    this.lightningBolts?.dispose();
+    this.customSigns?.dispose();
+    this.dragonFight?.dispose();
+    for (const ep of this.eyeProjectiles) {
+      this.scene.remove(ep.mesh);
+      ep.mesh.geometry.dispose();
+      (ep.mesh.material as THREE.Material).dispose();
+    }
+    this.eyeProjectiles = [];
     this.renderer.dispose();
     // Browsers cap the number of live WebGL contexts – release this one for good.
     try { this.renderer.forceContextLoss(); } catch { /* not supported everywhere */ }

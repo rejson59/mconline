@@ -13,6 +13,7 @@ import BrewingScreen from './BrewingScreen';
 import JournalScreen from './JournalScreen';
 import WaypointsScreen from './WaypointsScreen';
 import PlotScreen from './PlotScreen';
+import { SignScreen } from './SignScreen';
 import { worldShareUrl, type WorldType } from './Menus';
 import { JavaPauseMenu as PauseMenu, JavaDeathScreen as DeathScreen, JavaPage, JavaButton } from './JavaMenus';
 import { ChatInput } from './ChatScreen';
@@ -374,6 +375,16 @@ export default function GameView({
                   }
                 : undefined
             }
+          />
+        )}
+        {game && ui === 'sign' && game.editingSign && (
+          <SignScreen
+            initialLines={game.editingSign.lines}
+            onSave={(lines) => game.saveSignText(lines)}
+            onCancel={() => {
+              game.editingSign = null;
+              game.setUI('playing');
+            }}
           />
         )}
         {game && ui === 'dead' && (

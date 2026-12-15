@@ -95,11 +95,20 @@ export const COMMANDS: CommandInfo[] = [
   {
     name: 'weather',
     aliases: ['pogoda'],
-    usage: 'weather <clear|rain>',
-    description: 'Włącza lub wyłącza deszcz i burzę.',
-    example: '/weather rain',
+    usage: 'weather <clear|rain|thunder>',
+    description: 'Ustawia pogodę: bezchmurnie, deszcz/śnieg albo burzę z piorunami.',
+    example: '/weather thunder',
     category: 'świat',
-    keywords: ['deszcz', 'słońce', 'burza'],
+    keywords: ['deszcz', 'słońce', 'burza', 'piorun', 'śnieg'],
+  },
+  {
+    name: 'msg',
+    aliases: ['w', 'tell'],
+    usage: 'msg <nick> <wiadomość>',
+    description: 'Wysyła prywatny szept tylko do wybranego gracza online.',
+    example: '/msg Ala Hej, chodź na działkę!',
+    category: 'gracz',
+    keywords: ['szept', 'prywatna', 'whisper', 'wiadomość'],
   },
   {
     name: 'tp',
@@ -116,6 +125,24 @@ export const COMMANDS: CommandInfo[] = [
     example: '/spawn',
     category: 'świat',
     keywords: ['start', 'odrodzenie', 'dom'],
+  },
+  {
+    name: 'end',
+    aliases: ['kres'],
+    usage: 'end',
+    description: 'Przenosi do wymiaru Kresu (walka ze Smokiem Kresu) albo z powrotem.',
+    example: '/end',
+    category: 'świat',
+    keywords: ['smok', 'dragon', 'kres', 'portal'],
+  },
+  {
+    name: 'stronghold',
+    aliases: ['twierdza'],
+    usage: 'stronghold',
+    description: 'Wskazuje i przenosi do Twierdzy z ramą Portalu Kresu.',
+    example: '/stronghold',
+    category: 'punkty',
+    keywords: ['twierdza', 'portal', 'kres', 'oko'],
   },
   {
     name: 'seed',
@@ -153,11 +180,12 @@ export const COMMANDS: CommandInfo[] = [
   },
   {
     name: 'summon',
+    aliases: ['przyzwij'],
     usage: 'summon <mob> [zawód]',
-    description: 'Przyzywa zwierzę lub potwora; mieszkańcowi można wybrać zawód.',
-    example: '/summon villager kowal',
+    description: 'Przyzywa zwierzę lub potwora (w tym horse, cat, squid); mieszkańcowi można wybrać zawód.',
+    example: '/summon horse',
     category: 'przedmioty',
-    keywords: ['mob', 'przyzwij', 'spawn'],
+    keywords: ['mob', 'przyzwij', 'spawn', 'kon', 'koń', 'kot', 'kałamarnica'],
   },
   {
     name: 'enchant',
@@ -332,10 +360,10 @@ export function suggestCommandArgs(text: string, playerNames: readonly string[] 
     }
   }
   if (cmd.name === 'weather' && argIdx === 1) {
-    return matchList([['clear', 'bezchmurnie'], ['rain', 'deszcz']]);
+    return matchList([['clear', 'bezchmurnie'], ['rain', 'deszcz lub śnieg'], ['thunder', 'burza z piorunami']]);
   }
-  if ((cmd.name === 'tpa' || cmd.name === 'tp') && argIdx === 1 && playerNames.length) {
-    return matchList(playerNames.map((n) => [n, 'gracz online'] as [string, string]));
+  if ((cmd.name === 'tpa' || cmd.name === 'tp' || cmd.name === 'msg') && argIdx === 1 && playerNames.length) {
+    return matchList(playerNames.map((n) => [n, 'gracz online'] as [string, string]), cmd.name === 'msg');
   }
   return [];
 }

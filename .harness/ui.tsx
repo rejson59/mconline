@@ -28,6 +28,7 @@ import WaypointsScreen from '../src/components/WaypointsScreen';
 import AnvilScreen from '../src/components/AnvilScreen';
 import BrewingScreen from '../src/components/BrewingScreen';
 import ChestScreen from '../src/components/ChestScreen';
+import { SignScreen } from '../src/components/SignScreen';
 import InventoryScreen from '../src/components/InventoryScreen';
 import ChatScreen from '../src/components/ChatScreen';
 import PlotScreen from '../src/components/PlotScreen';
@@ -1271,6 +1272,41 @@ section('4.4.2: slash chat prefill, HUD plot sign & Java Plot GUI');
   const plotGui = renderToStaticMarkup(<PlotScreen game={fakeGame} onClose={noop} />);
   check('Java Plot GUI renders authentic JavaPage and tabs', plotGui.includes('Ta działka') && plotGui.includes('Uprawnienia') && plotGui.includes('Lista (1)'));
   check('Java Plot GUI renders custom plot title, owner, rename and trusted list', plotGui.includes('Twierdza Alicji') && plotGui.includes('Właściciel: Alice') && plotGui.includes('Zapisz nazwę') && plotGui.includes('Bob'));
+
+  // 4.49: Sign editor GUI, F1 hideHud, dual-column F3, Ender Dragon boss bar & Horse jump bar
+  const signHtml = renderToStaticMarkup(<SignScreen initialLines={['Sklep', 'Diamenty', '', '']} onSave={noop} onCancel={noop} />);
+  check('SignScreen renders wooden sign editor and 4 inputs', signHtml.includes('Edytuj napis na tabliczce') && signHtml.includes('Sklep') && signHtml.includes('Gotowe'));
+  const hud449Base = {
+    mode: 'survival', health: 20, maxHealth: 20, hunger: 20, air: 20, maxAir: 20, xp: 0, xpLevel: 0, xpProgress: 0,
+    hotbar: Array(9).fill(null), selected: 0, offhand: null, armor: [null, null, null, null], armorPoints: 0,
+    pos: [20, 65, 35], facing: 'N', time: 6000, day: 1, weather: 'clear', biome: 'Łąka', fps: 60, locked: true,
+    debug: false, messages: [], target: null, heldName: '', heldHint: null, mobHint: null, crafting: false,
+    flying: false, sprinting: false, sneaking: false, underwater: false, onFire: false, hurt: 0, portal: 0,
+    inNether: false, showMinimap: false, lockCooldown: false, showFps: false, drawCalls: 10, waypoint: null,
+    zoom: false, fishing: 'idle', effects: [], tpa: null, tpaSent: null,
+  };
+  const hiddenHud = renderToStaticMarkup(<HUD hud={{ ...hud449Base, hideHud: true } as any} icons={{}} chatSettings={DEFAULT_SETTINGS} />);
+  check('HUD returns empty markup when F1 hideHud is enabled', hiddenHud === '');
+  const f3Hud = renderToStaticMarkup(
+    <HUD
+      hud={{
+        ...hud449Base,
+        debug: true,
+        skyLight: 15,
+        blockLight: 7,
+        cameraMode: 1,
+        weather: 'thunder',
+        bossBar: { title: 'Smok Kresu', frac: 0.75 },
+        riding: true,
+        horseJump: 0.6,
+      } as any}
+      icons={{}}
+      chatSettings={DEFAULT_SETTINGS}
+    />,
+  );
+  check('Dual-column F3 shows light levels, camera mode, thunder and shortcuts', f3Hud.includes('niebo 15 / blok 7') && f3Hud.includes('3. osoba (tył)') && f3Hud.includes('burza') && f3Hud.includes('F1 HUD · F2 zrzut'));
+  check('HUD renders Ender Dragon magenta boss bar', f3Hud.includes('data-boss-bar') && f3Hud.includes('Smok Kresu'));
+  check('HUD renders Horse Jump Charge Bar while riding', f3Hud.includes('data-horse-jump') && f3Hud.includes('Jazda konna'));
 }
 
 // =================================================================== report

@@ -586,10 +586,15 @@ export class PublicServer implements NetLike {
       case 'pos':
         this.onMessage?.(m);
         break;
-      case 'chat':
-        this.onChat?.(String(m.name || 'Gracz').slice(0, 20), String(m.text || '').slice(0, 240));
+      case 'chat': {
+        if (m.to && m.to !== '*' && m.to !== this.id) break;
+        const sender = String(m.name || 'Gracz').slice(0, 20);
+        const body = String(m.text || '').slice(0, 240);
+        this.onChat?.(m.whisper ? `Szept · ${sender}` : sender, body);
         break;
+      }
       case 'tpa':
+      case 'sign':
         this.onMessage?.(m);
         break;
       case 'bye':
@@ -861,6 +866,19 @@ export class PublicServer implements NetLike {
       .slice(0, 240);
     if (!clean) return;
     this.send({ t: 'chat', from: this.id, to: '*', name: this.name, text: clean });
+  }
+
+  whisper(toId: string, text: string) {
+    const clean = String(text ?? '')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .trim()
+      .slice(0, 240);
+    if (!clean || !toId) return;
+    this.send({ t: 'chat', from: this.id, to: toId, name: this.name, text: clean, whisper: true });
+  }
+
+  sendSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]) {
+    this.send({ t: 'sign', from: this.id, to: '*', x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines });
   }
 
   /** Zegar publicznego serwera nie potrzebuje rozsyłania stanu. */

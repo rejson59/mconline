@@ -126,7 +126,11 @@ import {
 } from '../src/game/enchant';
 import { Xp as XpClass } from '../src/game/xp';
 import { Game, MOB_NAMES, type SaveData, type TradeRow, type UIState } from '../src/game/engine';
-import { tryCreatePortal } from '../src/game/redstone';
+import { tryCreatePortal, computeRedstoneSignal, tickRedstone, isPoweredRailActive, tryActivateEndPortal } from '../src/game/redstone';
+import { CustomSignSystem, sanitizeSignLines } from '../src/game/signs';
+import { LightningSystem } from '../src/game/lightning';
+import { formatDeathMessage, mobDisplayName } from '../src/game/deathMessages';
+import { EnderDragonFight, END_PILLARS, activateEndExitPortal, buildEndIsland, buildStrongholdPortalRoom, strongholdLocation } from '../src/game/endDimension';
 import { brewingKey, emptyBrewing } from '../src/game/brewing';
 import { VILLAGE_CELL, villageInCell, villageSpawnSpots, villageGroundAt, applyVillages, type Village, type VillageContext } from '../src/game/village';
 import {
@@ -10297,6 +10301,129 @@ section('4.48: plot permissions, custom titles & slash command completion');
   check('slash completion suggests /dzialka subcommands', subSugs.some((s) => s.label === 'dodaj') && subSugs.some((s) => s.label === 'nazwa'));
   const playerSugs = suggestCommandArgs('/dzialka dodaj b', ['Bob', 'Kuba']);
   check('slash completion suggests matching online player names for /dzialka dodaj', playerSugs.length === 1 && playerSugs[0].value === '/dzialka dodaj Bob');
+}
+
+section('4.49: Java parity roadmap (F1/F2/F3/F5, signs, thunder, redstone, mounts, End & SMP)');
+{
+  // Step 2: Custom signs
+  const lines = sanitizeSignLines(['  Witaj\x00!', 'Na mojej działce bardzo długi napis', 'Linia 3', 'Linia 4']);
+  eq('sign line strips control chars', lines[0], '  Witaj!');
+  check('sign line clamps to 18 chars', lines[1].length === 18);
+  const signs = new CustomSignSystem();
+  signs.set('o', 10, 65, 12, ['Sklep', 'Diamenty', '5 szmaragdów', '']);
+  eq('custom sign round-trips stored text', signs.get('o', 10, 65, 12)[0], 'Sklep');
+  const savedSigns = signs.serialize();
+  eq('custom sign serialization captures records', savedSigns.length, 1);
+  signs.remove('o', 10, 65, 12);
+  eq('removed sign returns blank lines', signs.get('o', 10, 65, 12)[0], '');
+  signs.deserialize(savedSigns);
+  eq('custom sign deserialization restores records', signs.get('o', 10, 65, 12)[1], 'Diamenty');
+  signs.dispose();
+
+  // Step 3: Thunderstorms & 3D lightning bolts
+  const bolts = new LightningSystem();
+  bolts.strike(10, 64, -12, 130);
+  eq('lightning strike creates active 3D bolt', bolts.activeCount, 1);
+  bolts.update(0.2);
+  eq('lightning bolt persists mid-flash', bolts.activeCount, 1);
+  bolts.update(0.4);
+  eq('lightning bolt expires cleanly after flash', bolts.activeCount, 0);
+  bolts.dispose();
+  const thunderCloud = cloudLook('thunder', 0.8, 1.0);
+  check('thunder weather darkens clouds with storm layer', thunderCloud.stormOpacity > 0.7);
+
+  // Step 4: Functional Redstone (0..15 wire, lamps, torches, doors, pistons, sticky pistons, powered rails)
+  const rw = new World(449, true);
+  rw.getChunk(0, 0);
+  rw.getChunk(1, 0);
+  for (let x = 2; x <= 18; x++) {
+    rw.setBlock(x, 64, 5, B.STONE);
+    rw.setBlock(x, 65, 5, B.REDSTONE_WIRE);
+  }
+  rw.setBlock(1, 65, 5, B.REDSTONE_BLOCK);
+  const sig = computeRedstoneSignal(rw, ['1,65,5']);
+  eq('wire adjacent to redstone block has power 15', sig.get('2,65,5'), 15);
+  eq('wire 14 blocks away still has power 1', sig.get('16,65,5'), 1);
+  eq('wire 15 blocks away decays to 0', sig.get('17,65,5'), 0);
+
+  // Lamp & pressure plate & auto-door
+  rw.setBlock(5, 65, 10, B.OAK_PRESSURE_PLATE_ON);
+  rw.setBlock(6, 65, 10, B.REDSTONE_LAMP);
+  rw.setBlock(5, 65, 11, B.DOOR_N);
+  tickRedstone(rw, new Set(['5,65,10']));
+  eq('pressure plate lights adjacent redstone lamp', rw.peekBlock(6, 65, 10), B.REDSTONE_LAMP_ON);
+  check('pressure plate automatically opens adjacent door', isDoorOpen(rw.peekBlock(5, 65, 11)));
+
+  // Sticky piston push + pull
+  rw.setBlock(10, 65, 10, B.STICKY_PISTON);
+  rw.setBlock(11, 65, 10, B.STONE);
+  rw.setBlock(12, 65, 10, B.AIR);
+  rw.setBlock(9, 65, 10, B.REDSTONE_BLOCK);
+  const pDirs = new Map<string, [number, number, number]>([['10,65,10', [1, 0, 0]]]);
+  tickRedstone(rw, new Set(['9,65,10']), { pistonDirs: pDirs });
+  eq('sticky piston extends piston head forward', rw.peekBlock(11, 65, 10), B.PISTON_HEAD);
+  eq('sticky piston pushes block forward by 1', rw.peekBlock(12, 65, 10), B.STONE);
+  rw.setBlock(9, 65, 10, B.AIR);
+  tickRedstone(rw, new Set(['9,65,10']), { pistonDirs: pDirs });
+  eq('sticky piston pulls block back on retract', rw.peekBlock(11, 65, 10), B.STONE);
+  eq('sticky piston clears previous block spot', rw.peekBlock(12, 65, 10), B.AIR);
+
+  // Powered rail activation chain
+  for (let x = 2; x <= 7; x++) rw.setBlock(x, 65, 14, B.POWERED_RAIL_EW);
+  rw.setBlock(1, 65, 14, B.REDSTONE_TORCH);
+  check('powered rail chain energizes up to 8 connected rails', isPoweredRailActive(rw, 7, 65, 14));
+
+  // Step 5: Mounts (horse/cat/squid) & The End + Ender Dragon
+  const horse = new Mob('horse', 5, 65, 5);
+  check('horse tames and equips saddle', horse.tame() && horse.equipSaddle() && horse.saddled);
+  horse.dispose();
+  const cat = new Mob('cat', 6, 65, 6);
+  check('cat tames cleanly', cat.tame() && cat.tamed);
+  cat.dispose();
+  const squid = new Mob('squid', 7, 60, 7);
+  eq('squid has 10 HP', squid.maxHealth, 10);
+  squid.dispose();
+
+  // Stronghold End Portal activation
+  const sh = strongholdLocation(449);
+  check('stronghold spawns ~190..260 blocks from origin', Math.hypot(sh.x, sh.z) >= 185 && Math.hypot(sh.x, sh.z) <= 265);
+  buildStrongholdPortalRoom(rw, 8, 30, 8);
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      if (rw.peekBlock(8 + dx, 31, 8 + dz) === B.END_PORTAL_FRAME) {
+        rw.setBlock(8 + dx, 31, 8 + dz, B.END_PORTAL_FRAME_EYE);
+      }
+    }
+  }
+  check('filling all 12 frames activates 3x3 End Portal', tryActivateEndPortal(rw, 8, 31, 6));
+  eq('End Portal interior block turns into B.END_PORTAL', rw.peekBlock(8, 31, 8), B.END_PORTAL);
+
+  // The End island + Ender Dragon boss fight
+  const ew = new World(999, true, false);
+  for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) ew.getChunk(cx, cz).data.fill(B.AIR);
+  buildEndIsland(ew);
+  eq('End island places obsidian spawn pad', ew.peekBlock(0, 58, 34), B.OBSIDIAN);
+  eq('End island raises obsidian pillars', ew.peekBlock(END_PILLARS[0].x, END_PILLARS[0].h, END_PILLARS[0].z), B.OBSIDIAN);
+  const fight = new EnderDragonFight();
+  eq('Ender Dragon spawns with 8 live End Crystals and 200 HP', fight.crystals.filter((c) => c.alive).length, 8);
+  eq('Ender Dragon starts at 200 HP', fight.health, 200);
+  const hitC = fight.tryHitCrystal(fight.crystals[0].x, fight.crystals[0].y, fight.crystals[0].z, 2);
+  check('hitting End Crystal destroys it', !!hitC && !fight.crystals[0].alive);
+  check('dealing 200 damage defeats Ender Dragon', fight.damage(200) && fight.defeated);
+  activateEndExitPortal(ew);
+  eq('defeating dragon places Dragon Egg trophy on fountain', ew.peekBlock(0, 64, 0), B.DRAGON_EGG);
+  eq('defeating dragon activates return End Portal', ew.peekBlock(1, 60, 0), B.END_PORTAL);
+  fight.dispose();
+
+  // Step 6: Localized death messages & /msg whispers autocomplete
+  check('death message localizes fall death', formatDeathMessage('Alex', { kind: 'fall' }).includes('spadł z dużej wysokości'));
+  check('death message localizes creeper explosion', formatDeathMessage('Alex', { kind: 'explosion', source: mobDisplayName('creeper') }).includes('Creeper'));
+  check('death message localizes PvP', formatDeathMessage('Alex', { kind: 'pvp', attacker: 'Steve' }).includes('gracza Steve'));
+  const { suggestCommandArgs } = await import('../src/game/commands');
+  const msgSugs = suggestCommandArgs('/msg a', ['Alice', 'Bob']);
+  check('/msg suggests matching online player names', msgSugs.length === 1 && msgSugs[0].value === '/msg Alice ');
+  const weatherSugs = suggestCommandArgs('/weather t', []);
+  check('/weather suggests thunder', weatherSugs.some((s) => s.label === 'thunder'));
 }
 
 // =================================================================== report

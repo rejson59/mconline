@@ -11,7 +11,7 @@
  */
 import {
   B, IS_SOLID, RENDER,
-  isBed, isButton, isCarpet, isDoor, isDoorTop, isLever, isRail, isSlab, isStairs, isWater, ladderFacing,
+  isBed, isButton, isCarpet, isDoor, isDoorTop, isLever, isPressurePlate, isRail, isRedstoneWire, isSlab, isStairs, isWater, ladderFacing,
 } from './blocks';
 
 export type BlockGetter = (x: number, y: number, z: number) => number;
@@ -44,7 +44,7 @@ export function isSupportAttached(id: number): boolean {
   if (id === B.TORCH || id === B.REDSTONE_TORCH || id === B.REDSTONE_TORCH_OFF) return true;
   if (id === B.LANTERN || id === B.SOUL_LANTERN) return true;
   if (id === B.SAPLING || id === B.BIRCH_SAPLING || id === B.CACTUS || id === B.SUGARCANE || id === B.LILY_PAD) return true;
-  if (isRail(id) || isCarpet(id) || isLever(id) || isButton(id) || isBed(id)) return true;
+  if (isRail(id) || isCarpet(id) || isPressurePlate(id) || isRedstoneWire(id) || id === B.OAK_SIGN || isLever(id) || isButton(id) || isBed(id)) return true;
   if (isDoor(id) && !isDoorTop(id)) return true;
   if (RENDER[id] === 1 || RENDER[id] === 6) return true;
   return false;

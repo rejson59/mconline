@@ -763,6 +763,45 @@ function specialBoxes(id: number): SpecialBox[] | null {
     const t = tileFor(id, 3);
     return [{ b: [0, 0, 0, 1, 1 / 16, 1], side: t, top: t, bottom: t }];
   }
+  if (id === B.OAK_SIGN) {
+    const t = tileFor(id, 3);
+    return [
+      { b: [7 / 16, 0, 7 / 16, 9 / 16, 9 / 16, 9 / 16], side: T.planks, top: T.planks, bottom: T.planks },
+      { b: [1 / 16, 8 / 16, 6.8 / 16, 15 / 16, 16 / 16, 9.2 / 16], side: t, top: t, bottom: t },
+    ];
+  }
+  if (id === B.OAK_PRESSURE_PLATE || id === B.STONE_PRESSURE_PLATE) {
+    const t = tileFor(id, 3);
+    return [{ b: [1 / 16, 0, 1 / 16, 15 / 16, 1 / 16, 15 / 16], side: t, top: t, bottom: t }];
+  }
+  if (id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON) {
+    const t = tileFor(id, 3);
+    return [{ b: [1 / 16, 0, 1 / 16, 15 / 16, 0.5 / 16, 15 / 16], side: t, top: t, bottom: t }];
+  }
+  if (id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON) {
+    const t = tileFor(id, 3);
+    return [{ b: [1 / 16, 0, 1 / 16, 15 / 16, 0.45 / 16, 15 / 16], side: t, top: t, bottom: t }];
+  }
+  if (id === B.END_PORTAL_FRAME) {
+    return [{ b: [0, 0, 0, 1, 13 / 16, 1], side: T.end_portal_frame_side, top: T.end_portal_frame_top, bottom: T.end_stone }];
+  }
+  if (id === B.END_PORTAL_FRAME_EYE) {
+    return [
+      { b: [0, 0, 0, 1, 13 / 16, 1], side: T.end_portal_frame_side, top: T.end_portal_frame_eye, bottom: T.end_stone },
+      { b: [5 / 16, 13 / 16, 5 / 16, 11 / 16, 15.5 / 16, 11 / 16], side: T.end_portal_frame_eye, top: T.end_portal_frame_eye, bottom: T.end_portal_frame_eye },
+    ];
+  }
+  if (id === B.END_PORTAL) {
+    return [{ b: [0, 11 / 16, 0, 1, 12 / 16, 1], side: T.end_portal, top: T.end_portal, bottom: T.end_portal }];
+  }
+  if (id === B.DRAGON_EGG) {
+    return [
+      { b: [3 / 16, 0, 3 / 16, 13 / 16, 3 / 16, 13 / 16], side: T.dragon_egg, top: T.dragon_egg, bottom: T.dragon_egg },
+      { b: [1 / 16, 3 / 16, 1 / 16, 15 / 16, 10 / 16, 15 / 16], side: T.dragon_egg, top: T.dragon_egg, bottom: T.dragon_egg },
+      { b: [3 / 16, 10 / 16, 3 / 16, 13 / 16, 14 / 16, 13 / 16], side: T.dragon_egg, top: T.dragon_egg, bottom: T.dragon_egg },
+      { b: [5 / 16, 14 / 16, 5 / 16, 11 / 16, 16 / 16, 11 / 16], side: T.dragon_egg, top: T.dragon_egg, bottom: T.dragon_egg },
+    ];
+  }
   if (id === B.ANVIL) {
     // 2.21: dokładne waniliowe elementy kowadła (template_anvil.json) –
     // podstawa, zwężenie, korpus i blat, z UV każdej ściany z osobna.

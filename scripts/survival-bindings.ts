@@ -229,6 +229,14 @@ Object.assign(names, {
   blue_carpet: B.BLUE_CARPET,
   green_carpet: B.GREEN_CARPET,
   yellow_carpet: B.YELLOW_CARPET,
+  // 4.48: Placeable signs, pressure plates, Eye of Ender, Saddle & The End
+  oak_sign: B.OAK_SIGN,
+  oak_pressure_plate: B.OAK_PRESSURE_PLATE,
+  stone_pressure_plate: B.STONE_PRESSURE_PLATE,
+  ender_eye: I.EYE_OF_ENDER,
+  saddle: I.SADDLE,
+  end_portal_frame: B.END_PORTAL_FRAME,
+  dragon_egg: B.DRAGON_EGG,
 });
 for (const [prefix, native] of [
   ["OAK", "oak"],
@@ -279,12 +287,25 @@ for (const def of BLOCKS.filter(Boolean)) {
                     ? B.LEVER
                     : id === B.REDSTONE_TORCH_OFF
                       ? B.REDSTONE_TORCH
-                      : id >= B.CROP0 && id <= B.CROP3
-                        ? B.CROP0
-                        : id >= B.WATER_FLOW_1 && id <= B.WATER_FALL
-                          ? B.WATER
-                          : buildingItem(railBase(id));
-  nativeBlocks[id] = canonical === B.CROP0 ? "wheat" : reverse[canonical];
+                      : id === B.OAK_PRESSURE_PLATE_ON
+                        ? B.OAK_PRESSURE_PLATE
+                        : id === B.STONE_PRESSURE_PLATE_ON
+                          ? B.STONE_PRESSURE_PLATE
+                          : id === B.END_PORTAL_FRAME_EYE
+                            ? B.END_PORTAL_FRAME
+                            : id >= B.CROP0 && id <= B.CROP3
+                              ? B.CROP0
+                              : id >= B.WATER_FLOW_1 && id <= B.WATER_FALL
+                                ? B.WATER
+                                : buildingItem(railBase(id));
+  nativeBlocks[id] =
+    id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON
+      ? "redstone_wire"
+      : id === B.END_PORTAL
+        ? "end_portal"
+        : canonical === B.CROP0
+          ? "wheat"
+          : reverse[canonical];
   if (!nativeBlocks[id])
     throw Error("Missing explicit native block binding " + id);
 }

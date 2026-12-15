@@ -33,7 +33,7 @@ import type { PlayerProfile } from './profile';
 export type NetRole = 'host' | 'guest';
 export type NetTransport = 'local' | 'p2p' | 'online';
 export type NetStatus = 'connecting' | 'connected' | 'closed' | 'error';
-export type NetWeather = 'clear' | 'rain';
+export type NetWeather = 'clear' | 'rain' | 'thunder';
 
 export interface NetPlayer {
   id: string;
@@ -138,7 +138,8 @@ export type NetMessage =
   | ({ t: 'drops'; list: SharedDrop[]; snapshot?: boolean } & Envelope)
   | ({ t: 'pickup'; drop: SharedDrop } & Envelope)
   | ({ t: 'pvp'; hit: CombatEvent } & Envelope)
-  | ({ t: 'chat'; name: string; text: string } & Envelope)
+  | ({ t: 'chat'; name: string; text: string; whisper?: boolean } & Envelope)
+  | ({ t: 'sign'; x: number; y: number; z: number; d: 'o' | 'n' | 'e'; lines: [string, string, string, string] } & Envelope)
   | ({ t: 'state'; time: number; day: number; weather: NetWeather } & Envelope)
   | ({ t: 'start' } & Envelope)
   | ({ t: 'bye' } & Envelope)
@@ -306,6 +307,8 @@ export interface NetLike {
   /** Nagła zmiana pogody (gospodarz pokoju); serwer publiczny jej nie potrzebuje. */
   sendState?(state: { time: number; day: number; weather: NetWeather }): void;
   say(text: string): void;
+  whisper?(toId: string, text: string): void;
+  sendSign?(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]): void;
   tick(): void;
   close(reason?: string): void;
   /** 2.19: zapis postępu gracza (tylko serwer publiczny). */
@@ -656,8 +659,16 @@ export class NetSession implements NetLike {
       case 'chat': {
         if (!local) {
           if (this.role === 'host') this.relay(m, m.from);
-          this.onChat?.((m.name || 'Gracz').slice(0, 20), String(m.text ?? '').slice(0, 240));
+          if (m.to && m.to !== '*' && m.to !== this.id) return;
+          const sender = (m.name || 'Gracz').slice(0, 20);
+          const body = String(m.text ?? '').slice(0, 240);
+          this.onChat?.(m.whisper ? `Szept · ${sender}` : sender, body);
         }
+        this.onMessage?.(m);
+        return;
+      }
+      case 'sign': {
+        if (!local && this.role === 'host') this.relay(m, m.from);
         this.onMessage?.(m);
         return;
       }
@@ -903,6 +914,16 @@ export class NetSession implements NetLike {
     // Lokalnie wiadomość pokazuje silnik – tutaj tylko rozsyłamy.
     this.send({ t: 'chat', from: this.id, to: '*', name: this.name, text: clean }, false);
   }
+
+  whisper(toId: string, text: string) {
+    const clean = String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 240);
+    if (!clean || !toId) return;
+    this.send({ t: 'chat', from: this.id, to: toId, name: this.name, text: clean, whisper: true }, false);
+  }
+
+  sendSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]) {
+    this.send({ t: 'sign', from: this.id, to: '*', x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines }, false);
+  }
 }
 
 /** Sprawdza dane od gospodarza, zanim trafią do generatora świata. */
@@ -933,7 +954,7 @@ export function sanitizeWorld(raw: unknown): WorldHandshake | null {
     name: typeof w.name === 'string' ? w.name.slice(0, 40) : 'Świat',
     time: Number.isFinite(w.time) ? Math.max(0, Math.min(1, w.time as number)) : 0.25,
     day: Number.isFinite(w.day) ? Math.max(1, Math.trunc(w.day as number)) : 1,
-    weather: w.weather === 'rain' ? 'rain' : 'clear',
+    weather: w.weather === 'thunder' ? 'thunder' : w.weather === 'rain' ? 'rain' : 'clear',
     dimension: w.dimension === 'n' ? 'n' : 'o',
     // Bez tego gość dołączający po starcie świata czekałby w poczekalni.
     started: w.started === true,

@@ -233,6 +233,13 @@
     "blue_carpet": 570,
     "green_carpet": 571,
     "yellow_carpet": 572,
+    "oak_sign": 574,
+    "oak_pressure_plate": 575,
+    "stone_pressure_plate": 577,
+    "ender_eye": 616,
+    "saddle": 617,
+    "end_portal_frame": 581,
+    "dragon_egg": 584,
     "oak_stairs": 279,
     "cobblestone_stairs": 283,
     "brick_stairs": 287,
@@ -607,6 +614,17 @@
     "570": "blue_carpet",
     "571": "green_carpet",
     "572": "yellow_carpet",
-    "573": "copper_block"
+    "573": "copper_block",
+    "574": "oak_sign",
+    "575": "oak_pressure_plate",
+    "576": "oak_pressure_plate",
+    "577": "stone_pressure_plate",
+    "578": "stone_pressure_plate",
+    "579": "redstone_wire",
+    "580": "redstone_wire",
+    "581": "end_portal_frame",
+    "582": "end_portal_frame",
+    "583": "end_portal",
+    "584": "dragon_egg"
   }
 }

@@ -1522,6 +1522,46 @@ export function buildAtlas(): AtlasResult {
     }
   }
 
+  // 4.48: Oak Sign, Redstone Dust, End Portal Frame & Portal, Dragon Egg
+  {
+    const r = R(250);
+    // Oak sign warm planks + dark bevel frame
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const edge = x === 0 || x === 15 || y === 0 || y === 15;
+      const grain = Math.sin(x * 0.55 + (y >> 2) * 1.9) * 0.06;
+      px(T.oak_sign, x, y, edge ? [116, 84, 46] : [180, 140, 86], 0.94 + grain + r() * 0.08);
+    }
+    // Redstone dust (off & lit glowing crimson)
+    const paintDust = (tile: number, core: RGB, glow: RGB) => {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const dx = Math.abs(x - 7.5), dy = Math.abs(y - 7.5);
+        const cross = dx < 2.2 || dy < 2.2 || (dx < 3.6 && dy < 3.6);
+        if (!cross) continue;
+        const inner = dx < 1.3 || dy < 1.3;
+        px(tile, x, y, inner ? glow : core, 0.9 + r() * 0.2);
+      }
+    };
+    paintDust(T.redstone_dust_off, [84, 10, 10], [122, 18, 18]);
+    paintDust(T.redstone_dust_on, [215, 22, 16], [255, 92, 56]);
+    // End Portal Frame (top, side, filled with Eye of Ender)
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const border = x < 2 || x > 13 || y < 2 || y > 13;
+      const n = fbm(x, y, 251, 3);
+      px(T.end_portal_frame_top, x, y, border ? [216, 212, 152] : [62, 118, 104], 0.9 + n * 0.18);
+      px(T.end_portal_frame_side, x, y, y < 5 ? [62, 118, 104] : [220, 216, 154], 0.9 + n * 0.18);
+      const eyeDist = Math.hypot(x - 7.5, y - 7.5);
+      const isEye = eyeDist < 3.6;
+      const pupil = Math.abs(x - 7.5) < 1.1 && Math.abs(y - 7.5) < 2.6;
+      px(T.end_portal_frame_eye, x, y, isEye ? (pupil ? [16, 28, 34] : [76, 226, 164]) : (border ? [216, 212, 152] : [62, 118, 104]), 0.92 + n * 0.16);
+      // End portal void starfield
+      const star = r() < 0.09;
+      px(T.end_portal, x, y, star ? (r() < 0.5 ? [140, 236, 224] : [188, 146, 255]) : [8, 12, 24], 0.9 + r() * 0.2);
+      // Dragon egg obsidian + purple spots
+      const spot = r() < 0.16;
+      px(T.dragon_egg, x, y, spot ? [56, 22, 82] : [18, 14, 24], 0.9 + n * 0.2);
+    }
+  }
+
   // --------------------------------------------------------------- 2.17 „Grafika jak w Minecrafcie”
   // Podmieniamy kafelki na prawdziwe tekstury z paczki Pixel Perfection CE.
   // Robimy to **przed** zagęszczeniem liści, bo oficjalne liście mają

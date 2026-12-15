@@ -126,9 +126,33 @@ try {
     write(true, a, [{ x: 16, y: 65, z: 16, d: "o", id: 518 }]),
   );
   checks++;
+  // Verify expanded 574..584 signs/redstone/End migration works idempotently & preserves ACLs
+  await db.exec("reset role");
+  const mig573 = await read("202612150003_new_blocks_bound.sql");
+  const mig584 = await read("202612150005_signs_redstone_end_blocks.sql");
+  await db.exec(mig573);
+  await db.exec(mig584);
+  await db.exec(mig584); // idempotent re-run
+  check(
+    "block ID 584 (Dragon Egg) accepted after 202612150005 migration",
+    (await write(false, a, [{ x: 16, y: 66, z: 16, d: "o", id: 584 }])).accepted.length === 1,
+  );
+  await assert.rejects(
+    write(false, a, [{ x: 16, y: 66, z: 16, d: "o", id: 585 }]),
+  );
+  checks++;
+  assert.deepEqual(
+    (
+      await db.query(
+        "select oid,proacl::text,prosecdef,proconfig from pg_proc where proname in ('blockcraft_write_blocks','blockcraft_city_write_blocks') order by oid",
+      )
+    ).rows,
+    before,
+  );
+  checks++;
+
   // Unexpected deployed definitions must abort the whole migration, including
   // any earlier writer patched in the same DO statement.
-  await db.exec("reset role");
   for (const row of old) await db.exec(row.definition);
   const cityOld = old.find(
     (row) => row.proname === "blockcraft_city_write_blocks",

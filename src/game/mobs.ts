@@ -38,7 +38,7 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid';
 
 export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast';
@@ -128,8 +128,13 @@ export class Mob {
   grazing = 0;
   /** Wysokość zawiasu głowy w chwili zbudowania modelu (do animacji wypasu). */
   private headBaseY = 0;
-  /** Tamed wolves follow the player and fight hostiles for them. */
+  /** Tamed wolves, cats, and horses belong to the player. */
   tamed = false;
+  /** True when a tamed horse wears a saddle (steerable with WASD + Space jump charge). */
+  saddled = false;
+  /** True while the local player is riding this horse (skips wandering AI). */
+  ridden = false;
+  private saddleMesh: THREE.Object3D | null = null;
   bowDraw = 0;
   private bowRecoil = 0;
   private bowPitch = 0;
@@ -242,6 +247,7 @@ export class Mob {
       wolf: [0.6, 0.85], villager: [0.6, 1.95], zombie: [0.6, 1.95],
       skeleton: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
+      horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8],
     };
     const [w, h] = dims[type] ?? [0.9, 0.9];
     this.body = { pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), w, h, onGround: false, hitWall: false };
@@ -258,18 +264,22 @@ export class Mob {
                         : type === 'wolf' ? 8
                           : type === 'enderman' ? 40
                             : type === 'slime' ? 12
-                              : type === 'ghast' ? 10 : 10;
+                              : type === 'ghast' ? 10
+                                : type === 'horse' ? 26
+                                  : type === 'cat' ? 10
+                                    : type === 'squid' ? 10 : 10;
     this.profession = type === 'villager' ? professionFor(profession) : 0;
     if (type === 'villager') this.trade = createVillagerState(this.profession, 0);
     this.build();
     if (type === 'skeleton') this.installBow();
   }
 
-  /** Marks a wild wolf as tamed (friendly coat, full health). */
+  /** Marks a wild wolf, horse, or cat as tamed. */
   tame(): boolean {
-    if (this.type !== 'wolf' || this.tamed || this.dead) return false;
+    if ((this.type !== 'wolf' && this.type !== 'horse' && this.type !== 'cat') || this.tamed || this.dead) return false;
     this.tamed = true;
     this.health = this.maxHealth;
+    if (this.type === 'horse' || this.type === 'cat') return true;
     // 2.18: wilk ma prawdziwą teksturę, więc oswojenie zaznacza czerwona
     // obroża – tak jak w Minecrafcie (wcześniej przemalowywaliśmy sierść).
     if (this.hasVanillaModel()) {
@@ -317,6 +327,15 @@ export class Mob {
   }
 
   /** Czerwona obroża oswojonego wilka (cieńsze pudełko wokół szyi). */
+  /** Equips a leather saddle onto a tamed horse. */
+  equipSaddle(): boolean {
+    if (this.type !== 'horse' || this.saddled || this.dead) return false;
+    this.tamed = true;
+    this.saddled = true;
+    if (this.saddleMesh) this.saddleMesh.visible = true;
+    return true;
+  }
+
   private addCollar() {
     if (this.collar) return;
     const geom = new THREE.BoxGeometry(0.42, 0.09, 0.42);
@@ -832,6 +851,113 @@ export class Mob {
       eyeR.position.x = 0.4;
       g.add(eyeL, eyeR);
       this.meshes.push(eyeL, eyeR);
+    } else if (this.type === 'horse') {
+      const coats = [0x8b4c24, 0xc99c62, 0xeae5dc, 0x4b2f1c, 0x2a2623];
+      const coat = coats[Math.floor(Math.random() * coats.length)];
+      const mane = coat === 0xeae5dc ? 0xc8c0b4 : 0x231710;
+      const legH = 0.85;
+      const torso = box(0.72, 0.68, 1.48, coat, sharedMats);
+      torso.position.set(0, legH + 0.34, 0);
+      g.add(torso);
+      this.meshes.push(torso);
+      const saddle = new THREE.Group();
+      const seat = box(0.78, 0.12, 0.68, 0x6e3616, sharedMats);
+      seat.position.set(0, legH + 0.72, -0.05);
+      const strapL = box(0.06, 0.45, 0.16, 0x4c240d, sharedMats);
+      strapL.position.set(-0.38, legH + 0.48, -0.05);
+      const strapR = strapL.clone();
+      strapR.position.x = 0.38;
+      saddle.add(seat, strapL, strapR);
+      saddle.visible = this.saddled;
+      g.add(saddle);
+      this.saddleMesh = saddle;
+      const head = new THREE.Group();
+      head.position.set(0, legH + 0.64, 0.72);
+      const neck = box(0.32, 0.68, 0.36, coat, sharedMats);
+      neck.position.set(0, 0.24, 0.06);
+      neck.rotation.x = 0.35;
+      const maneBar = box(0.12, 0.66, 0.12, mane, sharedMats);
+      maneBar.position.set(0, 0.28, -0.1);
+      maneBar.rotation.x = 0.35;
+      const skull = box(0.36, 0.32, 0.56, coat, sharedMats);
+      skull.position.set(0, 0.58, 0.28);
+      skull.rotation.x = 0.25;
+      const muzzle = box(0.28, 0.24, 0.32, coat, sharedMats);
+      muzzle.position.set(0, 0.48, 0.6);
+      muzzle.rotation.x = 0.25;
+      const earL = box(0.08, 0.22, 0.08, coat, sharedMats);
+      earL.position.set(-0.12, 0.82, 0.14);
+      const earR = earL.clone();
+      earR.position.x = 0.12;
+      const eyeL = box(0.06, 0.06, 0.02, 0x111111, sharedMats);
+      eyeL.position.set(-0.19, 0.62, 0.38);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.19;
+      head.add(neck, maneBar, skull, muzzle, earL, earR, eyeL, eyeR);
+      g.add(head);
+      this.head = head;
+      this.meshes.push(neck, maneBar, skull, muzzle, earL, earR);
+      const tail = box(0.16, 0.7, 0.16, mane, sharedMats);
+      tail.position.set(0, legH + 0.32, -0.82);
+      tail.rotation.x = -0.35;
+      g.add(tail);
+      this.meshes.push(tail);
+      this.addLeg(-0.24, legH, 0.54, 0.2, legH, 0.2, coat, this.legs);
+      this.addLeg(0.24, legH, 0.54, 0.2, legH, 0.2, coat, this.legs);
+      this.addLeg(-0.24, legH, -0.54, 0.2, legH, 0.2, coat, this.legs);
+      this.addLeg(0.24, legH, -0.54, 0.2, legH, 0.2, coat, this.legs);
+    } else if (this.type === 'cat') {
+      const furs = [0xd8883c, 0x26262a, 0xdad5cd, 0x8b6e52];
+      const fur = furs[Math.floor(Math.random() * furs.length)];
+      const eyeCol = fur === 0x26262a ? 0x6ce858 : 0x48c878;
+      const legH = 0.28;
+      const torso = box(0.26, 0.28, 0.68, fur, sharedMats);
+      torso.position.set(0, legH + 0.14, 0);
+      g.add(torso);
+      this.meshes.push(torso);
+      const tail = box(0.08, 0.08, 0.48, fur, sharedMats);
+      tail.position.set(0, legH + 0.26, -0.52);
+      tail.rotation.x = 0.65;
+      g.add(tail);
+      this.meshes.push(tail);
+      const head = new THREE.Group();
+      head.position.set(0, legH + 0.28, 0.42);
+      const hm = box(0.28, 0.24, 0.28, fur, sharedMats);
+      const nose = box(0.14, 0.1, 0.08, 0xf2b5b5, sharedMats);
+      nose.position.set(0, -0.04, 0.16);
+      const earL = box(0.08, 0.12, 0.06, fur, sharedMats);
+      earL.position.set(-0.09, 0.16, 0);
+      const earR = earL.clone();
+      earR.position.x = 0.09;
+      const eyeL = box(0.06, 0.05, 0.02, eyeCol, sharedMats);
+      eyeL.position.set(-0.08, 0.02, 0.15);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.08;
+      head.add(hm, nose, earL, earR, eyeL, eyeR);
+      g.add(head);
+      this.head = head;
+      this.meshes.push(hm, nose, earL, earR);
+      this.addLeg(-0.09, legH, 0.24, 0.09, legH, 0.09, fur, this.legs);
+      this.addLeg(0.09, legH, 0.24, 0.09, legH, 0.09, fur, this.legs);
+      this.addLeg(-0.09, legH, -0.24, 0.09, legH, 0.09, fur, this.legs);
+      this.addLeg(0.09, legH, -0.24, 0.09, legH, 0.09, fur, this.legs);
+    } else if (this.type === 'squid') {
+      const blue = 0x1e3c6e;
+      const body = box(0.56, 0.72, 0.56, blue, sharedMats);
+      body.position.set(0, 0.75, 0);
+      g.add(body);
+      this.meshes.push(body);
+      this.head = body as any;
+      const eyeL = box(0.12, 0.12, 0.03, 0xf2f2f2, sharedMats);
+      eyeL.position.set(-0.16, 0.62, 0.29);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.16;
+      g.add(eyeL, eyeR);
+      this.meshes.push(eyeL, eyeR);
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        this.addLeg(Math.cos(ang) * 0.2, 0.42, Math.sin(ang) * 0.2, 0.1, 0.46, 0.1, 0x162c54, this.legs);
+      }
     }
     g.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
@@ -1278,6 +1404,56 @@ export class Mob {
     if (this.type === 'golem') {
       this.updateGolem(dt, world, player, allies, onAttack);
       return;
+    }
+    if (this.type === 'horse' && this.ridden) {
+      // Driven directly by the rider in Game.updatePlayer; only sync limb animation & pose.
+      const spd = Math.hypot(b.vel.x, b.vel.z);
+      this.walkPhase += dt * Math.min(14, spd * 1.9);
+      const sw = spd > 0.25 ? Math.sin(this.walkPhase) * Math.min(0.85, spd * 0.12) : 0;
+      for (let i = 0; i < this.legs.length; i++) {
+        const sign = i % 2 === 0 ? 1 : -1;
+        this.legs[i].rotation.x = sw * sign;
+      }
+      this.group.position.copy(b.pos);
+      this.group.rotation.y = this.yaw;
+      return;
+    }
+    if (this.type === 'squid') {
+      // Graceful aquatic bobbing & drifting inside water
+      this.aiTimer -= dt;
+      if (this.aiTimer <= 0) {
+        this.aiTimer = 2 + Math.random() * 3.5;
+        this.yaw += (Math.random() - 0.5) * 2.2;
+      }
+      const curBlock = world.peekBlock(Math.floor(b.pos.x), Math.floor(b.pos.y + 0.3), Math.floor(b.pos.z));
+      if (isWater(curBlock)) {
+        b.vel.x = Math.sin(this.yaw) * 1.1;
+        b.vel.z = Math.cos(this.yaw) * 1.1;
+        const aboveWater = isWater(world.peekBlock(Math.floor(b.pos.x), Math.floor(b.pos.y + 1.1), Math.floor(b.pos.z)));
+        b.vel.y = aboveWater ? Math.sin(performance.now() * 0.002 + b.pos.x) * 0.45 : -0.5;
+      } else {
+        b.vel.y -= 18 * dt;
+      }
+      stepBody(world, b, dt, false);
+      this.walkPhase += dt * 4;
+      for (let i = 0; i < this.legs.length; i++) {
+        this.legs[i].rotation.x = 0.25 + Math.sin(this.walkPhase + i * 0.6) * 0.3;
+      }
+      this.group.position.copy(b.pos);
+      this.group.rotation.y = this.yaw;
+      return;
+    }
+
+    // Creepers flee from nearby cats (classic Minecraft Java behavior!)
+    if (this.type === 'creeper') {
+      const cat = allies.find((m) => !m.dead && m.type === 'cat' && m.body.pos.distanceTo(b.pos) < 8);
+      if (cat) {
+        this.fuse = -1;
+        this.yaw = Math.atan2(b.pos.x - cat.body.pos.x, b.pos.z - cat.body.pos.z);
+        this.walking = true;
+        this.moveAndAnimate(dt, world, player, 3.1);
+        return;
+      }
     }
 
     let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : 1.2;

@@ -171,6 +171,11 @@ export default function HUD({ hud, chatSettings = DEFAULT_SETTINGS, chatOpen = f
   const hours = Math.floor(((hud.time * 24 + 6) % 24));
   const mins = Math.floor(((hud.time * 24 * 60) % 60));
 
+  if (hud.hideHud) return null;
+
+  const weatherLabel = hud.weather === 'thunder' ? 'burza' : hud.weather === 'rain' ? 'deszcz' : 'jasno';
+  const cameraLabel = hud.cameraMode === 1 ? '3. osoba (tył)' : hud.cameraMode === 2 ? '3. osoba (przód)' : '1. osoba';
+
   return (
     <div className="pointer-events-none absolute inset-0 z-30 select-none">
       {(hud.effects?.length ?? 0) > 0 && <div data-java-effects style={{ position: 'absolute', right: scale, top: scale, display: 'flex', flexDirection: 'row-reverse', gap: 1, transform: `scale(${scale})`, transformOrigin: 'top right', imageRendering: 'pixelated' }}>
@@ -293,36 +298,43 @@ export default function HUD({ hud, chatSettings = DEFAULT_SETTINGS, chatOpen = f
         </div>
       )}
 
-      {/* debug */}
+      {/* debug (Java F3 dual-column layout) */}
       {hud.debug ? (
-        <div className="absolute left-2 top-2 space-y-0.5 text-[15px] leading-tight">
-          {[
-            `Minecraft Java 1.20.4 — przeglądarka ${GAME_VERSION} „${GAME_RELEASE_NAME}” (${hud.fps} fps, skala ${Math.round(hud.resScale * 100)}%, ${hud.drawCalls} kresleń)`,
-            // 2.28: profil automatu jakości – widać, czy gra właśnie oszczędza.
-            `Jakość: ${hud.perf} · LOD: ${hud.lodRange > 0 ? `${hud.lodRange} bloków` : 'wyłączony'}`,
-            ...(hud.frameTimes?.samples ? [`Klatki: p50 ${hud.frameTimes.medianMs.toFixed(1)} ms · p95 ${hud.frameTimes.p95Ms.toFixed(1)} · p99 ${hud.frameTimes.p99Ms.toFixed(1)} · max ${hud.frameTimes.maxMs.toFixed(1)} · 1% low ${Math.round(hud.frameTimes.low1Fps)} FPS`] : []),
-            ...(hud.chunkWork ? [`Chunki (wątek gry): ${hud.chunkWork.attempts} prac · ${hud.chunkWork.ms.toFixed(1)} ms / budżet ${hud.chunkWork.budgetMs.toFixed(1)} ms (pojedynczy chunk jest niepodzielny)`] : []),
-            ...(hud.mesher ? [`Mesher: ${hud.mesher.state === 'sync' ? 'zapasowy synchroniczny' : hud.mesher.state === 'busy' ? 'worker pracuje' : 'worker gotowy'} · gotowe ${hud.mesher.completed} · nieaktualne ${hud.mesher.discarded}`, `Ostatni mesh: worker ${hud.mesher.workerMs.toFixed(1)} ms · snapshot ${hud.mesher.snapshotMs.toFixed(1)} ms · razem ${hud.mesher.latencyMs.toFixed(1)} ms`] : []),
-            `XYZ: ${hud.pos[0].toFixed(2)} / ${hud.pos[1].toFixed(2)} / ${hud.pos[2].toFixed(2)}`,
-            `Blok: ${Math.floor(hud.pos[0])} ${Math.floor(hud.pos[1])} ${Math.floor(hud.pos[2])}`,
-            `Chunk: ${Math.floor(hud.pos[0] / 16)} ${Math.floor(hud.pos[2] / 16)}  (załadowane: ${hud.chunks})`,
-            `Kierunek: ${hud.facing}`,
-            `Biom: ${hud.biome}`,
-            `Czas: dzień ${hud.day}, ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`,
-            `Świat: ${hud.worldName} (${hud.worldType === 'flat' ? 'płaski' : 'normalny'})`,
-            `Moby: ${hud.mobs}`,
-            `Wioska: ${hud.village ?? 'brak'}  ·  wymiany: ${hud.trades}`,
-            `Cel: ${hud.target}`,
-            `Ziarno: ${hud.seed}`,
-            `Tryb: ${hud.mode === 'creative' ? 'Kreatywny' : 'Przetrwanie'}${hud.flying ? ' (lot)' : ''}${hud.sprinting ? ' sprint' : ''} · sterowanie: ${hud.touch ? 'dotyk' : 'PC'}`,
-            `Głód: ${hud.hunger.toFixed(1)}  Pogoda: ${hud.weather === 'rain' ? 'deszcz' : 'jasno'}`,
-            `Poziom: ${hud.level} (${Math.round(hud.xpFrac * 100)}% do następnego)  Pancerz: ${hud.armorPoints} pkt`,
-          ].map((l, i) => (
-            <div key={i} className="w-fit px-1" style={{ background: 'rgba(0,0,0,0.45)' }}>
-              {l}
-            </div>
-          ))}
-        </div>
+        <>
+          <div className="absolute left-2 top-2 space-y-0.5 text-[14px] leading-tight">
+            {[
+              `Minecraft Java 1.20.4 — przeglądarka ${GAME_VERSION} „${GAME_RELEASE_NAME}” (${hud.fps} fps, skala ${Math.round(hud.resScale * 100)}%, ${hud.drawCalls} kresleń)`,
+              `XYZ: ${hud.pos[0].toFixed(2)} / ${hud.pos[1].toFixed(2)} / ${hud.pos[2].toFixed(2)}`,
+              `Blok: ${Math.floor(hud.pos[0])} ${Math.floor(hud.pos[1])} ${Math.floor(hud.pos[2])}  ·  Chunk: ${Math.floor(hud.pos[0] / 16)} ${Math.floor(hud.pos[2] / 16)} (${hud.chunks} zał.)`,
+              `Kierunek: ${hud.facing}  ·  Kamera (F5): ${cameraLabel}`,
+              `Biom: ${hud.biome}  ·  Światło: niebo ${hud.skyLight ?? '-'} / blok ${hud.blockLight ?? '-'}`,
+              `Czas: dzień ${hud.day}, ${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}  ·  Pogoda: ${weatherLabel}`,
+              `Tryb: ${hud.mode === 'creative' ? 'Kreatywny' : 'Przetrwanie'}${hud.flying ? ' (lot)' : ''}${hud.sprinting ? ' sprint' : ''} · ${hud.touch ? 'dotyk' : 'PC'}`,
+              `Głód: ${hud.hunger.toFixed(1)}  ·  Poziom: ${hud.level} (${Math.round(hud.xpFrac * 100)}%)  ·  Pancerz: ${hud.armorPoints} pkt`,
+              `Świat: ${hud.worldName} (${hud.worldType === 'flat' ? 'płaski' : 'normalny'})  ·  Ziarno: ${hud.seed}`,
+            ].map((l, i) => (
+              <div key={i} className="w-fit px-1" style={{ background: 'rgba(0,0,0,0.48)' }}>
+                {l}
+              </div>
+            ))}
+          </div>
+          <div className="absolute right-2 top-2 hidden flex-col items-end space-y-0.5 text-[14px] leading-tight sm:flex">
+            {[
+              `Jakość: ${hud.perf} · LOD: ${hud.lodRange > 0 ? `${hud.lodRange} bloków` : 'wyłączony'}`,
+              ...(hud.frameTimes?.samples ? [`Klatki: p50 ${hud.frameTimes.medianMs.toFixed(1)} ms · p95 ${hud.frameTimes.p95Ms.toFixed(1)} · p99 ${hud.frameTimes.p99Ms.toFixed(1)} · max ${hud.frameTimes.maxMs.toFixed(1)} · 1% low ${Math.round(hud.frameTimes.low1Fps)} FPS`] : []),
+              ...(hud.chunkWork ? [`Chunki (wątek gry): ${hud.chunkWork.attempts} prac · ${hud.chunkWork.ms.toFixed(1)} ms / budżet ${hud.chunkWork.budgetMs.toFixed(1)} ms (pojedynczy chunk jest niepodzielny)`] : []),
+              ...(hud.mesher ? [`Mesher: ${hud.mesher.state === 'sync' ? 'zapasowy synchroniczny' : hud.mesher.state === 'busy' ? 'worker pracuje' : 'worker gotowy'} · gotowe ${hud.mesher.completed} · nieaktualne ${hud.mesher.discarded}`, `Ostatni mesh: worker ${hud.mesher.workerMs.toFixed(1)} ms · snapshot ${hud.mesher.snapshotMs.toFixed(1)} ms · razem ${hud.mesher.latencyMs.toFixed(1)} ms`] : []),
+              `Patrzy na: ${hud.target}`,
+              `Moby: ${hud.mobs}  ·  Wioska: ${hud.village ?? 'brak'} (wymiany: ${hud.trades})`,
+              ...(hud.plot ? [`Działka: ${hud.plot.title} (${hud.plot.owner})`] : []),
+              'F1 HUD · F2 zrzut · F3 debug · F5 kamera',
+            ].map((l, i) => (
+              <div key={i} className="w-fit px-1" style={{ background: 'rgba(0,0,0,0.48)' }}>
+                {l}
+              </div>
+            ))}
+          </div>
+        </>
       ) : hud.showFps ? (
         <div className="absolute left-2 top-2 px-1.5 py-0.5 text-[13px] leading-tight mc-text" style={{ background: 'rgba(0,0,0,0.45)' }}>
           <div>{hud.fps} FPS{hud.resScale < 1 ? ` · skala ${Math.round(hud.resScale * 100)}%` : ''}{hud.perf !== 'pełny' ? ` · ${hud.perf}` : ''}</div>
@@ -372,6 +384,51 @@ export default function HUD({ hud, chatSettings = DEFAULT_SETTINGS, chatOpen = f
           </div>
         ))}
       </div>
+
+      {hud.bossBar && (
+        <div
+          data-boss-bar
+          className="pointer-events-none absolute left-1/2 top-3 -translate-x-1/2 flex flex-col items-center gap-1"
+          style={{ width: 260 }}
+        >
+          <div className="mc-text text-sm font-bold tracking-wide text-[#f6d5ff] drop-shadow">
+            {hud.bossBar.title}
+          </div>
+          <div
+            className="h-2.5 w-full overflow-hidden border border-black"
+            style={{ background: '#26082c', boxShadow: '0 2px 8px rgba(0,0,0,0.65)' }}
+          >
+            <div
+              className="h-full transition-all duration-100"
+              style={{
+                width: `${Math.max(0, Math.min(100, hud.bossBar.frac * 100))}%`,
+                background: 'linear-gradient(90deg, #a81ee8 0%, #e948ff 50%, #ff85ff 100%)',
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {hud.riding && (
+        <div
+          data-horse-jump
+          className="pointer-events-none absolute left-1/2 -translate-x-1/2 flex flex-col items-center gap-1"
+          style={{ bottom: 68 * scale }}
+        >
+          <div className="mc-text text-[11px] text-[#ffe899]" style={{ background: 'rgba(0,0,0,0.45)', padding: '1px 6px' }}>
+            Jazda konna · Przytrzymaj Spację = skok · Shift = zsiądź
+          </div>
+          <div className="h-2 w-48 overflow-hidden border border-black bg-[#261a0c]">
+            <div
+              className="h-full"
+              style={{
+                width: `${Math.round(Math.max(0, Math.min(1, hud.horseJump ?? 0)) * 100)}%`,
+                background: 'linear-gradient(90deg, #d98218, #ffcf40)',
+              }}
+            />
+          </div>
+        </div>
+      )}
 
       {label && <div key={label.key} className="java-held-label absolute left-1/2 -translate-x-1/2 text-center mc-text" style={{ bottom: 59*scale, fontSize: 8*scale }}>{label.text}</div>}
       <JavaVitals hud={hud} icons={icons} onSelect={onSelectSlot} onSwapHands={onSwapHands} />
