@@ -1643,6 +1643,29 @@ const ART: Record<number, [Record<string, string>, string[]]> = {
       '................',
       '................',
     ]],
+
+  // -- Chorągiewka Najeźdźcy (643) ------------------------------------------
+  643: [
+    {
+      d: '#3b3b40', w: '#e8e8ea', g: '#b8bcc2', k: '#534a42',
+    }, [
+      '................',
+      '..ddd...........',
+      '..ddwwwwwww.....',
+      '..ddwwkkkww.....',
+      '..ddwwkwwkw.....',
+      '..ddwwkkkww.....',
+      '..ddwwwwwww.....',
+      '..ddwwggwwww....',
+      '..ddwwwwwww.....',
+      '..ddwwwwwww.....',
+      '..ddwwwwww......',
+      '..ddwwww........',
+      '..ddwww.........',
+      '..ddww..........',
+      '..ddd...........',
+      '................',
+    ]],
 };
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */

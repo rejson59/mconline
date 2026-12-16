@@ -19,7 +19,7 @@ for fill in ['full', 'half']:
     raw = fetch(f'textures/gui/sprites/hud/heart/absorbing_{fill}.png')
     assert raw.startswith(b'\x89PNG')
     sprites[f'heart_absorbing_{fill}'] = 'data:image/png;base64,' + base64.b64encode(raw).decode()
-for effect, native in {'absorption': 'absorption', 'regen': 'regeneration', 'fire': 'fire_resistance', 'speed': 'speed', 'night': 'night_vision', 'strength': 'strength'}.items():
+for effect, native in {'absorption': 'absorption', 'regen': 'regeneration', 'fire': 'fire_resistance', 'speed': 'speed', 'night': 'night_vision', 'strength': 'strength', 'wither': 'wither', 'hunger': 'hunger', 'bad_omen': 'bad_omen', 'hero': 'hero_of_the_village'}.items():
     raw = fetch(f'textures/mob_effect/{native}.png')
     assert raw.startswith(b'\x89PNG')
     sprites[f'effect_{effect}'] = 'data:image/png;base64,' + base64.b64encode(raw).decode()

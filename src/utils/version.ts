@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.1';
-export const GAME_RELEASE_NAME = 'Ocean i łódki';
+export const GAME_VERSION = '4.52.2';
+export const GAME_RELEASE_NAME = 'Najeźdźcy';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.2: Najeźdźcy',
+    text: 'Aktualizacja 1.14: najeźdźcy z kuszami polują w patrolach przy wioskach – ich kapitan niesie chorągiewkę, a jej zdobycie daje Zły Omen (poziomy I–V). Wejście z Omenem do wioski uruchamia oblężenie: od trzech do pięciu fal najeźdźców, od drugiej falii z ravagerami, na ostatniej z kapitanem. Obrona wioski nagradza Bohaterem Wioski na pięć minut. Najeźdźca zostawia strzały (0–2) i rzadko kuszę (8,5%), kapitan – Chorągiewkę Najeźdźcy; ravager poza doświadczeniem nic nie upuszcza. Mieszkańcy chowają się, a żelazny golem sam rusza do walki.',
+  },
   {
     title: '4.52.1: Ocean i łódki',
     text: 'Pływająca łódka z wiosłowaniem: PPM stawia ją na wodzie lub lądzie, kolejny PPM wsiada (W = wiosła, A/D = skręt, Shift = wysiądź), LPM rozbija i zostawia przedmiot. Trójząb z Lojalnością I–III po rzucie wraca do właściciela zamiast zostać w bloku; bez zaklęcia zostaje w świecie do podniesienia, jak w Java. Delfiny rodzą się w oceanie, szybko pływają, wyskakują nad taflę i zostawiają surową rybę. Morskie ruiny leżą na dnie głębokiego oceanu: pryzmaryn, gruz, latarnie morskie i skrzynia ze skarbem (bryłki, ryby, węgiel, żelazo).',

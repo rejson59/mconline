@@ -30,6 +30,8 @@ const MOB_LABELS: Record<string, string> = {
   wolf: 'Wilk',
   blaze: 'Blaze',
   wither_skeleton: 'Witherowy szkielet',
+  pillager: 'Najeźdźca',
+  ravager: 'Ravager',
   dragon: 'Smok Kresu',
   ender_dragon: 'Smok Kresu',
 };

@@ -30,7 +30,7 @@ etykiety, dopóki treść jej nie dogoni.
 | # | Aktualizacja Minecrafta | Status gry |
 | --- | --- | --- |
 | 1 | **1.13 – Ocean** (łódki, delfiny, kałamarnice, Lojalność, morskie ruiny) | ✅ **4.52.1** (biom `Ocean` i kałamarnice już były — dołożone braki) |
-| 2 | **1.14 – Najeźdźcy** (pillager, oblężenia wioski, chorągiewki) | ⬜ następna |
+| 2 | **1.14 – Najeźdźcy** (pillager, patrol, Zły Omen, oblężenia wioski, chorągiewki, ravager, Bohater Wioski) | ✅ **4.52.2** (pozostałe bloki 1.14: wykuta lada, bambus, rusztowanie → osobny patch 4.52.3) |
 | 3 | **1.16 – Netheryt i Pigliny** (bastiony, pigliny, hogliny, zombifikacja) | ⬜ częściowo: netherite jest |
 | 4 | **1.17–1.18 – Jaskinie i klify** (dripstone, lush caves, ametyst, nowe warstwy świata) | ⬜ częściowo: ametyst jest |
 | 5 | **1.19 – Deep Dark** (warden, sculk, Ancient City) | ⬜ |
