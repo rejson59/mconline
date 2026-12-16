@@ -1298,6 +1298,282 @@ const ART: Record<number, [Record<string, string>, string[]]> = {
       '................',
       '................',
     ]],
+
+  // -- Wagonik (619) --------------------------------------------------------
+  619: [
+    {
+      d: '#444850', m: '#7c828e', L: '#b8beca', D: '#2c3038', W: '#dfe4ee',
+    }, [
+      '................',
+      '................',
+      '................',
+      '................',
+      '..dddddddddddd..',
+      '.dLWWWWWWWWWWLd.',
+      '.dLDDDDDDDDDDLd.',
+      '.dmDDDDDDDDDDmd.',
+      '.dmLLLLLLLLLLmd.',
+      '.dmmmmmmmmmmmmd.',
+      '..dmmLLLLLLmmd..',
+      '..dddddddddddd..',
+      '...dDd....dDd...',
+      '...ddd....ddd...',
+      '................',
+      '................',
+    ]],
+
+  // -- Elytry (620) ---------------------------------------------------------
+  620: [
+    {
+      d: '#464454', m: '#7a788e', L: '#adaac2', W: '#d8d6ea', c: '#5c5a70',
+    }, [
+      '................',
+      '......dddd......',
+      '....ddWWWWdd....',
+      '...dWLLmmLLWd...',
+      '..dWLmmccmmLWd..',
+      '..dWLmcddcmLWd..',
+      '.dWLmmd..dmmLWd.',
+      '.dWLmd....dmLWd.',
+      '.dWLmd....dmLWd.',
+      '.dWmmd....dmmWd.',
+      '.dWmd......dmWd.',
+      '..dmd......dmd..',
+      '..ddd......ddd..',
+      '................',
+      '................',
+      '................',
+    ]],
+
+  // -- Fajerwerk (621) ------------------------------------------------------
+  621: [
+    {
+      d: '#78221c', r: '#e03c2c', w: '#f6f2e8', s: '#c4bfb2', k: '#7c5a32', g: '#ffd84c',
+    }, [
+      '................',
+      '..........rr....',
+      '.........rrrr...',
+      '........rrwwrd..',
+      '.......rrwwrrd..',
+      '......rrwwrrd...',
+      '.....rrwwrrd....',
+      '....rrwwrrd.....',
+      '...rrwwrrd......',
+      '...drwwrd.......',
+      '...kdrdd........',
+      '..kk............',
+      '.kg.............',
+      '................',
+      '................',
+      '................',
+    ]],
+
+  // -- Śnieżka (622) --------------------------------------------------------
+  622: [
+    {
+      W: '#ffffff', L: '#e8f4ff', m: '#bed8ee', d: '#8eb2d0',
+    }, [
+      '................',
+      '................',
+      '................',
+      '.....dddddd.....',
+      '....dLLWWLLd....',
+      '...dLWWWWWWLd...',
+      '...dLWWWWWWmd...',
+      '..dLWWWWWLLmmd..',
+      '..dLWWWWLLLmmmd.',
+      '..dLLWLLLLmmmd..',
+      '...dLLLLLmmmd...',
+      '...dmmLLmmmmd...',
+      '....dmmmmmmd....',
+      '.....dddddd.....',
+      '................',
+      '................',
+    ]],
+
+  // -- Jajko (623) ----------------------------------------------------------
+  623: [
+    {
+      W: '#fffaf0', L: '#f0e2c4', m: '#d4be96', d: '#9c8460',
+    }, [
+      '................',
+      '................',
+      '......dddd......',
+      '.....dLWWLd.....',
+      '....dLWWWWLd....',
+      '....dLWWWWmd....',
+      '...dLWWWWLLmd...',
+      '...dLWWWLLLmd...',
+      '...dLLLLLLmmd...',
+      '...dLLLLmmmmd...',
+      '...dLLmmmmmmd...',
+      '....dmmmmmmd....',
+      '....dmmmmmmd....',
+      '.....dddddd.....',
+      '................',
+      '................',
+    ]],
+
+  // -- Odłamek netherytu (624) ----------------------------------------------
+  624: [
+    {
+      d: '#281e20', m: '#4e3c40', L: '#7a6062', b: '#a47e72',
+    }, [
+      '................',
+      '................',
+      '................',
+      '.....dddddd.....',
+      '....dmmLLmmd....',
+      '...dmLLbbLLmd...',
+      '..dmmLbLLbLmmd..',
+      '..dmmLLmmLLmmd..',
+      '..dmmmmbbmmmmd..',
+      '...dmmmmmmmmd...',
+      '...ddmmmmmmdd...',
+      '....dddddddd....',
+      '................',
+      '................',
+      '................',
+      '................',
+    ]],
+
+  // -- Sztabka netherytu (625) ----------------------------------------------
+  625: [
+    {
+      d: '#221c20', m: '#443a40', L: '#6c5c64', W: '#94808a',
+    }, [
+      '................',
+      '................',
+      '................',
+      '................',
+      '......dddddd....',
+      '....ddWWWWLLd...',
+      '...dWWLLLLmmmd..',
+      '..dWLLLLmmmmmd..',
+      '..dLLLmmmmmmmd..',
+      '..dmmmmmddddmd..',
+      '..dmmmmdd..dd...',
+      '...dddd.........',
+      '................',
+      '................',
+      '................',
+      '................',
+    ]],
+
+  // -- Kusza (635) ----------------------------------------------------------
+  635: [
+    {
+      d: '#462c14', w: '#8e5e2e', L: '#b88246', i: '#a8b0bc', s: '#ecece8', a: '#d44234',
+    }, [
+      '................',
+      '......ii........',
+      '....iiwwi.......',
+      '...iwwddwi......',
+      '..iwds..dwi.....',
+      '..ids..a.ds.....',
+      '.iwd..aL..di....',
+      '.id..aLw...i....',
+      '..i.aLww...i....',
+      '...sLwwd........',
+      '..sLwwd.........',
+      '..wwdd..........',
+      '.wwd............',
+      '.dd.............',
+      '................',
+      '................',
+    ]],
+
+  // -- Trójząb (636) --------------------------------------------------------
+  636: [
+    {
+      d: '#1b6462', m: '#349c96', L: '#6ad8cc', W: '#c4fff8',
+    }, [
+      '..........W.W...',
+      '.........WLWLW..',
+      '..........mLmL..',
+      '.........WLLm...',
+      '.........mLmd...',
+      '........mLmd....',
+      '.......mLmd.....',
+      '......mLmd......',
+      '.....mLmd.......',
+      '....mLmd........',
+      '...mLmd.........',
+      '..mLmd..........',
+      '.mLmd...........',
+      '.mmd............',
+      '..d.............',
+      '................',
+    ]],
+
+  // -- Płyta muzyczna: Cat (637) --------------------------------------------
+  637: [
+    {
+      d: '#16161c', m: '#2c2c38', L: '#484858', c: '#42d85a', W: '#98ffaa',
+    }, [
+      '................',
+      '................',
+      '.....dddddd.....',
+      '...ddmmmmmmdd...',
+      '..dmmLLLLLLmmd..',
+      '..dmLLmmmmLLmd..',
+      '.dmLmmWWWWmmLmd.',
+      '.dmLmWccccWmLmd.',
+      '.dmLmWcddcmLmd..',
+      '.dmLmWccccWmLmd.',
+      '.dmLmmWWWWmmLmd.',
+      '..dmLLmmmmLLmd..',
+      '..dmmLLLLLLmmd..',
+      '...ddmmmmmmdd...',
+      '.....dddddd.....',
+      '................',
+    ]],
+
+  // -- Płyta muzyczna: Blocks (638) -----------------------------------------
+  638: [
+    {
+      d: '#16161c', m: '#2c2c38', L: '#484858', c: '#e86838', W: '#ffb088',
+    }, [
+      '................',
+      '................',
+      '.....dddddd.....',
+      '...ddmmmmmmdd...',
+      '..dmmLLLLLLmmd..',
+      '..dmLLmmmmLLmd..',
+      '.dmLmmWWWWmmLmd.',
+      '.dmLmWccccWmLmd.',
+      '.dmLmWcddcmLmd..',
+      '.dmLmWccccWmLmd.',
+      '.dmLmmWWWWmmLmd.',
+      '..dmLLmmmmLLmd..',
+      '..dmmLLLLLLmmd..',
+      '...ddmmmmmmdd...',
+      '.....dddddd.....',
+      '................',
+    ]],
+
+  // -- Płyta muzyczna: Pigstep (639) ----------------------------------------
+  639: [
+    {
+      d: '#281414', m: '#522222', L: '#7c342e', c: '#f2b838', W: '#ffe484',
+    }, [
+      '................',
+      '................',
+      '.....dddddd.....',
+      '...ddmmmmmmdd...',
+      '..dmmLLLLLLmmd..',
+      '..dmLLmmmmLLmd..',
+      '.dmLmmWWWWmmLmd.',
+      '.dmLmWccccWmLmd.',
+      '.dmLmWcddcmLmd..',
+      '.dmLmWccccWmLmd.',
+      '.dmLmmWWWWmmLmd.',
+      '..dmLLmmmmLLmd..',
+      '..dmmLLLLLLmmd..',
+      '...ddmmmmmmdd...',
+      '.....dddddd.....',
+      '................',
+    ]],
 };
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */
@@ -1733,9 +2009,9 @@ export function buildItemIcons(): Record<number, string> {
       icons[it.id] = fromPack[it.id];
       continue;
     }
-    if (it.kind === 'armor') icons[it.id] = paint(armorArt(it), armorPal(it));
+    if (ART[it.id]) icons[it.id] = paint(ART[it.id][1], ART[it.id][0]);
+    else if (it.kind === 'armor') icons[it.id] = paint(armorArt(it), armorPal(it));
     else if (it.kind === 'tool') icons[it.id] = paint(toolArt(it), toolPal(it));
-    else if (ART[it.id]) icons[it.id] = paint(ART[it.id][1], ART[it.id][0]);
     else if (it.kind === 'food') icons[it.id] = paint(ART[108][1], { ...ART[108][0], R: it.color });
     else icons[it.id] = paint(INGOT, { H: it.color, L: shade(it.color, 46), D: shade(it.color, -52) });
   }

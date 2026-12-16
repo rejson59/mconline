@@ -1631,6 +1631,93 @@ export function buildAtlas(): AtlasResult {
       const latchCore = x >= 7 && x <= 8 && y >= 5 && y <= 7;
       px(T.ender_chest_front, x, y, latchCore ? [132, 236, 210] : isLatch ? [64, 114, 112] : seam ? [10, 14, 18] : (eSpark ? [52, 118, 112] : eCol), 0.92 + n * 0.16);
     }
+
+    // 4.51: Hopper, Repeater, Comparator, Ancient Debris, Smithing Table, Beacon, Blast Furnace, Smoker, Stonecutter, Shulker Box, Jukebox
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const n = fbm(x, y, 255, 3);
+      // Hopper (dark cast-iron funnel)
+      const hRim = x < 2 || x > 13 || y < 2 || y > 13;
+      const hDeep = x >= 5 && x <= 10 && y >= 5 && y <= 10;
+      px(T.hopper_top, x, y, hRim ? [98, 100, 108] : hDeep ? [26, 28, 34] : [58, 60, 68], 0.92 + n * 0.16);
+      const hBand = y === 0 || y === 4 || y === 10;
+      px(T.hopper_side, x, y, hBand ? [106, 108, 116] : [72, 74, 82], 0.9 + n * 0.18);
+
+      // Repeater (stone slab + dark groove + 2 redstone torches)
+      const rEdge = x === 0 || x === 15 || y === 0 || y === 15;
+      const rTrack = (x === 7 || x === 8) && y >= 2 && y <= 13;
+      const rTorch1 = x >= 6 && x <= 9 && y >= 2 && y <= 4;
+      const rTorch2 = x >= 6 && x <= 9 && y >= 10 && y <= 12;
+      px(T.repeater_off, x, y, (rTorch1 || rTorch2) ? [116, 24, 18] : rTrack ? [88, 32, 32] : rEdge ? [112, 112, 116] : [164, 164, 168], 0.92 + n * 0.14);
+      px(T.repeater_on, x, y, (rTorch1 || rTorch2) ? [255, 72, 42] : rTrack ? [224, 34, 24] : rEdge ? [112, 112, 116] : [164, 164, 168], 0.92 + n * 0.14);
+
+      // Comparator (stone slab + 3 redstone torches + quartz crystal)
+      const cT1 = x >= 6 && x <= 9 && y >= 2 && y <= 4;
+      const cT2 = (x >= 2 && x <= 4 && y >= 11 && y <= 13) || (x >= 11 && x <= 13 && y >= 11 && y <= 13);
+      const cQuartz = x >= 6 && x <= 9 && y >= 7 && y <= 10;
+      px(T.comparator_off, x, y, cQuartz ? [232, 228, 218] : (cT1 || cT2) ? [116, 24, 18] : rEdge ? [112, 112, 116] : [164, 164, 168], 0.92 + n * 0.14);
+      px(T.comparator_on, x, y, cQuartz ? [255, 250, 238] : (cT1 || cT2) ? [255, 72, 42] : rEdge ? [112, 112, 116] : [164, 164, 168], 0.92 + n * 0.14);
+
+      // Ancient Debris (bronze-charcoal layered concentric spirals + metal strata)
+      const ring = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+      const adTop: RGB = ring < 2.2 ? [154, 114, 96] : ring < 4.5 ? [88, 66, 60] : ring < 6.5 ? [126, 94, 80] : [76, 56, 52];
+      px(T.ancient_debris_top, x, y, adTop, 0.88 + n * 0.24);
+      const strata = y === 3 || y === 4 || y === 11 || y === 12;
+      px(T.ancient_debris_side, x, y, strata ? [146, 112, 96] : y === 7 || y === 8 ? [68, 52, 48] : [102, 78, 68], 0.88 + n * 0.24);
+
+      // Smithing Table (dark steel anvil top + crimson-spruce legs + hammer/tongs front)
+      const stRim = x === 0 || x === 15 || y === 0 || y === 15;
+      px(T.smithing_top, x, y, stRim ? [42, 46, 58] : [64, 70, 86], 0.9 + n * 0.2);
+      const stCap = y < 4;
+      const stTool = y >= 6 && y <= 12 && ((x >= 3 && x <= 6) || (x >= 10 && x <= 13));
+      px(T.smithing_side, x, y, stCap ? [58, 62, 76] : [74, 42, 44], 0.9 + n * 0.18);
+      px(T.smithing_front, x, y, stCap ? [58, 62, 76] : stTool ? [176, 182, 194] : [74, 42, 44], 0.9 + n * 0.18);
+
+      // Beacon (crystal glass shell + obsidian base + blazing cyan nether-star core)
+      const bObs = y >= 13;
+      const bCore = x >= 4 && x <= 11 && y >= 4 && y <= 11;
+      const bBright = x >= 6 && x <= 9 && y >= 6 && y <= 9;
+      const bFrame = x === 0 || x === 15 || y === 0 || y === 15;
+      px(T.beacon, x, y, bObs ? [34, 24, 52] : bBright ? [220, 255, 252] : bCore ? [118, 242, 232] : bFrame ? [196, 238, 244] : [142, 206, 220], 0.94 + n * 0.12);
+
+      // Blast Furnace (armored dark steel furnace with glowing magma grille)
+      const bfRim = x === 0 || x === 15 || y === 0 || y === 15;
+      px(T.blast_furnace_top, x, y, bfRim ? [56, 58, 64] : [92, 96, 104], 0.9 + n * 0.18);
+      const bfBand = y < 5 || y > 12;
+      px(T.blast_furnace_side, x, y, bfBand ? [68, 70, 78] : [108, 112, 120], 0.9 + n * 0.18);
+      const bfGrille = x >= 3 && x <= 12 && y >= 8 && y <= 13;
+      const bfSlit = bfGrille && (y === 9 || y === 11);
+      px(T.blast_furnace_front, x, y, bfSlit ? [255, 138, 38] : bfGrille ? [36, 36, 42] : bfBand ? [68, 70, 78] : [102, 106, 114], 0.9 + n * 0.18);
+
+      // Smoker (oak log framed stone smoker with hearth opening)
+      const smFrame = x < 3 || x > 12 || y < 3 || y > 12;
+      const smHole = x >= 5 && x <= 10 && y >= 5 && y <= 10;
+      px(T.smoker_top, x, y, smFrame ? [108, 78, 44] : smHole ? [42, 42, 46] : [126, 126, 132], 0.9 + n * 0.18);
+      px(T.smoker_side, x, y, (x < 3 || x > 12 || y < 2 || y > 13) ? [108, 78, 44] : [118, 118, 124], 0.9 + n * 0.18);
+      const smMouth = x >= 4 && x <= 11 && y >= 7 && y <= 13;
+      const smGlow = smMouth && y >= 11 && x >= 5 && x <= 10;
+      px(T.smoker_front, x, y, smGlow ? [255, 154, 48] : smMouth ? [38, 34, 34] : (x < 3 || x > 12 || y < 2 || y > 13) ? [108, 78, 44] : [122, 122, 128], 0.9 + n * 0.18);
+
+      // Stonecutter (smooth stone slab + steel saw slot)
+      const scSlit = y >= 7 && y <= 8 && x >= 2 && x <= 13;
+      px(T.stonecutter_top, x, y, scSlit ? [52, 56, 64] : (x === 0 || x === 15 || y === 0 || y === 15) ? [126, 126, 130] : [168, 168, 172], 0.92 + n * 0.14);
+      const scSaw = y < 6 && x >= 3 && x <= 12 && (Math.hypot(x - 7.5, y - 6) < 5);
+      px(T.stonecutter_side, x, y, scSaw ? [206, 214, 224] : y >= 7 ? [136, 136, 140] : [162, 162, 166], 0.92 + n * 0.14);
+
+      // Shulker Box (royal purple carved shell with ornamental center & seam)
+      const shEdge = x === 0 || x === 15 || y === 0 || y === 15;
+      const shCenter = x >= 5 && x <= 10 && y >= 5 && y <= 10;
+      const shInner = x >= 6 && x <= 9 && y >= 6 && y <= 9;
+      px(T.shulker_top, x, y, shEdge ? [102, 56, 124] : shInner ? [168, 108, 188] : shCenter ? [116, 66, 140] : [144, 88, 164], 0.92 + n * 0.14);
+      const shSeam = y === 8 || y === 9;
+      px(T.shulker_side, x, y, shSeam ? [92, 48, 114] : shEdge ? [106, 60, 128] : [146, 90, 166], 0.92 + n * 0.14);
+
+      // Jukebox (warm mahogany wood cabinet + dark diamond disc slot on top)
+      const jkEdge = x === 0 || x === 15 || y === 0 || y === 15;
+      const jkSlot = y >= 7 && y <= 8 && x >= 4 && x <= 11;
+      px(T.jukebox_top, x, y, jkSlot ? [22, 18, 22] : jkEdge ? [78, 44, 28] : [126, 74, 46], 0.92 + n * 0.14);
+      const jkTrim = x === 2 || x === 13 || y === 2 || y === 13;
+      px(T.jukebox_side, x, y, jkEdge ? [74, 40, 26] : jkTrim ? [98, 56, 36] : [124, 72, 44], 0.92 + n * 0.14);
+    }
   }
 
   // --------------------------------------------------------------- 2.17 „Grafika jak w Minecrafcie”
@@ -1989,6 +2076,41 @@ function makeIcon(atlas: HTMLCanvasElement, id: number): string {
     ctx.fillStyle = '#8b1e28'; ctx.fillRect(16, 7, 16, 9);
     ctx.fillStyle = '#f2e8cc'; ctx.fillRect(18, 9, 5, 6); ctx.fillRect(25, 9, 5, 6);
     ctx.fillStyle = '#e8c43c'; ctx.fillRect(16, 7, 16, 2); ctx.fillRect(23, 7, 2, 9);
+  } else if (id === B.HOPPER) {
+    // Authentic 3-tier cast-iron Hopper funnel
+    drawIsoBox([6 / 16, 6 / 16, 10 / 16, 10 / 16, 0, 4 / 16], [T.hopper_side, T.hopper_side, T.hopper_side]);
+    drawIsoBox([4 / 16, 4 / 16, 12 / 16, 12 / 16, 4 / 16, 10 / 16], [T.hopper_side, T.hopper_side, T.hopper_side]);
+    drawIsoBox([0, 0, 1, 1, 10 / 16, 1], [T.hopper_top, T.hopper_side, T.hopper_side]);
+  } else if (id === B.REPEATER || id === B.REPEATER_ON) {
+    // Authentic Redstone Repeater: stone base + 2 redstone torches + red track
+    drawIsoBox([0, 0, 1, 1, 0, 2 / 16], [id === B.REPEATER_ON ? T.repeater_on : T.repeater_off, T.stone, T.stone]);
+    ctx.fillStyle = '#6c4828'; ctx.fillRect(17, 16, 4, 10); ctx.fillRect(27, 20, 4, 10);
+    ctx.fillStyle = id === B.REPEATER_ON ? '#ff4428' : '#b8241c';
+    ctx.fillRect(16, 12, 6, 6); ctx.fillRect(26, 16, 6, 6);
+  } else if (id === B.COMPARATOR || id === B.COMPARATOR_ON) {
+    // Authentic Redstone Comparator: stone base + 3 torches + bright quartz crystal
+    drawIsoBox([0, 0, 1, 1, 0, 2 / 16], [id === B.COMPARATOR_ON ? T.comparator_on : T.comparator_off, T.stone, T.stone]);
+    ctx.fillStyle = '#6c4828'; ctx.fillRect(14, 19, 3, 9); ctx.fillRect(30, 19, 3, 9); ctx.fillRect(22, 13, 3, 8);
+    ctx.fillStyle = id === B.COMPARATOR_ON ? '#ff4428' : '#b8241c';
+    ctx.fillRect(13, 16, 5, 5); ctx.fillRect(29, 16, 5, 5); ctx.fillRect(21, 10, 5, 5);
+    ctx.fillStyle = '#f2eee4'; ctx.fillRect(21, 21, 6, 6);
+  } else if (id === B.BEACON) {
+    // Authentic Beacon: obsidian base + inner glowing cyan core + translucent glass case
+    drawIsoBox([2 / 16, 2 / 16, 14 / 16, 14 / 16, 0, 3 / 16], [T.obsidian, T.obsidian, T.obsidian]);
+    drawIsoBox([3 / 16, 3 / 16, 13 / 16, 13 / 16, 3 / 16, 13 / 16], [T.beacon, T.beacon, T.beacon]);
+    ctx.globalAlpha = 0.42;
+    drawIsoBox([0, 0, 1, 1, 0, 1], [T.glass, T.glass, T.glass]);
+    ctx.globalAlpha = 1;
+  } else if (id === B.STONECUTTER) {
+    // Authentic Stonecutter: smooth stone slab + gleaming vertical circular saw blade
+    drawIsoBox([0, 0, 1, 1, 0, 9 / 16], [T.stonecutter_top, T.stonecutter_side, T.stonecutter_side]);
+    ctx.fillStyle = '#7e8896'; ctx.beginPath(); ctx.arc(24, 19, 10, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#d4dce6'; ctx.beginPath(); ctx.arc(24, 19, 7, Math.PI, 0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#484e58'; ctx.fillRect(22, 16, 4, 4);
+  } else if (id === B.RAIL || id === B.POWERED_RAIL || id === B.DETECTOR_RAIL) {
+    // Crisp flat 2D rail icon (matches Java inventory style)
+    ctx.setTransform(2.6, 0, 0, 2.6, 3, 3);
+    drawTile(tileFor(id, 0));
   } else if (itemBox(id) && RENDER[id] !== 12) {
     const b = itemBox(id)!;
     drawIsoBox([b[0], b[1], b[2], b[3], b[4], b[5]], [tileFor(id, 3), tileFor(id, 5), tileFor(id, 1)], itemCrop(id) ?? undefined);

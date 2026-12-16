@@ -26,6 +26,7 @@ import { advanceMining, miningIdentity } from './mining';
 import { upperHalf } from './buildingShapes';
 import { chestLidAngle } from './chestModel';
 import { railPlacement, railBase } from './rails';
+import { spawnMinecart as createMinecart, stepMinecart, createProjectileMesh, BeaconBeamManager, type MinecartEntity, type ThrownProjectile, type ProjectileKind } from './minecart';
 import { smoothAlpha, movementFov, mousePitch, damageRoll } from './cameraEffects';
 import { lightFire } from './fire';
 import { isFire, isWater, waterHeight } from './blocks';
@@ -40,8 +41,8 @@ import { explorationLootKind } from './explorationLoot';
 import * as THREE from 'three';
 import { World, CS, CH, SEA, plantTree, chestLidGeometry, closedChestGeometry, buildingBlockGeometry, type Biome, type Chunk } from './world';
 import { hardwareHint, shouldRestoreTouch, type HardwareKind, type InputKind } from '../utils/input';
-import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isPressurePlate, isPressurePlateOn, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isStorageBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
-import { tickRedstone, toggleLever as rsToggleLever, pressButton as rsPressButton, tryLightPortalAt, isPoweredRailActive, tryActivateEndPortal } from './redstone';
+import { B, BLOCKS, isRail, isFurnace, isFurnaceBlock, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isPressurePlate, isPressurePlateOn, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isStorageBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
+import { tickRedstone, toggleLever as rsToggleLever, pressButton as rsPressButton, tryLightPortalAt, isPoweredRailActive, tryActivateEndPortal, beaconPyramidTier } from './redstone';
 import { biteDelay, cookedOf, isFishStack, rollCatch, BITE_WINDOW, PATIENCE } from './fishing';
 import { anvilKey, anvilResult, cleanItemName, emptyAnvil, type AnvilResult, type AnvilState } from './anvil';
 import {
@@ -71,8 +72,8 @@ const HELD_LIGHT_ITEMS: ReadonlySet<number> = new Set<number>([
 ]);
 
 /** Mobs that attack the player – used for the night/cave spawn cap. */
-const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast']);
-import { Inventory, RECIPES, mergeable, type Stack } from './inventory';
+const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton']);
+import { Inventory, RECIPES, mergeable, copyStack, type Stack } from './inventory';
 import { arraySlots, quickMove, swapSlots, collectStacks, distributeCursor, slotLimit, type StackSlot, type SlotArea, type SlotAction } from './inventoryNavigation';
 import { COMMANDS, commandByName, searchCommands } from './commands';
 import {
@@ -106,9 +107,9 @@ import { spriteTexture } from './art/spriteTex';
 import { buildItemIcons } from './itemIcons';
 import {
   ITEMS, I, displayName, isItem, isFood, isPotion, isHoe, canHarvest, miningDamage, miningDurabilityCost, attackDamage, attackCooldown,
-  blockDrops, isOre, smeltResult, fuelSeconds, resolveId, stackLimit, pickHint, oreXp,
+  blockDrops, isOre, smeltResult, fuelSeconds, resolveId, stackLimit, pickHint, oreXp, isMusicDisc,
 } from './items';
-import { type FurnaceState, emptyFurnace, furnaceKey, tickFurnace } from './furnace';
+import { type FurnaceState, type FurnaceKind, emptyFurnace, furnaceKey, tickFurnace } from './furnace';
 import { type ChestState, chestKey, emptyChest, lootChest } from './chest';
 import { achievementById } from './achievements';
 import { upsertSave } from './saves';
@@ -145,12 +146,13 @@ import {
 } from './endDimension';
 
 export type GameMode = 'survival' | 'creative';
-export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots' | 'sign';
+export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots' | 'sign' | 'stonecutter' | 'smithing';
 /** Exhaustive so a new container cannot accidentally freeze the whole world. */
 const SIMULATING_UI: Record<UIState, boolean> = {
   playing: true, paused: false, inventory: true, chat: true, dead: true,
   furnace: true, chest: true, enchant: true, trade: true, journal: false,
   waypoints: false, anvil: true, brewing: true, plots: true, sign: true,
+  stonecutter: true, smithing: true,
 };
 export function worldSimulationActive(ui: UIState, multiplayer = false): boolean {
   return multiplayer || SIMULATING_UI[ui];
@@ -409,6 +411,8 @@ export const MOB_NAMES: Record<MobType, string> = {
   horse: 'Koń',
   cat: 'Kot',
   squid: 'Kałamarnica',
+  blaze: 'Płomyk',
+  wither_skeleton: 'Witherowy szkielet',
 };
 
 /** A sand/gravel block tumbling down until it lands. */
@@ -497,6 +501,7 @@ interface DropEntity {
   dur?: number;
   ench?: Record<string, number>;
   name?: string;
+  shulker?: (Stack | null)[];
   mesh: THREE.Object3D;
   pos: THREE.Vector3;
   vel: THREE.Vector3;
@@ -692,7 +697,7 @@ function makeCanvasTex(size: number, draw: (ctx: CanvasRenderingContext2D) => vo
 
 const FACING = ['Północ (-Z)', 'Zachód (-X)', 'Południe (+Z)', 'Wschód (+X)'];
 
-const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.MILK_BUCKET, I.SHEARS, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT]);
+const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.MILK_BUCKET, I.SHEARS, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT, I.MINECART, I.FIREWORK_ROCKET, I.SNOWBALL, I.EGG, I.CROSSBOW, I.TRIDENT, I.MUSIC_DISC_CAT, I.MUSIC_DISC_STAL, I.MUSIC_DISC_PIGSTEP]);
 // Stateful ranged/zoom actions use the main hand; F always transfers them.
 const MAIN_HAND_USE_ITEMS: ReadonlySet<number> = new Set([I.BOW, I.FISHING_ROD, I.SPYGLASS]);
 
@@ -1076,6 +1081,18 @@ export class Game {
   private ridingMob: Mob | null = null;
   private horseJumpCharge = 0;
   private horseSpaceWasDown = false;
+  private minecarts: MinecartEntity[] = [];
+  private ridingCart: MinecartEntity | null = null;
+  private gliding = false;
+  private glideSpaceWasDown = false;
+  private thrownProjectiles: ThrownProjectile[] = [];
+  private beaconBeams: BeaconBeamManager | null = null;
+  private beaconTickAcc = 0;
+  private hopperTickAcc = 0;
+  private jukeboxRecords = new Map<string, number>();
+  private activeJukeboxKey: string | null = null;
+  private pendingTradeIn: { fromId: string; fromName: string; offer: { id: number; count: number; dur?: number; ench?: Record<string, number>; name?: string }; expires: number } | null = null;
+  private pendingTradeOut: { toId: string; toName: string; offer: Stack; expires: number } | null = null;
   private dragonFight: EnderDragonFight | null = null;
   private strongholdBuilt = false;
   private eyeProjectiles: { mesh: THREE.Mesh; pos: THREE.Vector3; vel: THREE.Vector3; life: number }[] = [];
@@ -1395,6 +1412,8 @@ export class Game {
     // 3D custom wooden sign text plaques.
     this.customSigns = new CustomSignSystem();
     this.scene.add(this.customSigns.group);
+    this.beaconBeams = new BeaconBeamManager();
+    this.scene.add(this.beaconBeams.group);
     if (opts.net?.loadSigns) {
       void opts.net.loadSigns().then((rows) => {
         if (this.disposed || !this.customSigns) return;
@@ -1907,9 +1926,15 @@ export class Game {
       case 'tpa':
         this.onTeleportReply(m);
         break;
+      case 'trade':
+        this.onTradeMessage(m);
+        break;
       case 'sign':
         if (Number.isFinite(m.x) && Number.isFinite(m.y) && Number.isFinite(m.z)) {
-          this.customSigns?.set(m.d === 'n' ? 'n' : m.d === 'e' ? 'e' : 'o', m.x, m.y, m.z, m.lines);
+          const allEmpty = Array.isArray(m.lines) && m.lines.every((l) => !l);
+          const sd: 'o' | 'n' | 'e' = m.d === 'n' ? 'n' : m.d === 'e' ? 'e' : 'o';
+          if (allEmpty) this.customSigns?.remove(sd, m.x, m.y, m.z);
+          else this.customSigns?.set(sd, m.x, m.y, m.z, m.lines);
         }
         break;
       case 'state':
@@ -3358,14 +3383,22 @@ export class Game {
   openFurnace(x: number, y: number, z: number) {
     if (!this.canModify(x, z)) { this.message('Ten pojemnik jest na chronionej działce.'); return; }
     const key = this.fKey(x, y, z);
+    const bid = this.world.peekBlock(x, y, z);
+    const kind: FurnaceKind = bid === B.BLAST_FURNACE ? 'blast' : bid === B.SMOKER ? 'smoker' : 'furnace';
     if (!this.furnaces.has(key)) {
-      const f = emptyFurnace(x, y, z);
+      const f = emptyFurnace(x, y, z, kind);
       f.dim = this.isInNether ? 1 : 0;
       this.furnaces.set(key, f);
+    } else {
+      const existing = this.furnaces.get(key)!;
+      existing.kind = kind;
     }
     this.furnacePos = { x, y, z };
     this.setUI('furnace');
   }
+
+  playUiClick() { Sfx.playClick(); }
+  playSmithingSound() { Sfx.playBell(); Sfx.playLevelUp(); }
 
   currentFurnace(): FurnaceState | null {
     if(this.mobContainerBackup)return null;
@@ -3454,9 +3487,11 @@ export class Game {
   }
 
   private saveEnderChest() {
+    const slots = this.enderChest.slots.slice(0, 27);
     try {
-      localStorage.setItem(this.enderChestStorageKey(), JSON.stringify(this.enderChest.slots.slice(0, 27)));
+      localStorage.setItem(this.enderChestStorageKey(), JSON.stringify(slots));
     } catch { /* ignore storage errors */ }
+    this.net?.saveEnderChest?.(slots);
   }
 
   openEnderChest(x: number, y: number, z: number) {
@@ -3466,6 +3501,16 @@ export class Game {
     Sfx.playChest(true, x + 0.5, y + 0.5, z + 0.5);
     this.spawnParticles(x + 0.5, y + 0.9, z + 0.5, B.ENDER_CHEST, 8, 0.35);
     this.setUI('chest');
+    if (this.net?.loadEnderChest) {
+      void this.net.loadEnderChest().then((cloud) => {
+        if (!cloud || this.disposed) return;
+        const cleaned = cleanStacks(cloud, 27);
+        while (cleaned.length < 27) cleaned.push(null);
+        this.enderChest.slots = cleaned;
+        try { localStorage.setItem(this.enderChestStorageKey(), JSON.stringify(cleaned)); } catch { /* ignore */ }
+        this.emitHud();
+      }).catch(() => {});
+    }
   }
 
   currentChestTitle(): string {
@@ -3474,6 +3519,8 @@ export class Game {
     const id = this.world.peekBlock(this.chestPos.x, this.chestPos.y, this.chestPos.z);
     if (id === B.BARREL) return 'Beczka';
     if (id === B.DISPENSER) return 'Dozownik';
+    if (id === B.HOPPER) return 'Lej';
+    if (id === B.SHULKER_BOX) return 'Shulkerowa skrzynia';
     return 'Skrzynia';
   }
 
@@ -5330,6 +5377,10 @@ export class Game {
         if (!this.denyTeleport()) this.message('Nie masz teraz żadnej prośby o teleportację.');
         break;
       }
+      case 'handel': case 'trade': case 'wymiana': {
+        this.handlePlayerTradeCommand(args);
+        break;
+      }
       case 'give': {
         const id = resolveId(args[0] || '');
         if (id == null) { this.message('Nie znam takiego przedmiotu. Np. /give kilof, /give wegiel 16, /give 5'); break; }
@@ -5397,10 +5448,12 @@ export class Game {
           horse: 'horse', kon: 'horse', koń: 'horse',
           cat: 'cat', kot: 'cat',
           squid: 'squid', kalamarnica: 'squid', kałamarnica: 'squid',
+          blaze: 'blaze', plomyk: 'blaze', 'płomyk': 'blaze',
+          wither_skeleton: 'wither_skeleton', wither: 'wither_skeleton', mroczny_szkielet: 'wither_skeleton',
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast, blaze, wither_skeleton');
           break;
         }
         const d = this.lookDir();
@@ -6053,6 +6106,534 @@ export class Game {
     this.horseJumpCharge = 0;
     this.horseSpaceWasDown = false;
     this.emitHud();
+  }
+
+  // ---------- 4.51.0: Transport, Automation, Combat 2.0, Music & P2P Trading ----------
+
+  private spawnMinecart(x: number, y: number, z: number) {
+    const cart = createMinecart(x + 0.5, y + 0.06, z + 0.5);
+    this.scene.add(cart.mesh);
+    this.minecarts.push(cart);
+    this.message('Postawiono wagonik! Kliknij PPM, aby wsiąść (WASD = jedź, Shift = wysiądź).');
+  }
+
+  private mountMinecart(cart: MinecartEntity) {
+    if (this.ridingMob) this.dismountHorse();
+    this.ridingCart = cart;
+    cart.ridden = true;
+    this.flying = false;
+    this.gliding = false;
+    this.message('Wsiadłeś do wagonika! WASD = napęd, Tory zasilane = turbo, Shift = wysiądź.');
+    this.emitHud();
+  }
+
+  dismountMinecart() {
+    if (!this.ridingCart) return;
+    this.ridingCart.ridden = false;
+    const cx = this.ridingCart.x, cy = this.ridingCart.y, cz = this.ridingCart.z;
+    this.ridingCart = null;
+    this.body.pos.set(cx, cy + 0.65, cz);
+    this.body.vel.set(0, 2, 0);
+    this.fallStart = this.body.pos.y;
+    this.emitHud();
+  }
+
+  private useFireworkRocket() {
+    if (this.mode === 'survival') this.consumeSelected();
+    Sfx.playIgnite(this.body.pos.x, this.body.pos.y + 1, this.body.pos.z);
+    if (this.gliding) {
+      const look = this.lookDir();
+      this.body.vel.x = look.x * 26;
+      this.body.vel.y = Math.max(4, look.y * 20 + 3);
+      this.body.vel.z = look.z * 26;
+      this.spawnParticles(this.body.pos.x, this.body.pos.y + 0.5, this.body.pos.z, B.GLOWSTONE, 16, 0.8);
+      this.swingT = 0;
+      return;
+    }
+    const eye = this.eyePos();
+    const d = this.aimDir ?? this.lookDir();
+    const mesh = createProjectileMesh('firework');
+    mesh.position.copy(eye);
+    this.scene.add(mesh);
+    this.thrownProjectiles.push({
+      kind: 'firework',
+      mesh,
+      x: eye.x, y: eye.y, z: eye.z,
+      vx: d.x * 6, vy: 15, vz: d.z * 6,
+      age: 0,
+      maxAge: 1.1,
+    });
+    this.swingT = 0;
+  }
+
+  private throwCustomProjectile(kind: ProjectileKind) {
+    if (this.mode === 'survival') this.consumeSelected();
+    const eye = this.eyePos();
+    const d = this.aimDir ?? this.lookDir();
+    const mesh = createProjectileMesh(kind);
+    mesh.position.copy(eye);
+    this.scene.add(mesh);
+    this.thrownProjectiles.push({
+      kind,
+      mesh,
+      x: eye.x, y: eye.y, z: eye.z,
+      vx: d.x * 22, vy: d.y * 22, vz: d.z * 22,
+      age: 0,
+      maxAge: 4.5,
+    });
+    Sfx.playBow();
+    this.swingT = 0;
+  }
+
+  private useCrossbow(s: Stack) {
+    if (!s.charged) {
+      if (this.mode === 'survival' && this.inventory.countOf(I.ARROW) <= 0) {
+        this.message('Kusza wymaga strzał do załadowania.');
+        return;
+      }
+      if (this.mode === 'survival') this.inventory.remove(I.ARROW, 1);
+      s.charged = true;
+      Sfx.playPop();
+      this.message('Kusza załadowana! Kliknij PPM, aby błyskawicznie wystrzelić.');
+      this.emitHud();
+      this.swingT = 0;
+      return;
+    }
+    s.charged = false;
+    const eye = this.eyePos();
+    const d = this.aimDir ?? this.lookDir();
+    const mesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.06, 0.06, 0.55),
+      new THREE.MeshBasicMaterial({ color: 0xd8c89c }),
+    );
+    mesh.position.copy(eye);
+    this.scene.add(mesh);
+    this.arrows.push({ mesh, pos: eye.clone(), vel: d.clone().multiplyScalar(36), life: 0, power: 10, from: null });
+    this.wearTool();
+    Sfx.playBow();
+    this.emitHud();
+    this.swingT = 0;
+  }
+
+  private throwTrident(_s: Stack) {
+    const eye = this.eyePos();
+    const d = this.aimDir ?? this.lookDir();
+    const mesh = createProjectileMesh('trident');
+    mesh.position.copy(eye);
+    mesh.lookAt(eye.clone().add(d));
+    this.scene.add(mesh);
+    this.thrownProjectiles.push({
+      kind: 'trident',
+      mesh,
+      x: eye.x, y: eye.y, z: eye.z,
+      vx: d.x * 28, vy: d.y * 28, vz: d.z * 28,
+      age: 0,
+      maxAge: 4.5,
+      returning: false,
+    });
+    this.wearTool();
+    Sfx.playBow();
+    this.swingT = 0;
+  }
+
+  private inspectBeacon(x: number, y: number, z: number) {
+    const tier = beaconPyramidTier(this.world, x, y, z);
+    if (tier <= 0) {
+      this.message('Magiczna latarnia wymaga piramidy z bloków żelaza, złota, diamentu lub szmaragdu pod spodem (min. 3×3) oraz dostępu do nieba!');
+      return;
+    }
+    const buffs = tier === 1 ? 'Szybkość' : tier === 2 ? 'Szybkość + Regeneracja' : 'Szybkość + Regeneracja + Siła';
+    this.message(`Magiczna latarnia aktywna! Poziom piramidy: ${tier}/4 · Efekty: ${buffs}.`);
+    Sfx.playBell();
+  }
+
+  private useJukebox(x: number, y: number, z: number) {
+    const key = `${x},${y},${z}`;
+    const existing = this.jukeboxRecords.get(key);
+    if (existing) {
+      this.jukeboxRecords.delete(key);
+      if (this.activeJukeboxKey === key) {
+        this.activeJukeboxKey = null;
+        Sfx.stopJukebox();
+      }
+      this.spawnDrop(existing, 1, x + 0.5, y + 1.05, z + 0.5);
+      Sfx.playPop();
+      this.message(`Wysunięto płytę: ${displayName(existing)}.`);
+      return;
+    }
+    const held = this.selectedStack();
+    if (!held || !isMusicDisc(held.id)) {
+      this.message('Szafa grająca: trzymaj płytę muzyczną (Cat, Blocks lub Pigstep) i kliknij PPM.');
+      return;
+    }
+    const discId = held.id;
+    const trackIdx = discId === I.MUSIC_DISC_CAT ? 0 : discId === I.MUSIC_DISC_STAL ? 1 : 2;
+    this.jukeboxRecords.set(key, discId);
+    this.activeJukeboxKey = key;
+    if (this.mode === 'survival') this.consumeSelected();
+    Sfx.playJukeboxTrack(trackIdx);
+    this.spawnParticles(x + 0.5, y + 1.1, z + 0.5, B.NOTE_BLOCK, 10, 0.45);
+    this.message(`♪ Teraz odtwarzane: ${displayName(discId)}`);
+    this.swingT = 0;
+  }
+
+  private containerFillRatio(cx: number, cy: number, cz: number): number {
+    const bid = this.world.peekBlock(cx, cy, cz);
+    if (isStorageBlock(bid)) {
+      const ch = this.chests.get(this.cKey(cx, cy, cz));
+      if (!ch) return 0;
+      let filled = 0;
+      for (const s of ch.slots) if (s && s.count > 0) filled++;
+      return filled / Math.max(1, ch.slots.length);
+    }
+    if (isFurnaceBlock(bid)) {
+      const f = this.furnaces.get(this.fKey(cx, cy, cz));
+      if (!f) return 0;
+      return ((f.input ? 1 : 0) + (f.fuel ? 1 : 0) + (f.output ? 1 : 0)) / 3;
+    }
+    return 0;
+  }
+
+  private updateMobilityAndAutomation(dt: number) {
+    // 1. Update unmounted minecarts + detector rail triggering
+    for (let i = this.minecarts.length - 1; i >= 0; i--) {
+      const cart = this.minecarts[i];
+      let detKey: string | null = null;
+      if (!cart.ridden) {
+        detKey = stepMinecart(cart, this.world, dt, 0, this.yaw, this.activeRedstoneSources);
+      } else {
+        const rx = Math.floor(cart.x), ry = Math.floor(cart.y + 0.1), rz = Math.floor(cart.z);
+        const rail = this.world.peekBlock(rx, ry, rz);
+        if (rail === B.DETECTOR_RAIL || rail === B.DETECTOR_RAIL_EW) detKey = `${rx},${ry},${rz}`;
+      }
+      if (detKey && !this.activeDetectorRails.has(detKey)) {
+        const [rx, ry, rz] = detKey.split(',').map(Number);
+        this.activeDetectorRails.add(detKey);
+        this.activeRedstoneSources.add(detKey);
+        this.onBlockChanged(rx, ry, rz);
+      }
+    }
+
+    // 2. Update thrown projectiles (Snowball, Egg, Firework, Trident)
+    for (let i = this.thrownProjectiles.length - 1; i >= 0; i--) {
+      const p = this.thrownProjectiles[i];
+      p.age += dt;
+      if (p.kind === 'firework') {
+        p.vy += 6 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        p.mesh.position.set(p.x, p.y, p.z);
+        if (p.age >= p.maxAge) {
+          this.spawnParticles(p.x, p.y, p.z, B.GLOWSTONE, 24, 1.4);
+          this.spawnParticles(p.x, p.y, p.z, B.REDSTONE_BLOCK, 18, 1.2);
+          Sfx.playExplosion();
+          this.scene.remove(p.mesh);
+          this.thrownProjectiles.splice(i, 1);
+        }
+        continue;
+      }
+      p.vy -= 24 * dt;
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+      p.mesh.position.set(p.x, p.y, p.z);
+      if (p.kind === 'trident') {
+        p.mesh.lookAt(p.x + p.vx, p.y + p.vy, p.z + p.vz);
+      }
+      let hit = p.age > p.maxAge;
+      // Mob collision
+      for (const m of this.mobs) {
+        if (m.dead) continue;
+        const dx = p.x - m.body.pos.x, dz = p.z - m.body.pos.z;
+        const dy = p.y - (m.body.pos.y + m.body.h * 0.5);
+        if (Math.hypot(dx, dz) < m.body.w * 0.75 + 0.25 && Math.abs(dy) < m.body.h * 0.65) {
+          const dmg = p.kind === 'trident' ? 9 : (p.kind === 'snowball' && m.type === 'blaze' ? 3 : 0.5);
+          m.damage(dmg, p.x - p.vx, p.z - p.vz, 'player');
+          Sfx.playMob(m.type, m.dead ? 'death' : 'hurt', m.body.pos.x, m.body.pos.y, m.body.pos.z);
+          if (p.kind === 'trident' && this.weather === 'thunder') {
+            this.lightningBolts?.strike(m.body.pos.x, m.body.pos.y, m.body.pos.z);
+            m.damage(5, p.x, p.z, 'player');
+            Sfx.playThunder();
+          }
+          if (m.dead) this.mobLoot(m);
+          hit = true;
+          break;
+        }
+      }
+      // Block collision
+      if (!hit && IS_SOLID[this.world.peekBlock(Math.floor(p.x), Math.floor(p.y), Math.floor(p.z))]) {
+        hit = true;
+      }
+      if (hit) {
+        if (p.kind === 'snowball') {
+          this.spawnParticles(p.x, p.y, p.z, B.SNOW, 8, 0.35);
+          Sfx.playStep('sand');
+        } else if (p.kind === 'egg') {
+          this.spawnParticles(p.x, p.y, p.z, B.SAND, 8, 0.35);
+          Sfx.playPop();
+          if (Math.random() < 0.125) {
+            this.spawnMob('chicken', p.x, p.y + 0.3, p.z);
+          }
+        } else if (p.kind === 'trident') {
+          Sfx.playStep('metal');
+          if (this.weather === 'thunder') {
+            this.lightningBolts?.strike(p.x, p.y, p.z);
+            Sfx.playThunder();
+          }
+          this.spawnParticles(p.x, p.y, p.z, B.DIAMOND_BLOCK, 10, 0.5);
+        }
+        this.scene.remove(p.mesh);
+        this.thrownProjectiles.splice(i, 1);
+      }
+    }
+
+    // 3. Hopper automation (0.4s interval): pull drops & items from container above, push below
+    this.hopperTickAcc += dt;
+    if (this.hopperTickAcc >= 0.4) {
+      this.hopperTickAcc = 0;
+      const px = Math.floor(this.body.pos.x), py = Math.floor(this.body.pos.y), pz = Math.floor(this.body.pos.z);
+      for (const ch of this.chests.values()) {
+        if ((ch.dim ?? 0) !== (this.isInNether ? 1 : 0)) continue;
+        if (Math.abs(ch.x - px) > 24 || Math.abs(ch.z - pz) > 24) continue;
+        if (this.world.peekBlock(ch.x, ch.y, ch.z) !== B.HOPPER) continue;
+        this.stepHopper(ch);
+      }
+      // Also auto-register any hopper block right near the player
+      for (let dx = -6; dx <= 6; dx++) for (let dy = -3; dy <= 3; dy++) for (let dz = -6; dz <= 6; dz++) {
+        const hx = px + dx, hy = py + dy, hz = pz + dz;
+        if (hy < 1 || hy >= CH - 1) continue;
+        if (this.world.peekBlock(hx, hy, hz) === B.HOPPER) {
+          const hk = this.cKey(hx, hy, hz);
+          if (!this.chests.has(hk)) {
+            const hc = emptyChest(hx, hy, hz);
+            hc.dim = this.isInNether ? 1 : 0;
+            this.chests.set(hk, hc);
+          }
+        }
+      }
+    }
+
+    // 4. Beacon beam visual + passive pyramid buffs (1.0s interval)
+    this.beaconTickAcc += dt;
+    if (this.beaconTickAcc >= 1.0 && this.beaconBeams) {
+      const elapsed = this.beaconTickAcc;
+      this.beaconTickAcc = 0;
+      const bestTier = this.beaconBeams.sync(this.world, this.body.pos.x, this.body.pos.y, this.body.pos.z, elapsed);
+      if (bestTier >= 1) {
+        this.applyEffect('speed', 5, 0);
+        if (bestTier >= 2) this.applyEffect('regen', 5, 0);
+        if (bestTier >= 3) this.applyEffect('strength', 5, 0);
+      }
+    }
+
+    // 5. Expire timed-out outgoing P2P trade offers safely
+    if (this.pendingTradeOut && performance.now() > this.pendingTradeOut.expires) {
+      this.refundPendingTradeOut('Oferta handlu wygasła — zwrócono przedmiot.');
+    }
+  }
+
+  private stepHopper(hopper: ChestState) {
+    const { x, y, z } = hopper;
+    const insertOne = (slots: (Stack | null)[], st: Stack): boolean => {
+      const lim = stackLimit(st.id);
+      for (let i = 0; i < slots.length; i++) {
+        const cur = slots[i];
+        if (cur && mergeable(cur, st) && cur.count < lim) { cur.count++; return true; }
+      }
+      for (let i = 0; i < slots.length; i++) {
+        if (!slots[i]) { slots[i] = { ...copyStack(st)!, count: 1 }; return true; }
+      }
+      return false;
+    };
+    // Pull world drops resting directly above hopper
+    for (let i = this.drops.length - 1; i >= 0; i--) {
+      const d = this.drops[i];
+      if (d.shared) continue;
+      if (Math.abs(d.pos.x - (x + 0.5)) < 0.75 && Math.abs(d.pos.z - (z + 0.5)) < 0.75 && d.pos.y >= y + 0.7 && d.pos.y <= y + 1.8) {
+        if (insertOne(hopper.slots, { id: d.id, count: 1, dur: d.dur, ench: d.ench, name: d.name, shulker: d.shulker })) {
+          d.count--;
+          if (d.count <= 0) {
+            this.scene.remove(d.mesh);
+            this.drops.splice(i, 1);
+          }
+          break;
+        }
+      }
+    }
+    // Pull from container/furnace above
+    const aboveId = this.world.peekBlock(x, y + 1, z);
+    if (isStorageBlock(aboveId)) {
+      const src = this.chests.get(this.cKey(x, y + 1, z));
+      if (src) {
+        for (let i = 0; i < src.slots.length; i++) {
+          const st = src.slots[i];
+          if (st && st.count > 0 && insertOne(hopper.slots, st)) {
+            st.count--;
+            if (st.count <= 0) src.slots[i] = null;
+            break;
+          }
+        }
+      }
+    } else if (isFurnaceBlock(aboveId)) {
+      const srcF = this.furnaces.get(this.fKey(x, y + 1, z));
+      if (srcF?.output && srcF.output.count > 0 && insertOne(hopper.slots, srcF.output)) {
+        srcF.output.count--;
+        if (srcF.output.count <= 0) srcF.output = null;
+      }
+    }
+    // Push into container/furnace below
+    const belowId = this.world.peekBlock(x, y - 1, z);
+    if (isStorageBlock(belowId)) {
+      const dstKey = this.cKey(x, y - 1, z);
+      let dst = this.chests.get(dstKey);
+      if (!dst) {
+        dst = emptyChest(x, y - 1, z);
+        dst.dim = this.isInNether ? 1 : 0;
+        this.chests.set(dstKey, dst);
+      }
+      for (let i = 0; i < hopper.slots.length; i++) {
+        const st = hopper.slots[i];
+        if (st && st.count > 0 && insertOne(dst.slots, st)) {
+          st.count--;
+          if (st.count <= 0) hopper.slots[i] = null;
+          break;
+        }
+      }
+    } else if (isFurnaceBlock(belowId)) {
+      const dstKey = this.fKey(x, y - 1, z);
+      let dstF = this.furnaces.get(dstKey);
+      if (!dstF) {
+        const kind: FurnaceKind = belowId === B.BLAST_FURNACE ? 'blast' : belowId === B.SMOKER ? 'smoker' : 'furnace';
+        dstF = emptyFurnace(x, y - 1, z, kind);
+        dstF.dim = this.isInNether ? 1 : 0;
+        this.furnaces.set(dstKey, dstF);
+      }
+      for (let i = 0; i < hopper.slots.length; i++) {
+        const st = hopper.slots[i];
+        if (!st || st.count <= 0) continue;
+        if (!dstF.input) {
+          dstF.input = { ...copyStack(st)!, count: 1 };
+          st.count--;
+          if (st.count <= 0) hopper.slots[i] = null;
+          break;
+        } else if (mergeable(dstF.input, st) && dstF.input.count < stackLimit(dstF.input.id)) {
+          dstF.input.count++;
+          st.count--;
+          if (st.count <= 0) hopper.slots[i] = null;
+          break;
+        }
+      }
+    }
+  }
+
+  private refundPendingTradeOut(reason: string) {
+    if (!this.pendingTradeOut) return;
+    const item = this.pendingTradeOut.offer;
+    this.pendingTradeOut = null;
+    if (!this.inventory.add(item.id, item.count, item.dur, item.ench, item.name)) {
+      this.spawnDrop(item.id, item.count, this.body.pos.x, this.body.pos.y + 1, this.body.pos.z, item.dur, undefined, undefined, undefined, item.ench, item.name);
+    }
+    this.message(reason);
+    this.emitHud();
+  }
+
+  private handlePlayerTradeCommand(args: string[]) {
+    if (!this.net?.sendTrade) {
+      this.message('Komenda /handel jest dostępna tylko w trybie wieloosobowym.');
+      return;
+    }
+    const sub = (args[0] || '').toLowerCase();
+    if (!sub) {
+      this.message('Użycie: /handel <nick> (trzymaj przedmiot), /handel akceptuj, /handel odrzuc, /handel anuluj');
+      return;
+    }
+    if (sub === 'anuluj' || sub === 'cancel') {
+      if (!this.pendingTradeOut) { this.message('Nie masz aktywnej wysłanej oferty handlu.'); return; }
+      this.net.sendTrade(this.pendingTradeOut.toId, 'cancel');
+      this.refundPendingTradeOut('Anulowano ofertę handlu — przedmiot wrócił do ekwipunku.');
+      return;
+    }
+    if (sub === 'odrzuc' || sub === 'odrzuć' || sub === 'deny' || sub === 'no') {
+      if (!this.pendingTradeIn) { this.message('Nie masz żadnej przychodzącej oferty handlu.'); return; }
+      this.net.sendTrade(this.pendingTradeIn.fromId, 'reject');
+      this.message(`Odrzucono ofertę handlu od ${this.pendingTradeIn.fromName}.`);
+      this.pendingTradeIn = null;
+      return;
+    }
+    if (sub === 'akceptuj' || sub === 'accept' || sub === 'tak' || sub === 'yes') {
+      const inc = this.pendingTradeIn;
+      if (!inc || performance.now() > inc.expires) {
+        this.pendingTradeIn = null;
+        this.message('Nie masz aktywnej oferty handlu do zaakceptowania.');
+        return;
+      }
+      const myHeld = this.selectedStack();
+      const myOffer = myHeld ? { id: myHeld.id, count: myHeld.count, dur: myHeld.dur, ench: myHeld.ench ? { ...myHeld.ench } : undefined, name: myHeld.name } : null;
+      if (myHeld) this.setSelectedStack(null);
+      if (!this.inventory.add(inc.offer.id, inc.offer.count, inc.offer.dur, inc.offer.ench, inc.offer.name)) {
+        this.spawnDrop(inc.offer.id, inc.offer.count, this.body.pos.x, this.body.pos.y + 1, this.body.pos.z, inc.offer.dur, undefined, undefined, undefined, inc.offer.ench, inc.offer.name);
+      }
+      this.net.sendTrade(inc.fromId, 'accept', myOffer);
+      this.pendingTradeIn = null;
+      Sfx.playLevelUp();
+      this.message(`Wymiana z ${inc.fromName} zakończona pomyślnie! Otrzymano ${inc.offer.count}× ${displayName(inc.offer.id)}.`);
+      this.emitHud();
+      return;
+    }
+    if (this.pendingTradeOut) {
+      this.message('Masz już aktywną ofertę handlu. Najpierw wpisz /handel anuluj.');
+      return;
+    }
+    const target = this.netPlayers.find((p) => !p.self && p.name.toLowerCase() === sub);
+    if (!target) {
+      this.message(`Nie znaleziono gracza online: ${args[0]}.`);
+      return;
+    }
+    const held = this.selectedStack();
+    if (!held) {
+      this.message('Trzymaj w ręce przedmiot, który chcesz zaoferować do wymiany!');
+      return;
+    }
+    const escrow = copyStack(held)!;
+    this.setSelectedStack(null);
+    this.pendingTradeOut = { toId: target.id, toName: target.name, offer: escrow, expires: performance.now() + 60_000 };
+    this.net.sendTrade(target.id, 'offer', {
+      id: escrow.id,
+      count: escrow.count,
+      dur: escrow.dur,
+      ench: escrow.ench ? { ...escrow.ench } : undefined,
+      name: escrow.name,
+    });
+    this.message(`Wysłano ofertę handlu do ${target.name}: ${escrow.count}× ${displayName(escrow.id)} (ważna 60 s, /handel anuluj aby cofnąć).`);
+    this.emitHud();
+  }
+
+  private onTradeMessage(m: Extract<NetMessage, { t: 'trade' }>) {
+    if (m.kind === 'offer' && m.offer && Number.isFinite(m.offer.id) && m.offer.count > 0) {
+      this.pendingTradeIn = {
+        fromId: m.from,
+        fromName: m.name || 'Gracz',
+        offer: m.offer,
+        expires: performance.now() + 60_000,
+      };
+      Sfx.playBell();
+      this.message(`[Handel] ${m.name} oferuje ${m.offer.count}× ${displayName(m.offer.id)}. Trzymaj przedmiot na wymianę i wpisz /handel akceptuj (lub /handel odrzuc).`);
+    } else if (m.kind === 'accept' && this.pendingTradeOut && this.pendingTradeOut.toId === m.from) {
+      const partner = this.pendingTradeOut.toName;
+      this.pendingTradeOut = null;
+      if (m.offer && Number.isFinite(m.offer.id) && m.offer.count > 0) {
+        if (!this.inventory.add(m.offer.id, m.offer.count, m.offer.dur, m.offer.ench, m.offer.name)) {
+          this.spawnDrop(m.offer.id, m.offer.count, this.body.pos.x, this.body.pos.y + 1, this.body.pos.z, m.offer.dur, undefined, undefined, undefined, m.offer.ench, m.offer.name);
+        }
+        this.message(`[Handel] ${partner} zaakceptował wymianę! Otrzymano ${m.offer.count}× ${displayName(m.offer.id)}.`);
+      } else {
+        this.message(`[Handel] ${partner} odebrał Twój przedmiot.`);
+      }
+      Sfx.playLevelUp();
+      this.emitHud();
+    } else if (m.kind === 'reject' && this.pendingTradeOut && this.pendingTradeOut.toId === m.from) {
+      this.refundPendingTradeOut(`[Handel] ${this.pendingTradeOut.toName} odrzucił ofertę — zwrócono przedmiot.`);
+    } else if (m.kind === 'cancel' && this.pendingTradeIn && this.pendingTradeIn.fromId === m.from) {
+      this.message(`[Handel] ${this.pendingTradeIn.fromName} anulował ofertę.`);
+      this.pendingTradeIn = null;
+    }
   }
 
   /** Ensures the Stronghold End Portal room exists at the deterministic world location. */
@@ -6858,7 +7439,11 @@ export class Game {
       if (isStorageBlock(t.id)) { this.openChest(t.x, t.y, t.z); return; }
       if (t.id === B.DRAGON_EGG) { this.teleportDragonEgg(t.x, t.y, t.z); return; }
       if (t.id === B.CRAFTING) { this.openInventory(true); return; }
-      if (isFurnace(t.id)) { this.openFurnace(t.x, t.y, t.z); return; }
+      if (isFurnaceBlock(t.id)) { this.openFurnace(t.x, t.y, t.z); return; }
+      if (t.id === B.STONECUTTER) { this.setUI('stonecutter'); return; }
+      if (t.id === B.SMITHING_TABLE) { this.setUI('smithing'); return; }
+      if (t.id === B.BEACON) { this.inspectBeacon(t.x, t.y, t.z); return; }
+      if (t.id === B.JUKEBOX) { this.useJukebox(t.x, t.y, t.z); return; }
       if (t.id === B.ENCHANT) { this.openEnchant(t.x, t.y, t.z); return; }
       if (isBed(t.id)) { this.trySleep(t.x, t.y, t.z); return; }
       if (t.id === B.LEVER || t.id === B.LEVER_ON) { this.toggleLever(t.x, t.y, t.z); return; }
@@ -6942,8 +7527,34 @@ export class Game {
         if (held && this.tryBreedAnimal(mt.mob, held)) return;
       }
     }
+    // Right-click a nearby Minecart to mount it
+    if (!this.ridingCart && this.minecarts?.length) {
+      const eye = this.eyePos();
+      const d = this.aimDir ?? this.lookDir();
+      for (const cart of this.minecarts) {
+        const toCart = new THREE.Vector3(cart.x - eye.x, cart.y + 0.45 - eye.y, cart.z - eye.z);
+        const dist = toCart.length();
+        if (dist < 4.2 && toCart.normalize().dot(d) > 0.88) {
+          this.mountMinecart(cart);
+          this.swingT = 0;
+          return;
+        }
+      }
+    }
     const s = this.selectedStack();
     if (!s) return;
+    if (s.id === I.MINECART && t && isRail(t.id)) {
+      this.spawnMinecart(t.x, t.y, t.z);
+      if (this.mode === 'survival') this.consumeSelected();
+      Sfx.playPlace('metal', t.x + 0.5, t.y + 0.5, t.z + 0.5);
+      this.swingT = 0;
+      return;
+    }
+    if (s.id === I.FIREWORK_ROCKET) { this.useFireworkRocket(); return; }
+    if (s.id === I.SNOWBALL) { this.throwCustomProjectile('snowball'); return; }
+    if (s.id === I.EGG) { this.throwCustomProjectile('egg'); return; }
+    if (s.id === I.CROSSBOW) { this.useCrossbow(s); return; }
+    if (s.id === I.TRIDENT) { this.throwTrident(s); return; }
     if (s.id === I.MILK_BUCKET) { this.drinkMilk(s); return; }
     // 2.4: fiolka nad wodą staje się fiolką z wodą (źródło wody zostaje).
     if (s.id === I.BOTTLE && t && isWater(t.id)) {
@@ -7191,7 +7802,16 @@ export class Game {
     }
     const finalId = placeId ?? id;
     if (!this.canPlaceBuilding(finalId,px,py,pz)) return;
+    const heldBeforePlace = this.selectedStack();
+    const shulkerContents = finalId === B.SHULKER_BOX && heldBeforePlace?.shulker ? heldBeforePlace.shulker.map((st) => (st ? copyStack(st) : null)) : null;
     this.world.setBlock(px, py, pz, finalId);
+    if (finalId === B.SHULKER_BOX && shulkerContents) {
+      const ck = this.cKey(px, py, pz);
+      const ch = emptyChest(px, py, pz);
+      ch.dim = this.isInNether ? 1 : 0;
+      for (let si = 0; si < Math.min(27, shulkerContents.length); si++) ch.slots[si] = shulkerContents[si];
+      this.chests.set(ck, ch);
+    }
     if (finalId === B.PISTON || finalId === B.STICKY_PISTON || finalId === B.DISPENSER || finalId === B.OBSERVER) {
       // Directional redstone blocks face toward the player (vertical up/down when looking steeply, else horizontal)
       const dir = this.lookDir();
@@ -7477,8 +8097,31 @@ export class Game {
     for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0]]) {
       if (this.world.getBlock(x + dx, y + dy, z + dz) === B.LAVA) fill = B.LAVA;
     }
-    if (isFurnace(id)) this.spillFurnace(x, y, z);
-    if (isStorageBlock(id)) this.spillChest(x, y, z);
+    if (isFurnaceBlock(id)) this.spillFurnace(x, y, z);
+    let brokenShulkerSlots: (Stack | null)[] | null = null;
+    if (id === B.SHULKER_BOX) {
+      const ck = this.cKey(x, y, z);
+      const ch = this.chests.get(ck);
+      if (ch) {
+        brokenShulkerSlots = ch.slots.slice(0, 27).map((st) => (st ? copyStack(st) : null));
+        this.chests.delete(ck);
+      }
+      if (this.chestPos && this.chestPos.x === x && this.chestPos.y === y && this.chestPos.z === z) this.closeInventory();
+    } else if (isStorageBlock(id)) {
+      this.spillChest(x, y, z);
+    }
+    if (id === B.JUKEBOX) {
+      const jk = `${x},${y},${z}`;
+      const disc = this.jukeboxRecords.get(jk);
+      if (disc) {
+        this.jukeboxRecords.delete(jk);
+        this.spawnDrop(disc, 1, x + 0.5, y + 0.8, z + 0.5);
+        if (this.activeJukeboxKey === jk) {
+          this.activeJukeboxKey = null;
+          Sfx.stopJukebox();
+        }
+      }
+    }
     if (id === B.ANVIL) this.spillAnvil(x, y, z);
     if (id === B.BREWING) this.spillBrewing(x, y, z);
     if (id === B.OAK_SIGN) {
@@ -7527,7 +8170,12 @@ export class Game {
         fortune: enchLevel(this.selectedStack(), 'fortune'),
         silk: enchLevel(this.selectedStack(), 'silktouch') > 0,
       });
-      for (const drop of drops) this.spawnDrop(drop.id, drop.count, x + 0.5, y + 0.45, z + 0.5);
+      for (const drop of drops) {
+        this.spawnDrop(drop.id, drop.count, x + 0.5, y + 0.45, z + 0.5);
+        if (drop.id === B.SHULKER_BOX && brokenShulkerSlots && this.drops.length > 0) {
+          this.drops[this.drops.length - 1].shulker = brokenShulkerSlots;
+        }
+      }
       if (isDoorTop(id)) this.spawnDrop(B.DOOR_N, 1, x + 0.5, y + 0.2, z + 0.5);
       // ores that actually yielded something also drop XP
       const xp = oreXp(id);
@@ -7605,7 +8253,7 @@ export class Game {
           const id = this.world.getBlock(x, y, z);
           if (id === B.AIR || id === B.BEDROCK || id === B.OBSIDIAN || isWater(id) || id === B.LAVA) continue;
           if (id === B.TNT) { this.igniteTNT(x, y, z, 0.3 + Math.random() * 0.6, source); continue; }
-          if (isFurnace(id)) this.spillFurnace(x, y, z);
+          if (isFurnaceBlock(id)) this.spillFurnace(x, y, z);
           if (isChestBlock(id) && this.net?.sharedContainers) {
             if(this.mobSimulating)this.mobCaptures.get(this.mobCaptureRegion)?.edits.push({x,y,z,id:0,d:this.isInNether?'n':'o',chestSeed:isLootChest(id)?this.generatedChest(x,y,z).slots:[]} as NetEdit);
             else this.queueSharedChestBreak(x,y,z);
@@ -7891,6 +8539,7 @@ export class Game {
       this.updateFishing(dt);
       this.updateRedstone(dt);
       this.updateEndAndEyes(dt);
+      this.updateMobilityAndAutomation(dt);
       this.updateWeather(dt);
       this.checkUnderground();
       this.villageCheck -= dt;
@@ -8006,6 +8655,20 @@ export class Game {
         }
       }
     }
+    // Minecart riding physics: WASD accelerates along rails, Shift dismounts!
+    if (this.ridingCart) {
+      if (playing && (k.has('ShiftLeft') || k.has('ShiftRight'))) {
+        this.dismountMinecart();
+      } else {
+        const drive = playing ? (k.has('KeyW') ? 1 : k.has('KeyS') ? -1 : 0) : 0;
+        stepMinecart(this.ridingCart, this.world, dt, drive, this.yaw, this.activeRedstoneSources);
+        b.pos.set(this.ridingCart.x, this.ridingCart.y + 0.35, this.ridingCart.z);
+        b.vel.set(this.ridingCart.vx, 0, this.ridingCart.vz);
+        b.onGround = true;
+        this.fallStart = b.pos.y;
+        return;
+      }
+    }
     if (this.autoJumpCd > 0) this.autoJumpCd -= dt;
     const feet = this.blockAt(b.pos, 0.1);
     const mid = this.blockAt(b.pos, 0.8);
@@ -8072,9 +8735,30 @@ export class Game {
     }
 
     const jump = playing && k.has('Space');
+    const hasElytra = this.armor[1]?.id === I.ELYTRA && (this.armor[1]?.dur ?? 1) > 1;
+    if (this.flying || b.onGround || inWater || inLava || !hasElytra) {
+      this.gliding = false;
+    } else if (jump && !this.glideSpaceWasDown && !b.onGround && b.vel.y < -0.5) {
+      this.gliding = true;
+    }
+    this.glideSpaceWasDown = jump;
+
     if (this.flying) {
       const ty = jump ? 9 : playing && sneakHeld ? -9 : 0;
       b.vel.y += (ty - b.vel.y) * smoothAlpha(dt, 10);
+    } else if (this.gliding) {
+      // Smooth aerodynamic Elytra glide along look direction!
+      const look = this.lookDir();
+      const horizSpeed = Math.hypot(b.vel.x, b.vel.z);
+      const diveBoost = Math.max(0, -look.y) * 18 * dt;
+      const climbDrag = Math.max(0, look.y) * 10 * dt;
+      const targetSpeed = Math.max(7, Math.min(28, horizSpeed + diveBoost - climbDrag));
+      const flatLen = Math.hypot(look.x, look.z) || 1;
+      b.vel.x += ((look.x / flatLen) * targetSpeed - b.vel.x) * Math.min(1, 5 * dt);
+      b.vel.z += ((look.z / flatLen) * targetSpeed - b.vel.z) * Math.min(1, 5 * dt);
+      const targetVy = look.y * targetSpeed * 0.55 - 1.6;
+      b.vel.y += (Math.max(-9, Math.min(12, targetVy)) - b.vel.y) * Math.min(1, 6 * dt);
+      this.fallStart = b.pos.y;
     } else if (onLadder && !this.flying) {
       const climb = jump || (playing && k.has('KeyW'));
       const descend = sneaking || (playing && k.has('KeyS'));
@@ -8579,7 +9263,7 @@ export class Game {
       Object.assign(this,this.mobContainerBackup);this.mobContainerBackup=null;
       for(const edit of result.edits??[]){
         const key=(edit.d==='n'?'n:':'')+furnaceKey(edit.x,edit.y,edit.z);
-        if(!isFurnace(edit.id))this.furnaces.delete(key);
+        if(!isFurnaceBlock(edit.id))this.furnaces.delete(key);
         if(edit.id!==B.ANVIL)this.anvils.delete(key);
         if(edit.id!==B.BREWING)this.brewings.delete(key);
       }
@@ -8811,10 +9495,14 @@ export class Game {
           const pos = tryPos(16, 40);
           if (pos && IS_SOLID[pos.top] && pos.top !== B.LEAVES && pos.top !== B.LAVA) {
             const roll = Math.random();
-            if (roll < 0.3 && this.openAir(pos.x, pos.y + 1, pos.z, 1, 5)) {
+            if (pos.top === B.NETHER_BRICKS) {
+              // Nether Fortress: Blazes and Wither Skeletons patrol the fortress corridors!
+              const type: MobType = roll < 0.5 ? 'blaze' : 'wither_skeleton';
+              this.spawnMob(type, pos.x, pos.y + (type === 'blaze' ? 1.2 : 0.1), pos.z);
+            } else if (roll < 0.25 && this.openAir(pos.x, pos.y + 1, pos.z, 1, 5)) {
               this.spawnMob('ghast', pos.x, pos.y + 3, pos.z);
             } else {
-              const type: MobType = roll < 0.5 ? 'zombie' : roll < 0.75 ? 'creeper' : 'skeleton';
+              const type: MobType = roll < 0.4 ? 'blaze' : roll < 0.6 ? 'wither_skeleton' : roll < 0.8 ? 'zombie' : 'skeleton';
               this.spawnMob(type, pos.x, pos.y + 0.1, pos.z);
             }
           }
@@ -9599,6 +10287,12 @@ export class Game {
       if (Math.random() < 0.8) this.spawnDrop(I.GUNPOWDER, 1, x, y, z);
       if (Math.random() < 0.3) this.spawnDrop(I.BLAZE_ROD, 1, x, y, z);
       if (Math.random() < 0.35) this.spawnDrop(I.MAGMA_CREAM, 1, x, y, z);
+    } else if (m.type === 'blaze') {
+      this.spawnDrop(I.BLAZE_ROD, 1 + (Math.random() < 0.5 ? 1 : 0), x, y, z);
+    } else if (m.type === 'wither_skeleton') {
+      this.spawnDrop(I.COAL, 1 + (Math.random() < 0.5 ? 1 : 0), x, y, z);
+      if (Math.random() < 0.75) this.spawnDrop(I.BONE, 1 + (Math.random() < 0.4 ? 1 : 0), x, y, z);
+      if (Math.random() < 0.12) this.spawnDrop(I.NETHERITE_SCRAP, 1, x, y, z);
     } else if (m.type === 'horse') {
       const hide = Math.floor(Math.random() * 3);
       for (let i = 0; i < hide; i++) this.spawnDrop(I.LEATHER, 1, x, y, z);
@@ -9798,7 +10492,17 @@ export class Game {
         queueMicrotask(() => { if (this.net === net) net?.claimDrop?.(uid, dimension); });
       }
       if (!d.shared && reachable && dist < 1.5) {
-        if (this.inventory.add(d.id, d.count, d.dur, d.ench, d.name)) {
+        let picked = false;
+        if (d.shulker) {
+          const emptyIdx = this.inventory.slots.findIndex((sl) => sl === null);
+          if (emptyIdx >= 0) {
+            this.inventory.slots[emptyIdx] = { id: d.id, count: 1, name: d.name, shulker: d.shulker };
+            picked = true;
+          }
+        } else {
+          picked = this.inventory.add(d.id, d.count, d.dur, d.ench, d.name);
+        }
+        if (picked) {
           Sfx.playPop();
           this.notePickup(d.id);
           this.scene.remove(d.mesh);
@@ -9928,7 +10632,7 @@ export class Game {
       // wraz z zawartością, gdy gracz oddalił się o kilkanaście bloków.
       if (!this.world.hasChunk(Math.floor(f.x / CS), Math.floor(f.z / CS))) continue;
       const id = this.world.peekBlock(f.x, f.y, f.z);
-      if (!isFurnace(id)) {
+      if (!isFurnaceBlock(id)) {
         this.furnaces.delete(key);
         continue;
       }
@@ -9937,8 +10641,10 @@ export class Game {
       if ((f.output?.count ?? 0) > before && f.output?.id === I.IRON) this.unlock('iron');
       if ((f.output?.count ?? 0) > before && (f.output?.id === I.COOKED_FISH || f.output?.id === I.COOKED_SALMON)) this.unlock('chef');
       if (before === 0 && f.output) this.gainXp(1); // a finished smelt pays 1 XP
-      const want = furnaceIdFor(furnaceFacing(id), lit);
-      if (id !== want) this.world.setBlock(f.x, f.y, f.z, want);
+      if (isFurnace(id)) {
+        const want = furnaceIdFor(furnaceFacing(id), lit);
+        if (id !== want) this.world.setBlock(f.x, f.y, f.z, want);
+      }
     }
   }
 
@@ -10063,6 +10769,7 @@ export class Game {
       tickRedstone(this.world, this.redstoneDirty, {
         pistonDirs: this.pistonDirs,
         activeSources: this.activeRedstoneSources,
+        getContainerFill: (cx, cy, cz) => this.containerFillRatio(cx, cy, cz),
         onIgniteTnt: (tx, ty, tz) => {
           if (!this.net?.city && !this.world.city) this.igniteTNT(tx, ty, tz, 4, 'player');
         },

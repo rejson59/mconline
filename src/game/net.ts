@@ -145,6 +145,7 @@ export type NetMessage =
   | ({ t: 'bye' } & Envelope)
   | ({ t: 'ping'; ts: number } & Envelope)
   | ({ t: 'tpa'; kind: 'ask' | 'ok' | 'no'; name: string; x?: number; y?: number; z?: number; d?: 'o' | 'n' } & Envelope)
+  | ({ t: 'trade'; kind: 'offer' | 'accept' | 'reject' | 'cancel'; name: string; offer?: { id: number; count: number; dur?: number; ench?: Record<string, number>; name?: string } | null } & Envelope)
   | ({ t: 'pong'; ts: number } & Envelope);
 
 /** Transport tylko dostarcza tekst; cała logika siedzi w `NetSession`. */
@@ -311,6 +312,9 @@ export interface NetLike {
   sendSign?(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]): void;
   deleteSign?(x: number, y: number, z: number, d: 'o' | 'n' | 'e'): void;
   loadSigns?(): Promise<{ d: 'o' | 'n' | 'e'; x: number; y: number; z: number; lines: [string, string, string, string] }[]>;
+  sendTrade?(toId: string, kind: 'offer' | 'accept' | 'reject' | 'cancel', offer?: { id: number; count: number; dur?: number; ench?: Record<string, number>; name?: string } | null): void;
+  loadEnderChest?(): Promise<unknown[] | null>;
+  saveEnderChest?(slots: unknown[]): void;
   tick(): void;
   close(reason?: string): void;
   /** 2.19: zapis postępu gracza (tylko serwer publiczny). */
@@ -674,8 +678,9 @@ export class NetSession implements NetLike {
         this.onMessage?.(m);
         return;
       }
-      case 'tpa': {
-        // 2.19: prośby o teleportację przekazuje gospodarz. Adresat siedzi
+      case 'tpa':
+      case 'trade': {
+        // 2.19: prośby o teleportację i oferty handlu przekazuje gospodarz. Adresat siedzi
         // w `to`, więc relay nie może go nadpisać gwiazdką – inaczej każdy
         // gość dostawałby cudze prośby.
         if (!local && this.role === 'host') this.raw({ ...m, from: m.from });
@@ -925,6 +930,15 @@ export class NetSession implements NetLike {
 
   sendSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]) {
     this.send({ t: 'sign', from: this.id, to: '*', x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines }, false);
+  }
+
+  deleteSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e') {
+    this.send({ t: 'sign', from: this.id, to: '*', x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines: ['', '', '', ''] }, false);
+  }
+
+  sendTrade(toId: string, kind: 'offer' | 'accept' | 'reject' | 'cancel', offer?: { id: number; count: number; dur?: number; ench?: Record<string, number>; name?: string } | null) {
+    if (!toId) return;
+    this.send({ t: 'trade', from: this.id, to: toId, kind, name: this.name, offer: offer ?? null }, false);
   }
 }
 

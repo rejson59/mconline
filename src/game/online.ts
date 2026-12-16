@@ -594,6 +594,7 @@ export class PublicServer implements NetLike {
         break;
       }
       case 'tpa':
+      case 'trade':
       case 'sign':
         this.onMessage?.(m);
         break;
@@ -885,7 +886,28 @@ export class PublicServer implements NetLike {
 
   deleteSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e') {
     const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    this.send({ t: 'sign', from: this.id, to: '*', x: ix, y: iy, z: iz, d, lines: ['', '', '', ''] });
     void Promise.resolve(this.client.rpc('mconline_sign_set', { p_dim: d, p_x: ix, p_y: iy, p_z: iz, p_lines: null })).catch(() => {});
+  }
+
+  sendTrade(toId: string, kind: 'offer' | 'accept' | 'reject' | 'cancel', offer?: { id: number; count: number; dur?: number; ench?: Record<string, number>; name?: string } | null) {
+    if (!toId) return;
+    this.send({ t: 'trade', from: this.id, to: toId, kind, name: this.name, offer: offer ?? null });
+  }
+
+  async loadEnderChest(): Promise<unknown[] | null> {
+    try {
+      const { data, error } = await this.client.rpc('mconline_ender_chest', { p_op: 'get' });
+      if (error || !data || typeof data !== 'object') return null;
+      const slots = (data as { slots?: unknown }).slots;
+      return Array.isArray(slots) ? slots : null;
+    } catch {
+      return null;
+    }
+  }
+
+  saveEnderChest(slots: unknown[]) {
+    void Promise.resolve(this.client.rpc('mconline_ender_chest', { p_op: 'set', p_slots: slots.slice(0, 27) })).catch(() => {});
   }
 
   async loadSigns(): Promise<{ d: 'o' | 'n' | 'e'; x: number; y: number; z: number; lines: [string, string, string, string] }[]> {

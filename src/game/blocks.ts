@@ -81,6 +81,18 @@ export const T = {
   end_portal: 318, dragon_egg: 319,
   // 4.50: Ender Chest & Active Observer
   ender_chest_top: 320, ender_chest_side: 321, ender_chest_front: 322, observer_on: 323,
+  // 4.51: Hopper, Repeater, Comparator, Netherite, Beacon, Workstations, Shulker & Jukebox
+  hopper_top: 324, hopper_side: 325,
+  repeater_off: 326, repeater_on: 327,
+  comparator_off: 328, comparator_on: 329,
+  ancient_debris_top: 330, ancient_debris_side: 331,
+  smithing_top: 332, smithing_side: 333, smithing_front: 334,
+  beacon: 335,
+  blast_furnace_top: 336, blast_furnace_side: 337, blast_furnace_front: 338,
+  smoker_top: 339, smoker_side: 340, smoker_front: 341,
+  stonecutter_top: 342, stonecutter_side: 343,
+  shulker_top: 344, shulker_side: 345,
+  jukebox_top: 346, jukebox_side: 347,
 } as const;
 
 export const B = {
@@ -207,6 +219,10 @@ export const B = {
   END_PORTAL: 583, DRAGON_EGG: 584,
   // 4.50: Ender Chest & Active Observer
   ENDER_CHEST: 585, OBSERVER_ON: 586,
+  // 4.51: Hopper, Repeater, Comparator, Netherite, Beacon, Workstations, Shulker & Jukebox
+  HOPPER: 587, REPEATER: 588, REPEATER_ON: 589, COMPARATOR: 590, COMPARATOR_ON: 591,
+  ANCIENT_DEBRIS: 592, SMITHING_TABLE: 593, BEACON: 594,
+  BLAST_FURNACE: 595, SMOKER: 596, STONECUTTER: 597, SHULKER_BOX: 598, JUKEBOX: 599,
 } as const;
 
 export type RenderType =
@@ -574,6 +590,19 @@ def(B.END_PORTAL, 'Portal Kresu', T.end_portal, { solid: false, opaque: false, l
 def(B.DRAGON_EGG, 'Jajo Smoka', T.dragon_egg, { opaque: false, layer: 1, hardness: 3, sound: 'stone' });
 def(B.ENDER_CHEST, 'Skrzynia Kresu', [T.ender_chest_top, T.ender_chest_top, T.ender_chest_side, T.ender_chest_front], { opaque: false, layer: 1, hardness: 22.5, drop: B.OBSIDIAN, sound: 'stone' });
 def(B.OBSERVER_ON, 'Obserwator (impuls)', [T.observer_on, T.observer_bottom, T.observer_side], { hardness: 3, drop: B.OBSERVER, sound: 'stone' });
+def(B.HOPPER, 'Lej', [T.hopper_top, T.hopper_side, T.hopper_side], { opaque: false, layer: 1, hardness: 3, sound: 'metal' });
+def(B.REPEATER, 'Przekaźnik redstone', [T.repeater_off, T.stone, T.stone], { solid: false, opaque: false, layer: 1, hardness: 0, sound: 'stone' });
+def(B.REPEATER_ON, 'Aktywny przekaźnik', [T.repeater_on, T.stone, T.stone], { solid: false, opaque: false, layer: 1, hardness: 0, drop: B.REPEATER, sound: 'stone' });
+def(B.COMPARATOR, 'Komparator redstone', [T.comparator_off, T.stone, T.stone], { solid: false, opaque: false, layer: 1, hardness: 0, sound: 'stone' });
+def(B.COMPARATOR_ON, 'Aktywny komparator', [T.comparator_on, T.stone, T.stone], { solid: false, opaque: false, layer: 1, hardness: 0, drop: B.COMPARATOR, sound: 'stone' });
+def(B.ANCIENT_DEBRIS, 'Pradawne zgliszcza', [T.ancient_debris_top, T.ancient_debris_top, T.ancient_debris_side], { hardness: 30, sound: 'stone' });
+def(B.SMITHING_TABLE, 'Stół kowalski', [T.smithing_top, T.planks, T.smithing_side, T.smithing_front], { hardness: 2.5, sound: 'wood' });
+def(B.BEACON, 'Magiczna latarnia', T.beacon, { opaque: false, layer: 1, hardness: 3, sound: 'glass' });
+def(B.BLAST_FURNACE, 'Piec hutniczy', [T.blast_furnace_top, T.blast_furnace_top, T.blast_furnace_side, T.blast_furnace_front], { hardness: 3.5, sound: 'stone' });
+def(B.SMOKER, 'Wędzarka', [T.smoker_top, T.smoker_top, T.smoker_side, T.smoker_front], { hardness: 3.5, sound: 'stone' });
+def(B.STONECUTTER, 'Przecinarka', [T.stonecutter_top, T.stone, T.stonecutter_side], { opaque: false, layer: 1, hardness: 3.5, sound: 'stone' });
+def(B.SHULKER_BOX, 'Shulker Box', [T.shulker_top, T.shulker_top, T.shulker_side], { hardness: 2, sound: 'stone' });
+def(B.JUKEBOX, 'Szafa grająca', [T.jukebox_top, T.jukebox_side, T.jukebox_side], { hardness: 2, sound: 'wood' });
 
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;
@@ -656,6 +685,9 @@ EMIT[B.END_PORTAL] = 15;
 EMIT[B.DRAGON_EGG] = 1;
 EMIT[B.ENDER_CHEST] = 7;
 EMIT[B.OBSERVER_ON] = 4;
+EMIT[B.REPEATER_ON] = 7;
+EMIT[B.COMPARATOR_ON] = 7;
+EMIT[B.BEACON] = 15;
 
 // ---------------------------------------------------------------- collision
 /**
@@ -715,6 +747,8 @@ function collisionFor(d: BlockDef): Float32Array | null {
   if (d.id === B.END_PORTAL) return new Float32Array([0, 11 / 16, 0, 1, 12 / 16, 1]);
   if (d.id === B.DRAGON_EGG) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 1, 15 / 16]);
   if (d.id === B.ENDER_CHEST) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 14 / 16, 15 / 16]);
+  if (d.id === B.REPEATER || d.id === B.REPEATER_ON || d.id === B.COMPARATOR || d.id === B.COMPARATOR_ON) return new Float32Array([0, 0, 0, 1, 2 / 16, 1]);
+  if (d.id === B.STONECUTTER) return new Float32Array([0, 0, 0, 1, 9 / 16, 1]);
   if (isDoor(d.id)) {
     // 2.29: drzwi to płyta 3/16 przy krawędzi – zamknięta po stronie
     // przeciwnej do `facing`, otwarta obrócona o 90° wokół zawiasu.
@@ -844,7 +878,7 @@ function creativeVisible(id: number): boolean {
   // 2.29: warianty kierunku łóżka stawia się jednym przedmiotem.
   if (id >= B.BED_E && id <= B.BED_W) return false;
   if (id >= B.BED_HEAD_N && id <= B.BED_HEAD_W) return false;
-  if (id === B.REDSTONE_LAMP_ON || id === B.REDSTONE_TORCH_OFF || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.OBSERVER_ON) return false;
+  if (id === B.REDSTONE_LAMP_ON || id === B.REDSTONE_TORCH_OFF || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.OBSERVER_ON || id === B.REPEATER_ON || id === B.COMPARATOR_ON) return false;
   if (id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON || id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON || id === B.END_PORTAL || id === B.END_PORTAL_FRAME_EYE) return false;
   if (id === B.PISTON_HEAD) return false;
   if (id === B.OAK_SLAB_TOP || id === B.STONE_SLAB_TOP || id === B.COBBLE_SLAB_TOP || id === B.BRICK_SLAB_TOP || id === B.SANDSTONE_SLAB_TOP || id === B.NETHER_BRICK_SLAB_TOP || id === B.QUARTZ_SLAB_TOP) return false;
@@ -1199,10 +1233,13 @@ export function isRedstoneWire(id: number): boolean {
   return id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON;
 }
 export function isStorageBlock(id: number): boolean {
-  return isChestBlock(id) || id === B.BARREL || id === B.DISPENSER;
+  return isChestBlock(id) || id === B.BARREL || id === B.DISPENSER || id === B.HOPPER || id === B.SHULKER_BOX;
+}
+export function isFurnaceBlock(id: number): boolean {
+  return isFurnace(id) || id === B.BLAST_FURNACE || id === B.SMOKER;
 }
 export function isRedstoneSource(id: number): boolean {
-  return id === B.REDSTONE_BLOCK || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_TORCH || id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON || id === B.OBSERVER_ON;
+  return id === B.REDSTONE_BLOCK || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_TORCH || id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON || id === B.OBSERVER_ON || id === B.REPEATER_ON || id === B.COMPARATOR_ON;
 }
 export function isNetherBlock(id: number): boolean {
   return id === B.NETHERRACK || id === B.SOUL_SAND || id === B.SOUL_SOIL || id === B.NETHER_BRICKS || id === B.BASALT || id === B.BLACKSTONE || id === B.MAGMA || id === B.SHROOMLIGHT || id === B.CRYING_OBSIDIAN || id === B.QUARTZ_BLOCK || id === B.QUARTZ_PILLAR || id === B.QUARTZ_ORE;

@@ -808,6 +808,44 @@ function specialBoxes(id: number): SpecialBox[] | null {
       { b: [7 / 16, 7 / 16, 15 / 16, 9 / 16, 11 / 16, 1], side: T.ender_chest_front, top: T.ender_chest_front, bottom: T.ender_chest_front },
     ];
   }
+  if (id === B.HOPPER) {
+    return [
+      { b: [6 / 16, 0, 6 / 16, 10 / 16, 4 / 16, 10 / 16], side: T.hopper_side, top: T.hopper_side, bottom: T.hopper_side },
+      { b: [4 / 16, 4 / 16, 4 / 16, 12 / 16, 10 / 16, 12 / 16], side: T.hopper_side, top: T.hopper_side, bottom: T.hopper_side },
+      { b: [0, 10 / 16, 0, 1, 1, 1], side: T.hopper_side, top: T.hopper_top, bottom: T.hopper_side },
+    ];
+  }
+  if (id === B.REPEATER || id === B.REPEATER_ON) {
+    const top = id === B.REPEATER_ON ? T.repeater_on : T.repeater_off;
+    const torch = id === B.REPEATER_ON ? T.redstone_torch : T.redstone_torch_off;
+    return [
+      { b: [0, 0, 0, 1, 2 / 16, 1], side: T.stone, top, bottom: T.stone },
+      { b: [7 / 16, 2 / 16, 3 / 16, 9 / 16, 7 / 16, 5 / 16], side: torch, top: torch, bottom: torch },
+      { b: [7 / 16, 2 / 16, 11 / 16, 9 / 16, 7 / 16, 13 / 16], side: torch, top: torch, bottom: torch },
+    ];
+  }
+  if (id === B.COMPARATOR || id === B.COMPARATOR_ON) {
+    const top = id === B.COMPARATOR_ON ? T.comparator_on : T.comparator_off;
+    const torch = id === B.COMPARATOR_ON ? T.redstone_torch : T.redstone_torch_off;
+    return [
+      { b: [0, 0, 0, 1, 2 / 16, 1], side: T.stone, top, bottom: T.stone },
+      { b: [7 / 16, 2 / 16, 2 / 16, 9 / 16, 7 / 16, 4 / 16], side: torch, top: torch, bottom: torch },
+      { b: [3 / 16, 2 / 16, 11 / 16, 5 / 16, 7 / 16, 13 / 16], side: torch, top: torch, bottom: torch },
+      { b: [11 / 16, 2 / 16, 11 / 16, 13 / 16, 7 / 16, 13 / 16], side: torch, top: torch, bottom: torch },
+    ];
+  }
+  if (id === B.BEACON) {
+    return [
+      { b: [2 / 16, 0, 2 / 16, 14 / 16, 3 / 16, 14 / 16], side: T.obsidian, top: T.obsidian, bottom: T.obsidian },
+      { b: [3 / 16, 3 / 16, 3 / 16, 13 / 16, 13 / 16, 13 / 16], side: T.beacon, top: T.beacon, bottom: T.beacon },
+    ];
+  }
+  if (id === B.STONECUTTER) {
+    return [
+      { b: [0, 0, 0, 1, 9 / 16, 1], side: T.stonecutter_side, top: T.stonecutter_top, bottom: T.stone },
+      { b: [1 / 16, 9 / 16, 7.5 / 16, 15 / 16, 15 / 16, 8.5 / 16], side: T.iron_block, top: T.iron_block, bottom: T.iron_block },
+    ];
+  }
   if (id === B.ANVIL) {
     // 2.21: dokładne waniliowe elementy kowadła (template_anvil.json) –
     // podstawa, zwężenie, korpus i blat, z UV każdej ściany z osobna.
@@ -1621,6 +1659,69 @@ export class World {
       const fh = this.netherFloorH(ox + px, oz + pz);
       const ch = this.netherCeilH(ox + px, oz + pz);
       for (let y = fh + 1; y < ch; y++) d[idx(px, y, pz)] = B.BASALT;
+    }
+
+    // 4.51: Pradawne zgliszcza (Ancient Debris) — jak w Java Edition (discard_chance_on_air_exposure = 1.0):
+    // generują się wyłącznie zasypane wewnątrz litego netherracku na głębokości y = 8..22.
+    for (let z = 1; z < CS - 1; z++) {
+      for (let x = 1; x < CS - 1; x++) {
+        const gx = ox + x, gz = oz + z;
+        for (let y = 8; y <= 22; y++) {
+          if (d[idx(x, y, z)] !== B.NETHERRACK) continue;
+          const r = hash(gx, y, gz, s + 99);
+          if (r < 0.014 || r >= 0.019) continue;
+          if (
+            IS_SOLID[d[idx(x - 1, y, z)]] && IS_SOLID[d[idx(x + 1, y, z)]] &&
+            IS_SOLID[d[idx(x, y - 1, z)]] && IS_SOLID[d[idx(x, y + 1, z)]] &&
+            IS_SOLID[d[idx(x, y, z - 1)]] && IS_SOLID[d[idx(x, y, z + 1)]]
+          ) {
+            d[idx(x, y, z)] = B.ANCIENT_DEBRIS;
+          }
+        }
+      }
+    }
+
+    // 4.51: Twierdza Netheru (Nether Fortress) — mosty z cegieł Netheru, filary, pochodnie/jasnogłaz i skarbiec
+    const mx = ((c.cx % 9) + 9) % 9;
+    const mz = ((c.cz % 9) + 9) % 9;
+    if (mx === 3 && mz >= 2 && mz <= 5) {
+      const deckY = 40;
+      const isKeep = mz === 3;
+      const x0 = isKeep ? 2 : 5, x1 = isKeep ? 13 : 10;
+      const z0 = 0, z1 = 15;
+      // Solid Nether Brick pillars down to the lava floor at chunk corners
+      for (const px of [x0, x1]) for (const pz of [2, 13]) {
+        for (let y = 5; y < deckY; y++) d[idx(px, y, pz)] = B.NETHER_BRICKS;
+      }
+      // Deck, headroom clearance and crenellated parapets
+      for (let z = z0; z <= z1; z++) {
+        for (let x = x0; x <= x1; x++) {
+          d[idx(x, deckY - 1, z)] = B.NETHER_BRICKS;
+          d[idx(x, deckY, z)] = B.NETHER_BRICKS;
+          for (let y = deckY + 1; y <= deckY + 5; y++) d[idx(x, y, z)] = B.AIR;
+          const border = x === x0 || x === x1 || (isKeep && (z === 0 || z === 15) && (x < 6 || x > 9));
+          if (border) {
+            d[idx(x, deckY + 1, z)] = B.NETHER_BRICKS;
+            if ((x + z) % 2 === 0) d[idx(x, deckY + 2, z)] = B.NETHER_BRICKS;
+          }
+        }
+      }
+      // Keep sanctuary: central Nether Brick altar, glowstone braziers, blaze terrace & loot chest
+      if (isKeep) {
+        for (let y = deckY + 1; y <= deckY + 4; y++) {
+          d[idx(4, y, 4)] = B.NETHER_BRICKS;
+          d[idx(11, y, 4)] = B.NETHER_BRICKS;
+          d[idx(4, y, 11)] = B.NETHER_BRICKS;
+          d[idx(11, y, 11)] = B.NETHER_BRICKS;
+        }
+        d[idx(4, deckY + 5, 4)] = B.GLOWSTONE;
+        d[idx(11, deckY + 5, 4)] = B.GLOWSTONE;
+        d[idx(4, deckY + 5, 11)] = B.GLOWSTONE;
+        d[idx(11, deckY + 5, 11)] = B.GLOWSTONE;
+        d[idx(7, deckY + 1, 7)] = B.SOUL_SAND;
+        d[idx(8, deckY + 1, 7)] = B.SOUL_SAND;
+        d[idx(7, deckY + 1, 8)] = B.LOOT_CHEST;
+      }
     }
 
     c.maxY = Math.min(CH - 1, maxY);
