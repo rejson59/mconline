@@ -79,6 +79,8 @@ export const T = {
   oak_sign: 312, redstone_dust_off: 313, redstone_dust_on: 314,
   end_portal_frame_top: 315, end_portal_frame_side: 316, end_portal_frame_eye: 317,
   end_portal: 318, dragon_egg: 319,
+  // 4.50: Ender Chest & Active Observer
+  ender_chest_top: 320, ender_chest_side: 321, ender_chest_front: 322, observer_on: 323,
 } as const;
 
 export const B = {
@@ -203,6 +205,8 @@ export const B = {
   REDSTONE_WIRE: 579, REDSTONE_WIRE_ON: 580,
   END_PORTAL_FRAME: 581, END_PORTAL_FRAME_EYE: 582,
   END_PORTAL: 583, DRAGON_EGG: 584,
+  // 4.50: Ender Chest & Active Observer
+  ENDER_CHEST: 585, OBSERVER_ON: 586,
 } as const;
 
 export type RenderType =
@@ -568,6 +572,8 @@ def(B.END_PORTAL_FRAME, 'Rama portalu Kresu', [T.end_portal_frame_top, T.end_sto
 def(B.END_PORTAL_FRAME_EYE, 'Rama portalu Kresu (Oko)', [T.end_portal_frame_eye, T.end_stone, T.end_portal_frame_side], { opaque: false, layer: 1, hardness: 99, drop: -1, sound: 'stone' });
 def(B.END_PORTAL, 'Portal Kresu', T.end_portal, { solid: false, opaque: false, layer: 1, hardness: 99, drop: -1, sound: 'glass' });
 def(B.DRAGON_EGG, 'Jajo Smoka', T.dragon_egg, { opaque: false, layer: 1, hardness: 3, sound: 'stone' });
+def(B.ENDER_CHEST, 'Skrzynia Kresu', [T.ender_chest_top, T.ender_chest_top, T.ender_chest_side, T.ender_chest_front], { opaque: false, layer: 1, hardness: 22.5, drop: B.OBSIDIAN, sound: 'stone' });
+def(B.OBSERVER_ON, 'Obserwator (impuls)', [T.observer_on, T.observer_bottom, T.observer_side], { hardness: 3, drop: B.OBSERVER, sound: 'stone' });
 
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;
@@ -648,6 +654,8 @@ EMIT[B.REDSTONE_WIRE_ON] = 7;
 EMIT[B.END_PORTAL_FRAME_EYE] = 2;
 EMIT[B.END_PORTAL] = 15;
 EMIT[B.DRAGON_EGG] = 1;
+EMIT[B.ENDER_CHEST] = 7;
+EMIT[B.OBSERVER_ON] = 4;
 
 // ---------------------------------------------------------------- collision
 /**
@@ -706,6 +714,7 @@ function collisionFor(d: BlockDef): Float32Array | null {
   if (d.id === B.END_PORTAL_FRAME || d.id === B.END_PORTAL_FRAME_EYE) return new Float32Array([0, 0, 0, 1, 13 / 16, 1]);
   if (d.id === B.END_PORTAL) return new Float32Array([0, 11 / 16, 0, 1, 12 / 16, 1]);
   if (d.id === B.DRAGON_EGG) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 1, 15 / 16]);
+  if (d.id === B.ENDER_CHEST) return new Float32Array([1 / 16, 0, 1 / 16, 15 / 16, 14 / 16, 15 / 16]);
   if (isDoor(d.id)) {
     // 2.29: drzwi to płyta 3/16 przy krawędzi – zamknięta po stronie
     // przeciwnej do `facing`, otwarta obrócona o 90° wokół zawiasu.
@@ -829,12 +838,13 @@ function creativeVisible(id: number): boolean {
   if (id === B.RAIL_EW || id === B.POWERED_RAIL_EW || id === B.DETECTOR_RAIL_EW) return false;
   if (isWater(id) && id !== B.WATER) return false;
   if (id === B.AIR || id === B.WATER || id === B.LAVA || id === B.FURNACE_ON || id === B.CROP1 || id === B.CROP2 || id === B.LOOT_CHEST) return false;
+  if ((id >= B.CHEST_E && id <= B.CHEST_W) || (id >= B.LOOT_CHEST_E && id <= B.LOOT_CHEST_W)) return false;
   // 2.26: wariant hydracji zmienia się sam – nie jest osobnym blokiem do postawienia.
   if (id === B.FARMLAND_WET) return false;
   // 2.29: warianty kierunku łóżka stawia się jednym przedmiotem.
   if (id >= B.BED_E && id <= B.BED_W) return false;
   if (id >= B.BED_HEAD_N && id <= B.BED_HEAD_W) return false;
-  if (id === B.REDSTONE_LAMP_ON || id === B.REDSTONE_TORCH_OFF || id === B.LEVER_ON || id === B.BUTTON_ON) return false;
+  if (id === B.REDSTONE_LAMP_ON || id === B.REDSTONE_TORCH_OFF || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.OBSERVER_ON) return false;
   if (id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON || id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON || id === B.END_PORTAL || id === B.END_PORTAL_FRAME_EYE) return false;
   if (id === B.PISTON_HEAD) return false;
   if (id === B.OAK_SLAB_TOP || id === B.STONE_SLAB_TOP || id === B.COBBLE_SLAB_TOP || id === B.BRICK_SLAB_TOP || id === B.SANDSTONE_SLAB_TOP || id === B.NETHER_BRICK_SLAB_TOP || id === B.QUARTZ_SLAB_TOP) return false;
@@ -1188,8 +1198,11 @@ export function isPressurePlateOn(id: number): boolean {
 export function isRedstoneWire(id: number): boolean {
   return id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON;
 }
+export function isStorageBlock(id: number): boolean {
+  return isChestBlock(id) || id === B.BARREL || id === B.DISPENSER;
+}
 export function isRedstoneSource(id: number): boolean {
-  return id === B.REDSTONE_BLOCK || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_TORCH || id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON;
+  return id === B.REDSTONE_BLOCK || id === B.LEVER_ON || id === B.BUTTON_ON || id === B.REDSTONE_TORCH || id === B.OAK_PRESSURE_PLATE_ON || id === B.STONE_PRESSURE_PLATE_ON || id === B.OBSERVER_ON;
 }
 export function isNetherBlock(id: number): boolean {
   return id === B.NETHERRACK || id === B.SOUL_SAND || id === B.SOUL_SOIL || id === B.NETHER_BRICKS || id === B.BASALT || id === B.BLACKSTONE || id === B.MAGMA || id === B.SHROOMLIGHT || id === B.CRYING_OBSIDIAN || id === B.QUARTZ_BLOCK || id === B.QUARTZ_PILLAR || id === B.QUARTZ_ORE;

@@ -4,7 +4,7 @@ import { itemBox, itemCrop } from './itemShape';
 import { applyJavaFurnaceTextures } from './facingArt';
 import { buildingFaces, buildingUV } from './buildingShapes';
 import { CHEST_BODY, CHEST_LID, chestLockFor, chestFaceRect } from './chestModel';
-import { B, T, BLOCKS, RENDER, tileFor, isTrap, isBed, isStairs, isSlab, collisionBoxes } from './blocks';
+import { B, T, BLOCKS, RENDER, tileFor, isTrap, isBed, isDoor, isLadder, isStairs, isSlab, collisionBoxes } from './blocks';
 import { mulberry32 } from './noise';
 import { applyJavaFireTextures, applyJavaRailTextures, applyEntityTextures, applyOfficialTiles, ENTITY_ATLAS, isOfficialTile, type EntityAtlasKey } from './packArt';
 
@@ -1099,31 +1099,82 @@ export function buildAtlas(): AtlasResult {
   }
   {
     const r = R(104);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = shade([80, 200, 80], 0.85 + r() * 0.3); setPx(T.slime, x, y, c[0], c[1], c[2], 200); }
+    // Authentic translucent slime outer jelly + brighter dense inner cube core
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const inner = x >= 3 && x <= 12 && y >= 3 && y <= 12;
+      const spec = (x === 4 || x === 5) && (y === 4 || y === 5);
+      const base: RGB = spec ? [178, 245, 148] : inner ? [118, 206, 92] : [132, 224, 108];
+      const c = shade(base, 0.92 + r() * 0.16);
+      setPx(T.slime, x, y, c[0], c[1], c[2], inner ? 236 : 168);
+    }
   }
   {
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) setPx(T.observer_top, x, y, 100, 100, 100);
-    setPx(T.observer_top, 7, 7, 200, 30, 30); setPx(T.observer_top, 8, 7, 200, 30, 30); setPx(T.observer_top, 7, 8, 200, 30, 30); setPx(T.observer_top, 8, 8, 200, 30, 30);
+    const r = R(105);
+    // Observer top/back: dark stone frame + directional arrow + red output dot
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const border = x < 2 || x > 13 || y < 2 || y > 13;
+      const base: RGB = border ? [72, 72, 76] : [108, 108, 114];
+      const c = shade(base, 0.9 + r() * 0.2);
+      setPx(T.observer_top, x, y, c[0], c[1], c[2]);
+      setPx(T.observer_on, x, y, c[0], c[1], c[2]);
+    }
+    // Arrow pointing toward rear redstone output
+    for (let y = 3; y <= 11; y++) {
+      const span = y <= 7 ? (y - 3) : 1;
+      for (let x = 7 - span; x <= 8 + span; x++) {
+        setPx(T.observer_top, x, y, 56, 56, 60);
+        setPx(T.observer_on, x, y, 64, 52, 54);
+      }
+    }
+    for (let y = 11; y <= 13; y++) for (let x = 6; x <= 9; x++) {
+      setPx(T.observer_top, x, y, 138, 28, 28);
+      setPx(T.observer_on, x, y, 255, 58, 42);
+    }
+    setPx(T.observer_on, 7, 12, 255, 190, 140); setPx(T.observer_on, 8, 12, 255, 190, 140);
   }
   {
     const r = R(106);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = shade([90, 90, 90], 0.9 + r() * 0.2); setPx(T.observer_side, x, y, c[0], c[1], c[2]); }
-    for (let x = 4; x < 12; x++) { setPx(T.observer_side, x, 4, 200, 30, 30); setPx(T.observer_side, x, 11, 80, 80, 80); }
+    // Observer front/side: iconic stone face with brow & eyes
+    rockTile(T.observer_side, [96, 96, 102], r, 0.14, 0.2);
+    for (let y = 2; y < 14; y++) for (let x = 2; x < 14; x++) {
+      if (y === 2 || y === 13 || x === 2 || x === 13) px(T.observer_side, x, y, [56, 56, 60]);
+    }
+    // Brow & eyes
+    for (let x = 3; x <= 12; x++) px(T.observer_side, x, 4, [44, 44, 48]);
+    for (const ex of [4, 5, 10, 11]) { px(T.observer_side, ex, 6, [26, 26, 30]); px(T.observer_side, ex, 7, [220, 224, 232]); }
+    // Scowling mouth
+    for (let x = 5; x <= 10; x++) { px(T.observer_side, x, 10, [30, 30, 34]); px(T.observer_side, x, 11, [48, 48, 52]); }
   }
   {
     const r = R(107);
-    noiseFill(T.observer_bottom, [60, 60, 60], 0.1, r);
+    rockTile(T.observer_bottom, [68, 68, 72], r, 0.14, 0.25);
   }
   {
     copyTile(T.cobble, T.dispenser_side);
-    const r = R(108);
-    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { if (x < 2 || x > 13 || y < 2 || y > 13) { const c = shade([120, 120, 120], 0.9 + r() * 0.2); setPx(T.dispenser_front, x, y, c[0], c[1], c[2]); } else { setPx(T.dispenser_front, x, y, 40, 40, 40); } }
-    setPx(T.dispenser_front, 7, 7, 20, 20, 20); setPx(T.dispenser_front, 8, 7, 20, 20, 20);
+    copyTile(T.cobble, T.dispenser_front);
+    // Iconic Java Dispenser cobblestone face with dark round aperture + slit mouth
+    for (let y = 4; y <= 8; y++) for (let x = 5; x <= 10; x++) {
+      const edge = (x === 5 || x === 10) && (y === 4 || y === 8);
+      if (!edge) px(T.dispenser_front, x, y, (x >= 6 && x <= 9 && y >= 5 && y <= 7) ? [18, 18, 22] : [64, 64, 68]);
+    }
+    for (let x = 5; x <= 10; x++) {
+      px(T.dispenser_front, x, 11, [26, 26, 30]);
+      px(T.dispenser_front, x, 12, [68, 68, 72]);
+    }
   }
   {
     const r = R(110);
-    noiseFill(T.note_block, [120, 80, 50], 0.2, r);
-    for (let x = 4; x < 12; x++) setPx(T.note_block, x, 4, 200, 200, 220);
+    // Authentic warm wood-framed Note Block with acoustic grill holes
+    for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+      const border = x === 0 || x === 15 || y === 0 || y === 15;
+      const trim = x === 1 || x === 14 || y === 1 || y === 14;
+      const grain = Math.sin(x * 0.65 + (y >> 2) * 1.4) * 0.08;
+      const base: RGB = border ? [68, 42, 26] : trim ? [116, 74, 48] : [136, 86, 56];
+      px(T.note_block, x, y, base, 0.92 + grain + r() * 0.1);
+    }
+    for (const [cx, cy] of [[5, 5], [10, 5], [5, 10], [10, 10], [7, 7], [8, 7], [7, 8], [8, 8]] as [number, number][]) {
+      px(T.note_block, cx, cy, [46, 28, 18]);
+    }
   }
   {
     const r = R(111);
@@ -1543,22 +1594,42 @@ export function buildAtlas(): AtlasResult {
     };
     paintDust(T.redstone_dust_off, [84, 10, 10], [122, 18, 18]);
     paintDust(T.redstone_dust_on, [215, 22, 16], [255, 92, 56]);
-    // End Portal Frame (top, side, filled with Eye of Ender)
+    // End Portal Frame (authentic End-Stone rim + ornate dark-teal socket + scalloped side lip)
     for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
-      const border = x < 2 || x > 13 || y < 2 || y > 13;
       const n = fbm(x, y, 251, 3);
-      px(T.end_portal_frame_top, x, y, border ? [216, 212, 152] : [62, 118, 104], 0.9 + n * 0.18);
-      px(T.end_portal_frame_side, x, y, y < 5 ? [62, 118, 104] : [220, 216, 154], 0.9 + n * 0.18);
+      const outerRim = x < 3 || x > 12 || y < 3 || y > 12;
+      const trim = (x === 3 || x === 12 || y === 3 || y === 12) && !outerRim;
+      const socket = x >= 5 && x <= 10 && y >= 5 && y <= 10;
+      const topColor: RGB = outerRim ? [218, 214, 152] : trim ? [46, 94, 84] : socket ? [28, 66, 62] : [76, 134, 118];
+      px(T.end_portal_frame_top, x, y, topColor, 0.92 + n * 0.16);
+      // Side: scalloped teal cap hanging over pale End-Stone body with dark recess marks
+      const capDepth = (x >= 4 && x <= 11) ? 7 : 4;
+      const isCap = y < capDepth;
+      const isAccent = y === capDepth && x >= 3 && x <= 12;
+      const sideArch = y >= 9 && y <= 13 && (x === 4 || x === 11);
+      const sideColor: RGB = isCap ? [68, 126, 110] : isAccent ? [42, 86, 78] : sideArch ? [168, 162, 112] : [220, 216, 154];
+      px(T.end_portal_frame_side, x, y, sideColor, 0.92 + n * 0.16);
       const eyeDist = Math.hypot(x - 7.5, y - 7.5);
-      const isEye = eyeDist < 3.6;
-      const pupil = Math.abs(x - 7.5) < 1.1 && Math.abs(y - 7.5) < 2.6;
-      px(T.end_portal_frame_eye, x, y, isEye ? (pupil ? [16, 28, 34] : [76, 226, 164]) : (border ? [216, 212, 152] : [62, 118, 104]), 0.92 + n * 0.16);
+      const isEye = eyeDist < 3.5;
+      const pupil = Math.abs(x - 7.5) < 1.1 && Math.abs(y - 7.5) < 2.5;
+      px(T.end_portal_frame_eye, x, y, isEye ? (pupil ? [16, 26, 32] : [82, 232, 168]) : topColor, 0.92 + n * 0.16);
       // End portal void starfield
       const star = r() < 0.09;
       px(T.end_portal, x, y, star ? (r() < 0.5 ? [140, 236, 224] : [188, 146, 255]) : [8, 12, 24], 0.9 + r() * 0.2);
       // Dragon egg obsidian + purple spots
-      const spot = r() < 0.16;
-      px(T.dragon_egg, x, y, spot ? [56, 22, 82] : [18, 14, 24], 0.9 + n * 0.2);
+      const spot = r() < 0.2;
+      px(T.dragon_egg, x, y, spot ? [68, 26, 102] : [18, 14, 24], 0.9 + n * 0.2);
+      // Ender Chest: dark obsidian-teal chest with luminous ender lock & beveled trim
+      const eBorder = x === 0 || x === 15 || y === 0 || y === 15;
+      const eTrim = x === 1 || x === 14 || y === 1 || y === 14;
+      const eCol: RGB = eBorder ? [12, 18, 24] : eTrim ? [34, 62, 66] : [20, 34, 42];
+      const eSpark = !eBorder && r() < 0.07;
+      px(T.ender_chest_top, x, y, eSpark ? [58, 134, 124] : eCol, 0.9 + n * 0.2);
+      const seam = y === 5;
+      px(T.ender_chest_side, x, y, seam ? [10, 14, 18] : (eSpark ? [52, 118, 112] : eCol), 0.9 + n * 0.2);
+      const isLatch = x >= 6 && x <= 9 && y >= 4 && y <= 8;
+      const latchCore = x >= 7 && x <= 8 && y >= 5 && y <= 7;
+      px(T.ender_chest_front, x, y, latchCore ? [132, 236, 210] : isLatch ? [64, 114, 112] : seam ? [10, 14, 18] : (eSpark ? [52, 118, 112] : eCol), 0.92 + n * 0.16);
     }
   }
 
@@ -1774,16 +1845,153 @@ function makeIcon(atlas: HTMLCanvasElement, id: number): string {
     const sx = (tile % ATLAS_TILES) * TILE, sy = Math.floor(tile / ATLAS_TILES) * TILE;
     ctx.drawImage(atlas, sx, sy, 16, 16, 0, 0, 16, 16);
   };
-  if(isTrap(id)) { drawTrapdoorIcon(ctx,atlas,T.trapdoor); }
-  else if(isBed(id)) { drawBedIcon(ctx,atlas); }
-  else if(itemBox(id)&&RENDER[id]!==12) {
-    const [x0,z0,x1,z1,y0,y1]=itemBox(id)!;
-    const project=(p:number[])=>[24+(p[0]-p[2])*20,32+(p[0]+p[2]-1)*10-p[1]*26];
-    const faces=[{f:3,p:[[x0,y1,z0],[x1,y1,z0],[x0,y1,z1]]},{f:5,p:[[x0,y1,z1],[x1,y1,z1],[x0,y0,z1]]},{f:1,p:[[x1,y1,z1],[x1,y1,z0],[x1,y0,z1]]}];
-    for(const face of faces){const [p,q,r]=face.p.map(project),tile=tileFor(id,face.f),crop=itemCrop(id)??[0,0,16,16],w=crop[2]-crop[0],h=crop[3]-crop[1];
-      ctx.setTransform((q[0]-p[0])/w,(q[1]-p[1])/w,(r[0]-p[0])/h,(r[1]-p[1])/h,p[0],p[1]);ctx.drawImage(atlas,(tile%16)*16+crop[0],Math.floor(tile/16)*16+crop[1],w,h,0,0,w,h);
-      if(face.f!==3){ctx.globalCompositeOperation='source-atop';ctx.fillStyle=face.f===1?'rgba(0,0,0,.35)':'rgba(0,0,0,.18)';ctx.fillRect(0,0,w,h);ctx.globalCompositeOperation='source-over';}
+  const projectBox = (p: number[]) => [24 + (p[0] - p[2]) * 19, 34 + (p[0] + p[2] - 1) * 9.5 - p[1] * 22];
+  const drawIsoBox = (
+    box: [number, number, number, number, number, number],
+    tiles: [number, number, number], // [top, front(+z), right(+x)]
+    crop?: readonly [number, number, number, number],
+  ) => {
+    const [x0, z0, x1, z1, y0, y1] = box;
+    const faces = [
+      { f: 3, t: tiles[0], p: [[x0, y1, z0], [x1, y1, z0], [x0, y1, z1]] },
+      { f: 5, t: tiles[1], p: [[x0, y1, z1], [x1, y1, z1], [x0, y0, z1]] },
+      { f: 1, t: tiles[2], p: [[x1, y1, z1], [x1, y1, z0], [x1, y0, z1]] },
+    ];
+    for (const face of faces) {
+      const [p, q, r] = face.p.map(projectBox);
+      const cr = crop ?? [0, 0, 16, 16];
+      const w = Math.max(1, cr[2] - cr[0]), h = Math.max(1, cr[3] - cr[1]);
+      // Convert bottom-up UV crop[1..3] to top-down canvas coordinates!
+      const sy = 16 - cr[3];
+      ctx.setTransform((q[0] - p[0]) / w, (q[1] - p[1]) / w, (r[0] - p[0]) / h, (r[1] - p[1]) / h, p[0], p[1]);
+      ctx.drawImage(atlas, (face.t % 16) * 16 + cr[0], Math.floor(face.t / 16) * 16 + sy, w, h, 0, 0, w, h);
+      if (face.f !== 3) {
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.fillStyle = face.f === 1 ? 'rgba(0,0,0,.35)' : 'rgba(0,0,0,.18)';
+        ctx.fillRect(0, 0, w, h);
+        ctx.globalCompositeOperation = 'source-over';
+      }
     }
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+  };
+
+  if (isTrap(id)) { drawTrapdoorIcon(ctx, atlas, T.trapdoor); }
+  else if (isBed(id)) { drawBedIcon(ctx, atlas); }
+  else if (isDoor(id)) {
+    // Crisp 2D Oak Door icon: upper windowed panel stacked over lower wood panel
+    const drawHalf = (tile: number, dy: number) => {
+      const sx = (tile % ATLAS_TILES) * TILE, sy = Math.floor(tile / ATLAS_TILES) * TILE;
+      ctx.drawImage(atlas, sx, sy, 16, 16, 13, dy, 22, 22);
+    };
+    drawHalf(T.door_top, 2);
+    drawHalf(T.door, 24);
+    ctx.strokeStyle = 'rgba(42,26,12,0.75)';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(13, 2, 22, 44);
+  } else if (isLadder(id) || RENDER[id] === 10) {
+    // Crisp 2D flat icons for Ladders, Torches, and Redstone Torches (Java inventory style)
+    ctx.setTransform(2.75, 0, 0, 2.75, 2, 2);
+    drawTile(tileFor(id, 0));
+  } else if (id === B.OAK_SIGN) {
+    // Authentic Minecraft Oak Sign icon: framed oak signboard on wooden post
+    ctx.fillStyle = '#6f4e28'; ctx.fillRect(21, 29, 6, 16);
+    ctx.fillStyle = '#8b6536'; ctx.fillRect(22, 29, 3, 15);
+    ctx.fillStyle = '#5e4220'; ctx.fillRect(5, 8, 38, 23);
+    ctx.fillStyle = '#b98f55'; ctx.fillRect(7, 10, 34, 19);
+    ctx.fillStyle = '#c8a066'; ctx.fillRect(8, 11, 32, 3);
+    ctx.fillStyle = '#9a7340';
+    ctx.fillRect(7, 15, 34, 1); ctx.fillRect(7, 21, 34, 1); ctx.fillRect(7, 26, 34, 1);
+    ctx.fillStyle = 'rgba(54,36,16,0.55)';
+    ctx.fillRect(11, 13, 26, 2); ctx.fillRect(13, 18, 22, 2); ctx.fillRect(15, 23, 18, 2);
+  } else if (id === B.DRAGON_EGG) {
+    // Authentic 4-tier stepped isometric Dragon Egg
+    const t = T.dragon_egg;
+    drawIsoBox([3 / 16, 3 / 16, 13 / 16, 13 / 16, 0, 3 / 16], [t, t, t]);
+    drawIsoBox([1 / 16, 1 / 16, 15 / 16, 15 / 16, 3 / 16, 10 / 16], [t, t, t]);
+    drawIsoBox([3 / 16, 3 / 16, 13 / 16, 13 / 16, 10 / 16, 14 / 16], [t, t, t]);
+    drawIsoBox([5 / 16, 5 / 16, 11 / 16, 11 / 16, 14 / 16, 1], [t, t, t]);
+  } else if (id === B.ANVIL) {
+    // Authentic 4-tier stepped 3D Anvil
+    const t = T.anvil;
+    drawIsoBox([2 / 16, 2 / 16, 14 / 16, 14 / 16, 0, 4 / 16], [t, t, t]);
+    drawIsoBox([4 / 16, 3 / 16, 12 / 16, 13 / 16, 4 / 16, 6 / 16], [t, t, t]);
+    drawIsoBox([5 / 16, 4 / 16, 11 / 16, 12 / 16, 6 / 16, 10 / 16], [t, t, t]);
+    drawIsoBox([0, 2 / 16, 1, 14 / 16, 10 / 16, 1], [t, t, t]);
+  } else if (id === B.ENDER_CHEST) {
+    // Authentic 14×14 Ender Chest with glowing cyan-obsidian latch
+    drawIsoBox([1 / 16, 1 / 16, 15 / 16, 15 / 16, 0, 14 / 16], [T.ender_chest_top, T.ender_chest_front, T.ender_chest_side]);
+    drawIsoBox([7 / 16, 15 / 16, 9 / 16, 1, 7 / 16, 11 / 16], [T.ender_chest_front, T.ender_chest_front, T.ender_chest_front], [7, 7, 9, 11]);
+  } else if (RENDER[id] === 9) {
+    // Authentic 2-post + 2-rail Minecraft Fence icon
+    const t = tileFor(id, 0);
+    drawIsoBox([1 / 16, 6 / 16, 5 / 16, 10 / 16, 0, 1], [t, t, t]);
+    drawIsoBox([4 / 16, 7 / 16, 12 / 16, 9 / 16, 5 / 16, 8 / 16], [t, t, t]);
+    drawIsoBox([4 / 16, 7 / 16, 12 / 16, 9 / 16, 11 / 16, 14 / 16], [t, t, t]);
+    drawIsoBox([11 / 16, 6 / 16, 15 / 16, 10 / 16, 0, 1], [t, t, t]);
+  } else if (id === B.CAMPFIRE) {
+    // Authentic Campfire icon: crossed logs + glowing embers + bright layered flame
+    drawIsoBox([0, 1 / 16, 1, 5 / 16, 0, 4 / 16], [T.log_side, T.log_side, T.log_top]);
+    drawIsoBox([0, 11 / 16, 1, 15 / 16, 0, 4 / 16], [T.log_side, T.log_side, T.log_top]);
+    drawIsoBox([1 / 16, 0, 5 / 16, 1, 3 / 16, 7 / 16], [T.log_side, T.log_top, T.log_side]);
+    drawIsoBox([11 / 16, 0, 15 / 16, 1, 3 / 16, 7 / 16], [T.log_side, T.log_top, T.log_side]);
+    // Glowing coal bed & vivid 2D flame tongue
+    ctx.fillStyle = '#c83412'; ctx.fillRect(14, 24, 20, 8);
+    ctx.fillStyle = '#ff6a14';
+    ctx.beginPath(); ctx.moveTo(14, 29); ctx.lineTo(18, 13); ctx.lineTo(23, 19); ctx.lineTo(26, 6); ctx.lineTo(31, 17); ctx.lineTo(35, 13); ctx.lineTo(34, 29); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffd230';
+    ctx.beginPath(); ctx.moveTo(18, 29); ctx.lineTo(21, 17); ctx.lineTo(25, 12); ctx.lineTo(29, 19); ctx.lineTo(30, 29); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#fff5a8'; ctx.fillRect(22, 22, 5, 6);
+  } else if (RENDER[id] === 13) {
+    // Authentic Lantern / Soul Lantern icon: iron housing + glowing amber or soul-cyan core + ring
+    const soul = id === B.SOUL_LANTERN;
+    ctx.fillStyle = '#3c424c';
+    ctx.fillRect(20, 4, 8, 3); ctx.fillRect(19, 6, 3, 6); ctx.fillRect(26, 6, 3, 6);
+    ctx.fillRect(16, 12, 16, 4);
+    ctx.fillStyle = '#2c3038'; ctx.fillRect(13, 16, 22, 25);
+    ctx.fillStyle = soul ? '#48e8e4' : '#ffbf46'; ctx.fillRect(16, 19, 16, 18);
+    ctx.fillStyle = soul ? '#b6fffc' : '#fff2a6'; ctx.fillRect(19, 22, 10, 12);
+    ctx.fillStyle = '#484f5c'; ctx.fillRect(12, 39, 24, 5); ctx.fillRect(12, 15, 24, 3);
+  } else if (RENDER[id] === 14) {
+    // Authentic Bell icon: stone side posts + dark oak bar + gleaming golden bell
+    ctx.fillStyle = '#7e7e86'; ctx.fillRect(5, 14, 7, 30); ctx.fillRect(36, 14, 7, 30);
+    ctx.fillStyle = '#5a5a60'; ctx.fillRect(5, 39, 7, 5); ctx.fillRect(36, 39, 7, 5);
+    ctx.fillStyle = '#7a5228'; ctx.fillRect(10, 14, 28, 6);
+    ctx.fillStyle = '#d49d20'; ctx.fillRect(17, 20, 14, 4);
+    ctx.fillStyle = '#f2c83b'; ctx.fillRect(15, 24, 18, 12);
+    ctx.fillStyle = '#ffe578'; ctx.fillRect(18, 25, 5, 10);
+    ctx.fillStyle = '#e0ab24'; ctx.fillRect(13, 36, 22, 4);
+    ctx.fillStyle = '#a07214'; ctx.fillRect(21, 40, 6, 3);
+  } else if (RENDER[id] === 15) {
+    // Authentic Brewing Stand icon: cobblestone base + golden blaze rod + stand arms
+    ctx.fillStyle = '#6c6c74';
+    ctx.fillRect(6, 38, 13, 6); ctx.fillRect(29, 38, 13, 6); ctx.fillRect(17, 40, 14, 6);
+    ctx.fillStyle = '#92929a';
+    ctx.fillRect(7, 39, 11, 3); ctx.fillRect(30, 39, 11, 3); ctx.fillRect(18, 41, 12, 3);
+    ctx.fillStyle = '#c88014'; ctx.fillRect(21, 8, 6, 32);
+    ctx.fillStyle = '#ffcf3c'; ctx.fillRect(22, 8, 4, 30);
+    ctx.fillStyle = '#fff08a'; ctx.fillRect(23, 10, 2, 18);
+    ctx.fillStyle = '#b47218';
+    ctx.fillRect(10, 18, 12, 4); ctx.fillRect(10, 18, 4, 10);
+    ctx.fillRect(26, 22, 12, 4); ctx.fillRect(34, 22, 4, 10);
+  } else if (id === B.LEVER || id === B.LEVER_ON) {
+    // Authentic Lever icon: cobblestone base + angled wooden lever handle
+    drawIsoBox([4 / 16, 4 / 16, 12 / 16, 12 / 16, 0, 4 / 16], [T.cobble, T.cobble, T.cobble]);
+    ctx.strokeStyle = '#5e3d1e'; ctx.lineWidth = 7; ctx.lineCap = 'square';
+    ctx.beginPath(); ctx.moveTo(24, 33); ctx.lineTo(35, 11); ctx.stroke();
+    ctx.strokeStyle = '#a07040'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(24, 33); ctx.lineTo(35, 11); ctx.stroke();
+    ctx.fillStyle = '#c94030'; ctx.fillRect(32, 7, 6, 6);
+  } else if (id === B.BUTTON || id === B.BUTTON_ON) {
+    drawIsoBox([4 / 16, 5 / 16, 12 / 16, 11 / 16, 0, 3 / 16], [T.stone, T.stone, T.stone]);
+  } else if (id === B.ENCHANT) {
+    // Authentic 3/4-height Enchanting Table with crimson-gold floating spellbook
+    drawIsoBox([0, 0, 1, 1, 0, 12 / 16], [T.enchant_top, T.enchant_side, T.enchant_side]);
+    ctx.fillStyle = '#8b1e28'; ctx.fillRect(16, 7, 16, 9);
+    ctx.fillStyle = '#f2e8cc'; ctx.fillRect(18, 9, 5, 6); ctx.fillRect(25, 9, 5, 6);
+    ctx.fillStyle = '#e8c43c'; ctx.fillRect(16, 7, 16, 2); ctx.fillRect(23, 7, 2, 9);
+  } else if (itemBox(id) && RENDER[id] !== 12) {
+    const b = itemBox(id)!;
+    drawIsoBox([b[0], b[1], b[2], b[3], b[4], b[5]], [tileFor(id, 3), tileFor(id, 5), tileFor(id, 1)], itemCrop(id) ?? undefined);
   }
   else if (isStairs(id) || isSlab(id)) {
     const project=(p:number[])=>[24+(p[0]-p[2])*20,26+(p[0]+p[2])*10-p[1]*22];

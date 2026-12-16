@@ -3213,9 +3213,9 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 
 section('2.8/2.8.1: wersja wydania');
 {
-  // 2.15: wydanie naprawia pełny ekran na telefonie.
-  check('release label is the current line', GAME_VERSION === '4.45.1', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Postacie w świetle świata', GAME_RELEASE_NAME);
+  // 4.50: bloki użytkowe, redstone, żywa farma i trwałe tabliczki.
+  check('release label is the current line', GAME_VERSION === '4.50.0', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Bloki użytkowe, redstone i żywa farma', GAME_RELEASE_NAME);
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
   check('2.32 highlights mention potato performance', RELEASE_HIGHLIGHTS.some((h) => /ziemniak|ZOMBIES/i.test(h.title)));
@@ -10424,6 +10424,79 @@ section('4.49: Java parity roadmap (F1/F2/F3/F5, signs, thunder, redstone, mount
   check('/msg suggests matching online player names', msgSugs.length === 1 && msgSugs[0].value === '/msg Alice ');
   const weatherSugs = suggestCommandArgs('/weather t', []);
   check('/weather suggests thunder', weatherSugs.some((s) => s.label === 'thunder'));
+}
+
+// =========================================================== 4.50 Functional blocks, Trapdoor/Door fix, Redstone mechanisms & Breeding
+{
+  const { isStorageBlock, isRedstoneSource, isTrapOpen, isDoorOpen, trapIdFor, doorPair, CREATIVE_BLOCKS } = await import('../src/game/blocks');
+  const { CREATIVE_CATEGORIES } = await import('../src/game/creativeCategories');
+  const { tickRedstone } = await import('../src/game/redstone');
+  const { blockDrops } = await import('../src/game/items');
+  const { Mob } = await import('../src/game/mobs');
+  const { suggestCommandArgs } = await import('../src/game/commands');
+
+  // 1. Critical Trapdoor & Door manual toggle regression: unpowered open trapdoor/door MUST stay open after tickRedstone!
+  const tw = new World(450, true, false);
+  const openTrap = trapIdFor(0, false, true);
+  tw.setBlock(4, 20, 4, openTrap);
+  tickRedstone(tw, new Set(['4,20,4']));
+  check('manually opened unpowered trapdoor stays open across redstone ticks', isTrapOpen(tw.peekBlock(4, 20, 4)));
+
+  const openDoorBot = doorPair(0, true, false, 0);
+  const openDoorTop = doorPair(0, true, true, 0);
+  tw.setBlock(6, 20, 6, openDoorBot);
+  tw.setBlock(6, 21, 6, openDoorTop);
+  tickRedstone(tw, new Set(['6,20,6', '6,21,6']));
+  check('manually opened unpowered door stays open across redstone ticks', isDoorOpen(tw.peekBlock(6, 20, 6)) && isDoorOpen(tw.peekBlock(6, 21, 6)));
+
+  // Powering a closed trapdoor with redstone opens it, and removing power closes it (edge-triggered)
+  const closedTrap = trapIdFor(0, false, false);
+  tw.setBlock(8, 20, 8, closedTrap);
+  tw.setBlock(9, 20, 8, B.REDSTONE_BLOCK);
+  tickRedstone(tw, new Set(['9,20,8', '8,20,8']));
+  check('redstone rising edge opens closed trapdoor', isTrapOpen(tw.peekBlock(8, 20, 8)));
+  tw.setBlock(9, 20, 8, B.AIR);
+  tickRedstone(tw, new Set(['9,20,8', '8,20,8']));
+  check('redstone falling edge closes powered trapdoor', !isTrapOpen(tw.peekBlock(8, 20, 8)));
+
+  // 2. Functional containers, Ender Chest, Creative categories & no duplicate directional chests
+  check('barrel and dispenser are registered storage containers', isStorageBlock(B.BARREL) && isStorageBlock(B.DISPENSER) && isStorageBlock(B.CHEST));
+  eq('ender chest drops 8 obsidian without silk touch', blockDrops(B.ENDER_CHEST, I.DIAMOND_PICK)[0]?.count, 8);
+  const funcCat = CREATIVE_CATEGORIES.find((c) => c.id === 'functional')!;
+  check('functional tab includes Anvil, Brewing Stand, Barrel, and Ender Chest',
+    funcCat.items.includes(B.ANVIL) && funcCat.items.includes(B.BREWING) && funcCat.items.includes(B.BARREL) && funcCat.items.includes(B.ENDER_CHEST));
+  check('duplicate directional chests are hidden from creative inventory',
+    !CREATIVE_BLOCKS.includes(B.CHEST_E) && !CREATIVE_BLOCKS.includes(B.LOOT_CHEST_E));
+
+  // 3. Dispenser, Note Block rising-edge triggers, Observer source & dynamic Target/Detector Rail sources
+  check('active observer emits redstone power', isRedstoneSource(B.OBSERVER_ON) && !isRedstoneSource(B.OBSERVER));
+  let dispenserFires = 0, noteFires = 0;
+  tw.setBlock(12, 20, 12, B.DISPENSER);
+  tw.setBlock(12, 20, 14, B.NOTE_BLOCK);
+  const dynSources = new Set<string>(['12,20,13']);
+  tickRedstone(tw, new Set(['12,20,13']), {
+    activeSources: dynSources,
+    onTriggerDispenser: () => { dispenserFires++; },
+    onTriggerNoteBlock: () => { noteFires++; },
+  });
+  eq('dynamic source rising edge triggers Dispenser and Note Block once', dispenserFires + noteFires, 2);
+  tickRedstone(tw, new Set(['12,20,13']), {
+    activeSources: dynSources,
+    onTriggerDispenser: () => { dispenserFires++; },
+    onTriggerNoteBlock: () => { noteFires++; },
+  });
+  eq('sustained redstone power does not re-trigger Dispenser or Note Block', dispenserFires + noteFires, 2);
+
+  // 4. Animal breeding, baby scaling & Milk Bucket
+  const cow = new Mob('cow', 0, 70, 0);
+  check('adult cow enters love mode', cow.enterLove() && cow.loveTimer > 0);
+  cow.setBaby(true, 60);
+  check('baby animal scales down and rejects love mode', cow.isBaby && cow.group.scale.x < 0.7 && !cow.enterLove());
+  check('milk bucket item is registered', ITEMS[I.MILK_BUCKET]?.kind === 'bucket');
+
+  // 5. /dzialka tp autocomplete
+  const plotTpSugs = suggestCommandArgs('/dzialka t', []);
+  check('/dzialka suggests tp subcommand', plotTpSugs.some((s) => s.label === 'tp'));
 }
 
 // =================================================================== report

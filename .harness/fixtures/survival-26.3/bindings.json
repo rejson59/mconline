@@ -240,6 +240,8 @@
     "saddle": 617,
     "end_portal_frame": 581,
     "dragon_egg": 584,
+    "ender_chest": 585,
+    "milk_bucket": 618,
     "oak_stairs": 279,
     "cobblestone_stairs": 283,
     "brick_stairs": 287,
@@ -625,6 +627,8 @@
     "581": "end_portal_frame",
     "582": "end_portal_frame",
     "583": "end_portal",
-    "584": "dragon_egg"
+    "584": "dragon_egg",
+    "585": "ender_chest",
+    "586": "observer"
   }
 }

@@ -309,6 +309,8 @@ export interface NetLike {
   say(text: string): void;
   whisper?(toId: string, text: string): void;
   sendSign?(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]): void;
+  deleteSign?(x: number, y: number, z: number, d: 'o' | 'n' | 'e'): void;
+  loadSigns?(): Promise<{ d: 'o' | 'n' | 'e'; x: number; y: number; z: number; lines: [string, string, string, string] }[]>;
   tick(): void;
   close(reason?: string): void;
   /** 2.19: zapis postępu gracza (tylko serwer publiczny). */

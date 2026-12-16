@@ -119,7 +119,7 @@ export const I = {
   GOLD_PICK:600, GOLD_AXE:601, GOLD_SHOVEL:602, GOLD_SWORD:603, GOLD_HOE:604,
   IRON_NUGGET:605, GOLD_NUGGET:606, COPPER:607, AMETHYST:608, BRICK_ITEM:609, CLAY_BALL:610,
   RED_DYE:611, YELLOW_DYE:612, GREEN_DYE:613, BLUE_DYE:614, BLACK_DYE:615,
-  EYE_OF_ENDER: 616, SADDLE: 617,
+  EYE_OF_ENDER: 616, SADDLE: 617, MILK_BUCKET: 618,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass';
@@ -236,6 +236,7 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.ENDER_PEARL, name: 'Perła Endu', keys: ['perla_endu', 'ender_pearl', 'perla'], kind: 'material', color: '#3a8a7a' },
   { id: I.EYE_OF_ENDER, name: 'Oko Kresu', keys: ['oko_kresu', 'oko_endu', 'eye_of_ender', 'ender_eye'], kind: 'material', color: '#46d89c' },
   { id: I.SADDLE, name: 'Siodło', keys: ['siodlo', 'siodło', 'saddle'], kind: 'material', color: '#8a4a24', stack: 1 },
+  { id: I.MILK_BUCKET, name: 'Wiadro mleka', keys: ['wiadro_mleka', 'mleko', 'milk', 'milk_bucket'], kind: 'bucket', color: '#f4f6fa', stack: 1 },
   { id: I.BLAZE_ROD, name: 'Płomienna różdżka', keys: ['blaze_rod', 'plomienna_rozdzka'], kind: 'material', color: '#e8a020' },
   { id: I.GHAST_TEAR, name: 'Łza Ghasta', keys: ['ghast_tear', 'lza_ghasta'], kind: 'material', color: '#f0f0f0' },
   { id: I.MAGMA_CREAM, name: 'Magmowy krem', keys: ['magma_cream', 'magmowy_krem'], kind: 'material', color: '#c85a2a' },
@@ -560,6 +561,7 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
     return [];
   }
   if (shears && (blockId === B.LEAVES || blockId === B.BIRCH_LEAVES || blockId === B.ACACIA_LEAVES || blockId === B.JUNGLE_LEAVES || blockId === B.TALLGRASS)) return [{ id: blockId, count: 1 }];
+  if (blockId === B.ENDER_CHEST) return [{ id: B.OBSIDIAN, count: 8 }];
   if (blockId === B.CAMPFIRE || blockId === B.CAMPFIRE_OFF) return [{ id: I.CHARCOAL, count: 2 }];
   if (blockId === B.GRAVEL) return Math.random() < [0.1, 0.14285715, 0.25, 1][Math.min(3, fortune)] ? [{ id: I.FLINT, count: 1 }] : [{ id: B.GRAVEL, count: 1 }];
   if (blockId === B.COAL_ORE) return tier >= 1 ? [{ id: I.COAL, count: oreDropMultiplier(fortune) }] : [];

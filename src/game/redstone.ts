@@ -11,10 +11,24 @@ export type WorldLike = {
 export interface RedstoneHooks {
   /** Optional map of `"x,y,z"` -> facing `[dx,dy,dz]` for directional pistons (default `[0, 1, 0]` up). */
   pistonDirs?: Map<string, [number, number, number]>;
+  /** Dynamic redstone power sources (`"x,y,z"` keys for active Target Blocks, Detector Rails, etc.). */
+  activeSources?: Set<string>;
   /** Called when redstone power ignites a TNT block. */
   onIgniteTnt?: (x: number, y: number, z: number) => void;
+  /** Called on rising redstone edge for a Dispenser. */
+  onTriggerDispenser?: (x: number, y: number, z: number) => void;
+  /** Called on rising redstone edge for a Note Block. */
+  onTriggerNoteBlock?: (x: number, y: number, z: number) => void;
   /** Called whenever a piston or redstone mechanism modifies a block so net/chunks refresh. */
   onBlockUpdate?: (x: number, y: number, z: number, id: number) => void;
+}
+
+const poweredDoorState = new WeakMap<WorldLike, Set<string>>();
+const poweredTriggerState = new WeakMap<WorldLike, Set<string>>();
+function getWorldSet(map: WeakMap<WorldLike, Set<string>>, world: WorldLike): Set<string> {
+  let set = map.get(world);
+  if (!set) { set = new Set<string>(); map.set(world, set); }
+  return set;
 }
 
 const DIRS: [number, number, number][] = [
@@ -25,7 +39,7 @@ const HORIZ: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const IMMOVABLE = new Set<number>([
   B.BEDROCK, B.OBSIDIAN, B.CRYING_OBSIDIAN, B.PISTON_HEAD,
-  B.CHEST, B.LOOT_CHEST, B.FURNACE, B.FURNACE_ON, B.ENCHANT, B.ANVIL,
+  B.CHEST, B.LOOT_CHEST, B.ENDER_CHEST, B.FURNACE, B.FURNACE_ON, B.ENCHANT, B.ANVIL,
   B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.END_PORTAL, B.NETHER_PORTAL,
 ]);
 
@@ -40,6 +54,7 @@ function canMove(id: number): boolean {
 export function computeRedstoneSignal(
   world: WorldLike,
   seeds: Iterable<string>,
+  activeSources?: Set<string>,
 ): Map<string, number> {
   const wires = new Set<string>();
   const scanQueue: [number, number, number][] = [];
@@ -87,8 +102,9 @@ export function computeRedstoneSignal(
     const [x, y, z] = k.split(',').map(Number);
     let direct = 0;
     for (const [dx, dy, dz] of DIRS) {
-      const nid = world.peekBlock(x + dx, y + dy, z + dz);
-      if (isRedstoneSource(nid)) { direct = 15; break; }
+      const nx = x + dx, ny = y + dy, nz = z + dz;
+      const nid = world.peekBlock(nx, ny, nz);
+      if (isRedstoneSource(nid) || activeSources?.has(`${nx},${ny},${nz}`)) { direct = 15; break; }
     }
     if (direct > 0) {
       power.set(k, direct);
@@ -120,19 +136,20 @@ export function computeRedstoneSignal(
   return power;
 }
 
-export function isBlockPowered(world: WorldLike, x: number, y: number, z: number): boolean {
+export function isBlockPowered(world: WorldLike, x: number, y: number, z: number, activeSources?: Set<string>): boolean {
   for (const [dx, dy, dz] of DIRS) {
-    const nid = world.peekBlock(x + dx, y + dy, z + dz);
-    if (isRedstoneSource(nid) || nid === B.REDSTONE_WIRE_ON) return true;
+    const nx = x + dx, ny = y + dy, nz = z + dz;
+    const nid = world.peekBlock(nx, ny, nz);
+    if (isRedstoneSource(nid) || nid === B.REDSTONE_WIRE_ON || activeSources?.has(`${nx},${ny},${nz}`)) return true;
   }
   return false;
 }
 
 /** True when a powered rail is energized directly or via an adjacent chain of up to 8 powered rails. */
-export function isPoweredRailActive(world: WorldLike, x: number, y: number, z: number): boolean {
+export function isPoweredRailActive(world: WorldLike, x: number, y: number, z: number, activeSources?: Set<string>): boolean {
   const isPRail = (id: number) => id === B.POWERED_RAIL || id === B.POWERED_RAIL_EW;
   if (!isPRail(world.peekBlock(x, y, z))) return false;
-  if (isBlockPowered(world, x, y, z)) return true;
+  if (isBlockPowered(world, x, y, z, activeSources)) return true;
   const visited = new Set<string>([`${x},${y},${z}`]);
   const q: [number, number, number, number][] = [[x, y, z, 0]];
   let h = 0;
@@ -146,7 +163,7 @@ export function isPoweredRailActive(world: WorldLike, x: number, y: number, z: n
         if (visited.has(nk)) continue;
         if (!isPRail(world.peekBlock(nx, ny, nz))) continue;
         visited.add(nk);
-        if (isBlockPowered(world, nx, ny, nz)) return true;
+        if (isBlockPowered(world, nx, ny, nz, activeSources)) return true;
         q.push([nx, ny, nz, dist + 1]);
       }
     }
@@ -205,8 +222,11 @@ function retractPiston(world: WorldLike, x: number, y: number, z: number, dir: [
 }
 
 export function tickRedstone(world: WorldLike, changed: Set<string>, hooks?: RedstoneHooks) {
+  const sources = hooks?.activeSources;
+  const poweredDoors = getWorldSet(poweredDoorState, world);
+  const poweredTriggers = getWorldSet(poweredTriggerState, world);
   // 1. Propagate 0..15 redstone wire signal first
-  const wirePower = computeRedstoneSignal(world, changed);
+  const wirePower = computeRedstoneSignal(world, changed, sources);
   const toCheck = new Set<string>();
 
   for (const [k, lvl] of wirePower) {
@@ -224,44 +244,74 @@ export function tickRedstone(world: WorldLike, changed: Set<string>, hooks?: Red
     toCheck.add(key);
   }
 
-  // 2. Update redstone lamps, torches (NOT gates), doors/trapdoors, TNT, and pistons
+  // 2. Update redstone lamps, torches (NOT gates), doors/trapdoors (edge-triggered!), dispensers, note blocks, TNT, and pistons
   for (const key of toCheck) {
     const [x, y, z] = key.split(',').map(Number);
     const id = world.getBlock(x, y, z);
+    if (!isDoor(id) && !isTrap(id)) poweredDoors.delete(key);
+    if (id !== B.DISPENSER && id !== B.NOTE_BLOCK) poweredTriggers.delete(key);
     if (id === B.REDSTONE_LAMP) {
-      if (isBlockPowered(world, x, y, z)) setAndNotify(world, x, y, z, B.REDSTONE_LAMP_ON, hooks);
+      if (isBlockPowered(world, x, y, z, sources)) setAndNotify(world, x, y, z, B.REDSTONE_LAMP_ON, hooks);
     } else if (id === B.REDSTONE_LAMP_ON) {
-      if (!isBlockPowered(world, x, y, z)) setAndNotify(world, x, y, z, B.REDSTONE_LAMP, hooks);
+      if (!isBlockPowered(world, x, y, z, sources)) setAndNotify(world, x, y, z, B.REDSTONE_LAMP, hooks);
     } else if (id === B.REDSTONE_TORCH) {
       const below = world.getBlock(x, y - 1, z);
-      if (isBlockPowered(world, x, y - 1, z) || isRedstoneSource(below)) {
+      if (isBlockPowered(world, x, y - 1, z, sources) || isRedstoneSource(below)) {
         setAndNotify(world, x, y, z, B.REDSTONE_TORCH_OFF, hooks);
       }
     } else if (id === B.REDSTONE_TORCH_OFF) {
       const below = world.getBlock(x, y - 1, z);
-      if (!isBlockPowered(world, x, y - 1, z) && !isRedstoneSource(below)) {
+      if (!isBlockPowered(world, x, y - 1, z, sources) && !isRedstoneSource(below)) {
         setAndNotify(world, x, y, z, B.REDSTONE_TORCH, hooks);
       }
     } else if (id === B.PISTON || id === B.STICKY_PISTON) {
       const dir: [number, number, number] = hooks?.pistonDirs?.get(key) ?? [0, 1, 0];
-      if (isBlockPowered(world, x, y, z)) extendPiston(world, x, y, z, dir, hooks);
+      if (isBlockPowered(world, x, y, z, sources)) extendPiston(world, x, y, z, dir, hooks);
       else retractPiston(world, x, y, z, dir, id === B.STICKY_PISTON, hooks);
     } else if (id === B.TNT && hooks?.onIgniteTnt) {
-      if (isBlockPowered(world, x, y, z)) hooks.onIgniteTnt(x, y, z);
+      if (isBlockPowered(world, x, y, z, sources)) hooks.onIgniteTnt(x, y, z);
+    } else if (id === B.DISPENSER) {
+      const powered = isBlockPowered(world, x, y, z, sources);
+      const was = poweredTriggers.has(key);
+      if (powered && !was) { poweredTriggers.add(key); hooks?.onTriggerDispenser?.(x, y, z); }
+      else if (!powered && was) poweredTriggers.delete(key);
+    } else if (id === B.NOTE_BLOCK) {
+      const powered = isBlockPowered(world, x, y, z, sources);
+      const was = poweredTriggers.has(key);
+      if (powered && !was) { poweredTriggers.add(key); hooks?.onTriggerNoteBlock?.(x, y, z); }
+      else if (!powered && was) poweredTriggers.delete(key);
     } else if (isDoor(id)) {
-      const powered = isBlockPowered(world, x, y, z) || isBlockPowered(world, x, y - 1, z) || isBlockPowered(world, x, y + 1, z);
-      if (powered !== isDoorOpen(id)) {
-        const flipDoor = (did: number) => doorPair(doorFacing(did), powered, isDoorTop(did), doorHinge(did));
-        setAndNotify(world, x, y, z, flipDoor(id), hooks);
-        // Sync paired upper/lower door half
-        const up = world.peekBlock(x, y + 1, z);
-        if (isDoor(up) && isDoorOpen(up) !== powered) setAndNotify(world, x, y + 1, z, flipDoor(up), hooks);
-        const dn = world.peekBlock(x, y - 1, z);
-        if (isDoor(dn) && isDoorOpen(dn) !== powered) setAndNotify(world, x, y - 1, z, flipDoor(dn), hooks);
+      // Java parity: only redstone power transitions toggle doors/trapdoors so manual clicks stay open/closed.
+      const powered = isBlockPowered(world, x, y, z, sources) || isBlockPowered(world, x, y - 1, z, sources) || isBlockPowered(world, x, y + 1, z, sources);
+      const was = poweredDoors.has(key);
+      if (powered !== was) {
+        if (powered) poweredDoors.add(key);
+        else poweredDoors.delete(key);
+        if (powered !== isDoorOpen(id)) {
+          const flipDoor = (did: number) => doorPair(doorFacing(did), powered, isDoorTop(did), doorHinge(did));
+          setAndNotify(world, x, y, z, flipDoor(id), hooks);
+          const up = world.peekBlock(x, y + 1, z);
+          if (isDoor(up) && isDoorOpen(up) !== powered) {
+            if (powered) poweredDoors.add(`${x},${y + 1},${z}`);
+            else poweredDoors.delete(`${x},${y + 1},${z}`);
+            setAndNotify(world, x, y + 1, z, flipDoor(up), hooks);
+          }
+          const dn = world.peekBlock(x, y - 1, z);
+          if (isDoor(dn) && isDoorOpen(dn) !== powered) {
+            if (powered) poweredDoors.add(`${x},${y - 1},${z}`);
+            else poweredDoors.delete(`${x},${y - 1},${z}`);
+            setAndNotify(world, x, y - 1, z, flipDoor(dn), hooks);
+          }
+        }
       }
     } else if (isTrap(id)) {
-      const powered = isBlockPowered(world, x, y, z);
-      if (powered !== isTrapOpen(id)) setAndNotify(world, x, y, z, trapIdFor(trapFacing(id), isTrapTop(id), powered), hooks);
+      const powered = isBlockPowered(world, x, y, z, sources);
+      const was = poweredDoors.has(key);
+      if (powered !== was) {
+        if (powered) poweredDoors.add(key);
+        else poweredDoors.delete(key);
+        if (powered !== isTrapOpen(id)) setAndNotify(world, x, y, z, trapIdFor(trapFacing(id), isTrapTop(id), powered), hooks);
+      }
     }
   }
 }

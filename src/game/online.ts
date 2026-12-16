@@ -878,7 +878,35 @@ export class PublicServer implements NetLike {
   }
 
   sendSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]) {
-    this.send({ t: 'sign', from: this.id, to: '*', x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines });
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    this.send({ t: 'sign', from: this.id, to: '*', x: ix, y: iy, z: iz, d, lines });
+    void Promise.resolve(this.client.rpc('mconline_sign_set', { p_dim: d, p_x: ix, p_y: iy, p_z: iz, p_lines: lines })).catch(() => {});
+  }
+
+  deleteSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e') {
+    const ix = Math.floor(x), iy = Math.floor(y), iz = Math.floor(z);
+    void Promise.resolve(this.client.rpc('mconline_sign_set', { p_dim: d, p_x: ix, p_y: iy, p_z: iz, p_lines: null })).catch(() => {});
+  }
+
+  async loadSigns(): Promise<{ d: 'o' | 'n' | 'e'; x: number; y: number; z: number; lines: [string, string, string, string] }[]> {
+    try {
+      const { data, error } = await this.client.from('blockcraft_signs').select('dim,x,y,z,lines').eq('world', this.worldId).limit(2000);
+      if (error || !Array.isArray(data)) return [];
+      return data.map((row: any) => ({
+        d: (row.dim === 'n' || row.dim === 'e' ? row.dim : 'o') as 'o' | 'n' | 'e',
+        x: Math.trunc(Number(row.x) || 0),
+        y: Math.trunc(Number(row.y) || 0),
+        z: Math.trunc(Number(row.z) || 0),
+        lines: [
+          String(row.lines?.[0] ?? ''),
+          String(row.lines?.[1] ?? ''),
+          String(row.lines?.[2] ?? ''),
+          String(row.lines?.[3] ?? ''),
+        ] as [string, string, string, string],
+      }));
+    } catch {
+      return [];
+    }
   }
 
   /** Zegar publicznego serwera nie potrzebuje rozsyłania stanu. */
