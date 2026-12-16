@@ -18,7 +18,12 @@ export type EnchId =
   | 'silktouch'
   | 'unbreaking'
   | 'sharpness'
+  | 'smite'
+  | 'bane'
+  | 'fireaspect'
   | 'power'
+  | 'flame'
+  | 'punch'
   | 'infinity'
   | 'knockback'
   | 'looting'
@@ -50,8 +55,18 @@ export const ENCHANTS: EnchDef[] = [
     desc: (l) => `${Math.round(l / (l + 1) * 100)}% szans oszczędzenia punktu narzędzia; na zbroi ${Math.round(.4 * l / (l + 1) * 100)}%.` },
   { id: 'sharpness', name: 'Ostrość', max: 5, keys: ['ostrzosc', 'sharpness'],
     desc: (l) => `+${(l * 0.5 + 0.5).toFixed(1)} obrażeń w zwarciu.` },
+  { id: 'smite', name: 'Kara', max: 5, keys: ['kara', 'smite'],
+    desc: (l) => `+${(l * 2.5).toFixed(1)} obrażeń wobec nieumarłych (zombie, szkielety).` },
+  { id: 'bane', name: 'Klątwa stawonogów', max: 5, keys: ['klatwa_stawonogow', 'bane', 'stawonogi'],
+    desc: (l) => `+${(l * 2.5).toFixed(1)} obrażeń wobec pająków.` },
+  { id: 'fireaspect', name: 'Ogień', max: 2, keys: ['ogien', 'fire_aspect', 'fireaspect'],
+    desc: (l) => `Trafiony mob pali się przez ${4 * l} s (Blaze odporny).` },
   { id: 'power', name: 'Moc', max: 5, keys: ['moc', 'power'],
     desc: (l) => `Strzały zadają ${l * 30}% więcej obrażeń.` },
+  { id: 'flame', name: 'Płomień', max: 1, keys: ['plomien', 'flame'],
+    desc: () => 'Strzały podpalają trafiony cel.' },
+  { id: 'punch', name: 'Cios', max: 2, keys: ['cios', 'punch'],
+    desc: (l) => `Strzały odrzucają przeciwników ${l * 60}% mocniej.` },
   { id: 'infinity', name: 'Nieskończoność', max: 1, keys: ['nieskonczonosc', 'infinity'],
     desc: () => 'Łuk nie zużywa strzał (musisz mieć choć jedną).' },
   { id: 'knockback', name: 'Odrzut', max: 2, keys: ['odrzut', 'knockback'],
@@ -120,8 +135,8 @@ export function canEnchant(itemId: number, ench: EnchId | string): boolean {
     case 'fortune': return t.some((x) => x === 'pick' || x === 'shovel' || x === 'hoe');
     case 'silktouch': return t.some((x) => x === 'pick' || x === 'axe' || x === 'shovel' || x === 'hoe');
     case 'unbreaking': return t.length > 0;
-    case 'sharpness': return t.includes('sword');
-    case 'power': case 'infinity': return t.includes('bow');
+    case 'sharpness': case 'smite': case 'bane': case 'fireaspect': return t.includes('sword');
+    case 'power': case 'flame': case 'punch': case 'infinity': return t.includes('bow');
     case 'knockback': case 'looting': return t.includes('sword');
     case 'protection': return t.includes('armor');
     case 'featherfalling': return t.includes('armor') && ITEMS[itemId]?.armor?.slot === 3;
@@ -131,6 +146,9 @@ export function canEnchant(itemId: number, ench: EnchId | string): boolean {
 
 /** Pairs that can never sit on the same item. */
 export function conflicts(a: EnchId | string, b: EnchId | string): boolean {
+  // 4.52: Ostrość, Kara i Klątwa stawonogów wykluczają się wzajemnie (jak w Java).
+  const family = (x: EnchId | string) => x === 'sharpness' || x === 'smite' || x === 'bane';
+  if (a !== b && family(a) && family(b)) return true;
   return (a === 'silktouch' && b === 'fortune') || (a === 'fortune' && b === 'silktouch');
 }
 
@@ -248,6 +266,21 @@ export function wearChance(lvl: number): number {
 /** Sharpness bonus damage. */
 export function sharpnessDamage(lvl: number): number {
   return lvl > 0 ? lvl * 0.5 + 0.5 : 0;
+}
+
+/** 4.52: Kara / Klątwa stawonogów – płaski bonus na poziom wobec rodziny celu. */
+export function familyDamage(lvl: number): number {
+  return lvl > 0 ? lvl * 2.5 : 0;
+}
+
+/** 4.52: Ogień – sekundy podpalenia trafionego moba na poziom zaklęcia. */
+export function fireAspectSeconds(lvl: number): number {
+  return lvl > 0 ? lvl * 4 : 0;
+}
+
+/** 4.52: Cios – mnożnik odrzutu, jaki strzała nadaje trafionemu celowi. */
+export function punchFactor(lvl: number): number {
+  return 1 + lvl * 0.6;
 }
 
 /** Power multiplier for bow arrows. */

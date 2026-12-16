@@ -8,6 +8,7 @@ export type DeathCause =
   | { kind: 'drown' }
   | { kind: 'cactus' }
   | { kind: 'starve' }
+  | { kind: 'wither' }
   | { kind: 'void' }
   | { kind: 'kill' }
   | { kind: 'explosion'; source?: string }
@@ -27,6 +28,8 @@ const MOB_LABELS: Record<string, string> = {
   ghast: 'Ghast',
   golem: 'Żelazny Golem',
   wolf: 'Wilk',
+  blaze: 'Blaze',
+  wither_skeleton: 'Witherowy szkielet',
   dragon: 'Smok Kresu',
   ender_dragon: 'Smok Kresu',
 };
@@ -51,6 +54,8 @@ export function formatDeathMessage(playerName: string, cause: DeathCause | null 
       return `${who} został ukłuty na śmierć przez kaktus.`;
     case 'starve':
       return `${who} umarł z głodu.`;
+    case 'wither':
+      return `${who} zgnił.`;
     case 'void':
       return `${who} wypadł poza świat.`;
     case 'kill':

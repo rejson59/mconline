@@ -3213,9 +3213,10 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 
 section('2.8/2.8.1: wersja wydania');
 {
-  // 4.51.1: Transport, Redstone 2.0, Netherite/Beacon, Workstations, Combat 2.0 & Music.
-  check('release label is the current line', GAME_VERSION === '4.51.1', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Transport, Redstone 2.0, Netheryt i Muzyka', GAME_RELEASE_NAME);
+  // 4.52.0: Walka i obrona – zaklęcia bojowe, ogień, Zaraza i dropy.
+  check('release label is the current line', GAME_VERSION === '4.52.0', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Walka i obrona', GAME_RELEASE_NAME);
+  check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
   check('2.32 highlights mention potato performance', RELEASE_HIGHLIGHTS.some((h) => /ziemniak|ZOMBIES/i.test(h.title)));
@@ -10641,6 +10642,170 @@ section('4.51.1: polish silnika — LPM rozbija wagonik, detektor czyści się p
   (Game.prototype as any).updateMobilityAndAutomation.call(dg, 0.05);
   check('the detector source clears when the cart leaves', !dg.activeDetectorRails.has(key) && !dg.activeRedstoneSources.has(key) && !dg.cartDetectorRails.has(key));
   check('the release fires onBlockChanged for neighbours', changed.includes(key), changed.join(';'));
+}
+
+section('4.52.0: Walka i obrona — zaklęcia bojowe, ogień, Zaraza i dropy');
+{
+  const { canEnchant, conflicts, familyDamage, fireAspectSeconds, punchFactor, sharpnessDamage } = await import('../src/game/enchant');
+  const { Mob, isUndeadMob, isArthropodMob, FIRE_IMMUNE } = await import('../src/game/mobs');
+
+  // 1. Dane zaklęć bojowych i wzajemne konflikty.
+  check('combat enchantments land on the right gear',
+    canEnchant(I.DIAMOND_SWORD, 'smite') && canEnchant(I.DIAMOND_SWORD, 'bane') && canEnchant(I.DIAMOND_SWORD, 'fireaspect') &&
+    canEnchant(I.BOW, 'flame') && canEnchant(I.BOW, 'punch') &&
+    !canEnchant(I.BOW, 'smite') && !canEnchant(I.DIAMOND_HELMET, 'smite'));
+  check('Ostrość, Kara i Klątwa wykluczają się wzajemnie',
+    conflicts('sharpness', 'smite') && conflicts('smite', 'bane') && conflicts('bane', 'sharpness') && !conflicts('smite', 'fireaspect'));
+  eq('Kara: 2,5 obrażenia na poziom', familyDamage(4), 10);
+  eq('Ogień: 4 s podpalenia na poziom', fireAspectSeconds(2), 8);
+  eq('Cios: strzała odrzuca mocniej', punchFactor(2), 2.2);
+  check('Ostrość liczy się jak dawniej', sharpnessDamage(5) === 3);
+
+  // 2. attackMob: Kara vs nieumarli, Ogień podpala (Blaze odporny).
+  const g = Object.create(Game.prototype) as Record<string, any>;
+  g.sharedMobAction = () => false;
+  g.swingT = 1;
+  g.sprinting = false;
+  g.attackCooldown = 0;
+  g.hasEffect = () => false;
+  g.wearTool = () => {};
+  g.addExhaustion = () => {};
+  g.unlock = () => {};
+  g.message = () => {};
+  g.body = { pos: new THREE.Vector3(0, 70, 0) };
+  g.selectedStack = () => ({ id: I.DIAMOND_SWORD, count: 1, ench: { smite: 2 } });
+  const zombie = new Mob('zombie', 2, 70, 0);
+  (Game.prototype as any).attackMob.call(g, zombie);
+  eq('Kara II dokłada 5 obrażeń wobec zombie (7 + 5)', zombie.health, 8);
+  const pig = new Mob('pig', 2, 70, 0);
+  (Game.prototype as any).attackMob.call(g, pig);
+  eq('Kara nie działa na świniach (10 HP - 7)', pig.health, 3);
+  g.selectedStack = () => ({ id: I.DIAMOND_SWORD, count: 1, ench: { fireaspect: 1 } });
+  const burned = new Mob('zombie', 2, 70, 0);
+  (Game.prototype as any).attackMob.call(g, burned);
+  eq('Ogień podpala trafionego moba na 4 s', burned.fireTime, 4);
+  const blaze = new Mob('blaze', 2, 70, 0);
+  (Game.prototype as any).attackMob.call(g, blaze);
+  eq('Blaze nie zapala się od Ognia', blaze.fireTime, 0);
+
+  // 3. Płonący mob traci serce co pół sekundy; rodziny zaklęć.
+  const burner = new Mob('zombie', 0, 70, 0);
+  burner.ignite(4);
+  eq('ignite podpala zwykły mob', burner.fireTime, 4);
+  burner.stepFire(0.5);
+  eq('płonący mob traci 1 HP co pół sekundy', burner.health, 19);
+  eq('ogień się wypala', burner.fireTime, 3.5);
+  const immune = new Mob('blaze', 0, 70, 0);
+  immune.ignite(4);
+  eq('Blaze jest odporny na ogień', immune.fireTime, 0);
+  check('odporność ogniowa obejmuje tylko Blaze', FIRE_IMMUNE.has('blaze') && !FIRE_IMMUNE.has('zombie'));
+  check('Kara i Klątwa znają swoje rodziny',
+    isUndeadMob('zombie') && isUndeadMob('skeleton') && isUndeadMob('wither_skeleton') &&
+    !isUndeadMob('ghast') && isArthropodMob('spider') && !isArthropodMob('enderman'));
+
+  // 4. Blaze strzela płomienną kulą.
+  const shooter = Object.create(Game.prototype) as Record<string, any>;
+  shooter.body = { pos: new THREE.Vector3(0, 70, 0) };
+  shooter.scene = { add: () => {} };
+  shooter.arrows = [];
+  (Game.prototype as any).shootPlayer.call(shooter, new Mob('blaze', 3, 70, 0));
+  eq('Blaze strzela płomienną kulą', shooter.arrows[0]?.fireball, true);
+  eq('kula blazego rani za 4', shooter.arrows[0]?.power, 4);
+  shooter.arrows = [];
+  (Game.prototype as any).shootPlayer.call(shooter, new Mob('skeleton', 3, 70, 0));
+  eq('szkielet dalej strzela zwykłą strzałą', shooter.arrows[0]?.fireball, undefined);
+
+  // 5. Łuk gracza: Płomień zapala strzałę, Cios zapisuje mnożnik.
+  const rb = Object.create(Game.prototype) as Record<string, any>;
+  rb.mode = 'creative';
+  rb.ui = 'playing';
+  rb.inventory = new Inventory();
+  rb.bowDraw = 1;
+  rb.selectedStack = () => ({ id: I.BOW, count: 1, ench: { flame: 1, punch: 2 } });
+  rb.eyePos = () => new THREE.Vector3(0, 70, 0);
+  rb.aimDir = new THREE.Vector3(0, 0, -1);
+  rb.wearTool = () => {};
+  rb.unlock = () => {};
+  rb.scene = { add: () => {} };
+  rb.arrows = [];
+  rb.arrowGeo = new THREE.BoxGeometry(0.09, 0.09, 0.78);
+  rb.arrowMat = new THREE.MeshBasicMaterial();
+  (Game.prototype as any).releaseBow.call(rb);
+  eq('Płomień zapala strzałę z łuku', rb.arrows[0]?.fire, true);
+  eq('Cios zapisuje mnożnik odrzutu', rb.arrows[0]?.punch, 2);
+
+  // 6. Dropy: zombie – zgniłe mięso, witherowy szkielet – czaszka.
+  const looter = Object.create(Game.prototype) as Record<string, any>;
+  const loot: number[][] = [];
+  looter.spawnDrop = (id: number, count: number) => void loot.push([id, count]);
+  looter.unlock = () => {};
+  looter.mobXp = () => {};
+  const saveRandom = Math.random;
+  Math.random = () => 0.5;
+  (Game.prototype as any).mobLoot.call(looter, new Mob('zombie', 0, 70, 0));
+  const zombieLoot = loot.map((d) => d[0]);
+  loot.length = 0;
+  Math.random = () => 0.01;
+  (Game.prototype as any).mobLoot.call(looter, new Mob('wither_skeleton', 0, 70, 0));
+  const skullLoot = loot.map((d) => d[0]);
+  Math.random = saveRandom;
+  check('zombie zostawia zgniłe mięso', zombieLoot.includes(I.ROTTEN_FLESH));
+  check('witherowy szkielet zostawia czaszkę', skullLoot.includes(I.WITHER_SKELETON_SKULL));
+
+  // 7. Cios witherowego szkieleta nakłada Zarazę.
+  const victim = Object.create(Game.prototype) as Record<string, any>;
+  victim.ui = 'playing';
+  victim.mode = 'survival';
+  victim.effects = new Map();
+  victim.effectLevels = new Map();
+  victim.body = { pos: new THREE.Vector3(0, 70, 0), h: 1.8, vel: new THREE.Vector3() };
+  victim.clearShot = () => true;
+  victim.holdingShield = () => false;
+  victim.damage = (n: number) => { victim.took = n; return true; };
+  (Game.prototype as any).mobMeleeHit.call(victim, 5, new Mob('wither_skeleton', 1, 70, 0));
+  eq('cios witherowego szkieleta nakłada Zarazę na 8 s', victim.effectLeft('wither'), 8);
+  eq('Zaraza jest poziomu II', victim.effectLevels.get('wither'), 1);
+
+  // 8. Zaraza zadaje obrażenia w czasie; Głód dokłada zmęczenie.
+  const plague = Object.create(Game.prototype) as Record<string, any>;
+  plague.mode = 'survival';
+  plague.effects = new Map();
+  plague.effectLevels = new Map();
+  plague.health = 20;
+  plague.damage = (n: number) => { plague.health -= n; return true; };
+  plague.applyEffect('wither', 8, 1);
+  for (let i = 0; i < 40; i++) plague.updateEffects(0.05);
+  eq('Zaraza II zabiera 2 HP na sekundę (4 po dwóch)', plague.health, 16);
+  check('efekt jeszcze trwa po dwóch sekundach', plague.effectLeft('wither') > 0);
+  const starving = Object.create(Game.prototype) as Record<string, any>;
+  starving.mode = 'survival';
+  starving.effects = new Map();
+  starving.effectLevels = new Map();
+  starving.exhausted = 0;
+  starving.addExhaustion = (n: number) => { starving.exhausted += n; };
+  starving.applyEffect('hunger', 30, 0);
+  for (let i = 0; i < 20; i++) starving.updateEffects(0.05);
+  eq('Głód dokłada 0,5 zmęczenia na sekundę', Math.round(starving.exhausted * 100) / 100, 0.5);
+
+  // 9. Zgniłe mięso syci i w 80% nakłada Głód.
+  const eater = Object.create(Game.prototype) as Record<string, any>;
+  eater.mode = 'survival';
+  eater.hunger = 10;
+  eater.saturation = 5;
+  eater.exhaustion = 0;
+  eater.eatCooldown = 0;
+  eater.health = 20;
+  eater.effects = new Map();
+  eater.effectLevels = new Map();
+  eater.message = () => {};
+  eater.unlock = () => {};
+  eater.consumeSelected = () => {};
+  eater.emitHud = () => {};
+  Math.random = () => 0.5; // 0,5 < 0,8 → Głód
+  (Game.prototype as any).tryEat.call(eater, { id: I.ROTTEN_FLESH, count: 1 });
+  Math.random = saveRandom;
+  eq('zgniłe mięso syci za 4 punkty głodu', eater.hunger, 14);
+  eq('zgniłe mięso w 80% nakłada Głód na 30 s', eater.effectLeft('hunger'), 30);
 }
 
 // =================================================================== report

@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "26.3",
-  "runtimeVersion": "4.51.1",
-  "sourceFingerprint": "c7b409a5f946b45129f7bdb6c86af453a62bde59bd4e6eb9e6d7f1b262d0ab76",
+  "runtimeVersion": "4.52.0",
+  "sourceFingerprint": "c6c78694e2020cc46399633221f475d71c6f5f2f094e9aacbbb2057c7289a6a8",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -122,12 +122,12 @@
     "src/game/constants.ts": "eba9e3e2fb47bfc7d16c51cb13158e9b6fb30c5179276e92f5435075920c6337",
     "src/game/containerLayout.ts": "60cc2aa82c276c8836ef29091cbabbb31f7fc194b84b86f6805710455ef39cbe",
     "src/game/creativeCategories.ts": "1d4c02f9f3a2eddb599ac5968acb32918971d30354bc8000825ea4fdca07f8f9",
-    "src/game/deathMessages.ts": "0483decdcfeb1fdbd41de57562e7c4acd48c407bfd98d7548e1a163ca94861f2",
+    "src/game/deathMessages.ts": "9362ccfdaa0777a0e5b17a2f47e1e660d906c8c1c2c0286dfef214682481b1d0",
     "src/game/decorationMask.ts": "89d4675ebb69cfabb92b51e2d5ba16a5fe055a3c069146bee2c1603127299e50",
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
-    "src/game/enchant.ts": "dfef66e5f2c9c0d975e506efc8d1bdfa2998cff2bcf1bcf45d2b0ca374ea665c",
+    "src/game/enchant.ts": "743125732a21fbdd6fa905eb7db8311d60aca1e617605058d33a87ed37601de0",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "9d4c5e79e3bc14527f935926233d40b88f97427c227461153b42673430e83597",
+    "src/game/engine.ts": "ee7966a9805895add1a78d5db60a38f216c887bc9ee37313667cf9fd75f38a5f",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "c9959e4c1fa4b30fb5f8ed6a99e49e5c880b9e5fb3f27ed80867ce6c43df3758",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -144,9 +144,9 @@
     "src/game/hunger.ts": "b966ba52bb4748de4368656ae438c60ca04844f4fc721f8e17f8cc1d6e8090d6",
     "src/game/inventory.ts": "fc128314e71a8c7abdb4e8912be6eea786a4c159b38c29cf5a7f6b780d5708b5",
     "src/game/inventoryNavigation.ts": "14b1d74681f65f49d9d72be8c0135620ee8fbfe92991c0479a29d12314f84df4",
-    "src/game/itemIcons.ts": "875b52a08f021e8220fd36cd8f11d35968fda11fc33119a1b88c01011ebfc6d7",
+    "src/game/itemIcons.ts": "b184475698c82d392b6b1462d9302fcc6c9bde88e86325bca7aeb5c193c08a4f",
     "src/game/itemShape.ts": "46e9eb619be2b3f3612b8e807477c23db8f132c1fff10ed4ef66020700d7a2d6",
-    "src/game/items.ts": "bebd441df07da353f293134082276ca0687eecd33c2649308b7655e67ab32ab4",
+    "src/game/items.ts": "00b4c7fc0ad9a32c2f5403ece6b211333a6e8121330c2e197e5d848e182b2444",
     "src/game/landing.ts": "09adfafd2c1c20f07706fd7c0ea6c7c7855774f6c8e10ecc35b7236f0452aa7e",
     "src/game/lightMap.ts": "32a4fa9b3bf0f9c5c0dee9fcce8cc7f810779ac3a651feba0fb506810c16bfeb",
     "src/game/lighting.ts": "dc74d4371472c987a54a71d500e82c7fdae1a4687c84a463321ee27846f67cce",
@@ -160,7 +160,7 @@
     "src/game/mobMotion.ts": "bfb431f9cda13f7dce56d97a551f70fce7b64c3a39a60b4ad17140425a6d581b",
     "src/game/mobSwimming.ts": "9472c3488856e35396eb572b22e8cb3c030f6ea1fb6a95ae6fd3d8e691432458",
     "src/game/mobTextures.ts": "6574a0ec3789ea2f15bae3f028a8d09f4cf18ac595fb2775b7f57f6b0cf723d5",
-    "src/game/mobs.ts": "71bf081d180f6c98596f4eb0aba922e307d9103fb92ea395aa093d3b535b2efe",
+    "src/game/mobs.ts": "027068609ff2059576c259cc9b7105229affc5f6011da591bf57d22d01a3460a",
     "src/game/multiplayerLease.ts": "f8bbabf1531cf78e7fa2c95ce7d636b8c40e7adce5cc04aefbc965a6009fdca1",
     "src/game/net.ts": "099afdc6e79f075f481db652517127943bd7a45892d3e995b9a6504fd2a7377e",
     "src/game/netSmooth.ts": "bbd29b4de4a3c57ec3c398f28fa9713168760b5176de52072f17087bd3f1b400",
@@ -189,7 +189,7 @@
     "src/game/skins.ts": "f13fa0a582617fff512f75f87d95ec6e55b59cca6114d8e0b7595c587cb61486",
     "src/game/sky.ts": "9c5465ccf230a919ef84d7acf9cf2705c9493711e4c351d21a6b177e273b96c4",
     "src/game/spriteItem.ts": "2b1e67dcc0421667f65fd913c25edd924c4a7d01d93d758c76e554e67c6162da",
-    "src/game/statusEffects.ts": "21645639d81f24e675f38755d5113248cb4abb8ae5faedeb5bd6ced934ec70ac",
+    "src/game/statusEffects.ts": "2a84d3b4a986fae639195621c56924b011b668573cec1109e0f39222e9cbd862",
     "src/game/stonecutter.ts": "a4eaa684ca670a9bcfc5cf62dc6e4075cdfca9eeccb54eb8e8a9bfc9cc0c0b60",
     "src/game/structures.ts": "27a4d896a4ea7a0266df5379977737e69ce2b25287ba7860b9804e7e6f4bdbc9",
     "src/game/support.ts": "39f59717048dc5ba7f4b30638ebaa9c6bd0dc3ad0a322e571297b42b483ee5c4",
@@ -214,7 +214,7 @@
     "src/utils/soundSettings.ts": "5931f8154d3ce6097a86c81d41d543bddf98d4d82b4441e640955191d7d3e519",
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
-    "src/utils/version.ts": "8ca06ba33d12d0cbc5012e1e0585e17f7414b54c7d0262ab76b02eaf47ea3003",
+    "src/utils/version.ts": "5189e96d20698e58a208ee40b46147f0c3ca9e37627c0e8dc2fa1228a918ea10",
     "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
   },
   "overall": {
@@ -270,11 +270,11 @@
     "meaning": "Pinned file/data inventory, not a complete behavior denominator."
   },
   "runtime": {
-    "version": "4.51.1",
+    "version": "4.52.0",
     "runtimeReference": "Minecraft: Java Edition 1.20.4",
     "registeredBlockStates": 385,
     "creativeBlockEntries": 215,
-    "registeredItems": 148,
+    "registeredItems": 150,
     "enchantments": [
       {
         "id": "aquaaffinity",
@@ -321,10 +321,47 @@
         ]
       },
       {
+        "id": "smite",
+        "aliases": [
+          "kara",
+          "smite"
+        ]
+      },
+      {
+        "id": "bane",
+        "aliases": [
+          "klatwa_stawonogow",
+          "bane",
+          "stawonogi"
+        ]
+      },
+      {
+        "id": "fireaspect",
+        "aliases": [
+          "ogien",
+          "fire_aspect",
+          "fireaspect"
+        ]
+      },
+      {
         "id": "power",
         "aliases": [
           "moc",
           "power"
+        ]
+      },
+      {
+        "id": "flame",
+        "aliases": [
+          "plomien",
+          "flame"
+        ]
+      },
+      {
+        "id": "punch",
+        "aliases": [
+          "cios",
+          "punch"
         ]
       },
       {

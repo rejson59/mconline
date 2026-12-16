@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.51.1';
-export const GAME_RELEASE_NAME = 'Transport, Redstone 2.0, Netheryt i Muzyka';
+export const GAME_VERSION = '4.52.0';
+export const GAME_RELEASE_NAME = 'Walka i obrona';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.0: Walka i obrona',
+    text: 'Pięć nowych zaklęć bojowych: Kara i Klątwa stawonogów dokładają obrażenia właściwym rodzinom mobów (Ostrość, Kara i Klątwa wykluczają się wzajemnie), Ogień podpala trafione cele, Płomień puszcza płonące strzały, a Cios mocniej odrzuca strzały. Blaze strzela płomiennymi kulami bez grawitacji (4 obrażenia, podpalenie) i jest odporny na ogień. Cios witherowego szkieleta niesie Zarazę – nowy efekt zadający obrażenia w czasie, z ikoną na HUDzie i śmiercią „zgnił”. Zombie zostawiają zgniłe mięso (0–2, jadalne, w 80% Głód na 30 s) i rzadko żelazo, a witherowe szkielety – czaszkę (2,5% + Grabież).',
+  },
   { title: '4.50.0: bloki użytkowe, redstone, żywa farma i trwałe tabliczki', text: 'Kompletna przebudowa ikon i tekstur bloków użytkowych (pochodnia, łóżko 3D, drzwi, drabina, tabliczka, kowadło, Jajo Smoka, Skrzynia Kresu, płoty, ognisko, latarnie, dzwon, statyw alchemiczny, Oko Kresu, siodło i wiadro mleka) oraz ukrycie zduplikowanych skrzyń z Creative. Naprawiono zatrzaskiwanie ręcznie otwartych drzwi i włazów (redstone działa na zboczu narastającym/opadającym). Beczka, Dozownik, Skrzynia Kresu, Blok Dźwiękowy (25 tonów), Obserwator, Tarcza, Blok Szlamu, tory detekcyjne i Jajo Smoka działają w pełni. Dodano rozmnażanie zwierząt z małymi mobami, strzyżenie owiec nożycami, dojenie krów, /dzialka tp oraz serwerowy zapis napisów na tabliczkach.' },
   { title: '4.45.1: wspólny backend kont i gry', text: 'Dane serwerów, skrzyń i graczy przeniesiono do rejson-widgets, gdzie działają już konta i zapisy światów. Bez resetowania lokalnych zapisów. Stary projekt został usunięty; zachowano prywatną kopię eksportu.' },
   { title: '4.45: postacie ciemnieją w zamkniętych jaskiniach', text: 'Gracze i moby korzystają z danych światła terenu, zamiast globalnego oświetlenia ignorującego ściany. Dotyczy skórek, pancerzy i wyposażenia w obu rękach; pochodnie trzymane i postawione respektują osłonę. Zmiany skórki, oswajanie wilka i strzyżenie owcy zachowują oświetlenie. Bez resetów zapisów. Pełna zgodność natywnej mapy światła i pomiary na fizycznym telefonie pozostają otwarte.' },

@@ -127,12 +127,15 @@ export const I = {
   NETHERITE_HELM: 631, NETHERITE_CHEST: 632, NETHERITE_LEGS: 633, NETHERITE_BOOTS: 634,
   CROSSBOW: 635, TRIDENT: 636,
   MUSIC_DISC_CAT: 637, MUSIC_DISC_STAL: 638, MUSIC_DISC_PIGSTEP: 639,
+  ROTTEN_FLESH: 640, WITHER_SKELETON_SKULL: 641,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident';
 
-/** 2.4: effect a potion applies when drunk ('none' = base awkward brew). */
-export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption';
+/** 2.4: effect a potion applies when drunk ('none' = base awkward brew).
+ *  4.52: 'wither' (Zaraza – cios witherowego szkieleta) i 'hunger' (Głód –
+ *  zgniłe mięso) nie mają własnych mikstur, ale żyją w tym samym systemie. */
+export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger';
 
 export interface ItemDef {
   id: number;
@@ -197,6 +200,7 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.COOKED_BEEF, name: 'Stek', keys: ['stek', 'steak'], kind: 'food', hunger: 8, saturation: 0.8, color: '#8a4030' },
   { id: I.RAW_CHICKEN, name: 'Surowy kurczak', keys: ['kurczak', 'chicken'], kind: 'food', hunger: 2, saturation: 0.3, color: '#f0c9b0' },
   { id: I.COOKED_CHICKEN, name: 'Pieczony kurczak', keys: ['pieczony_kurczak', 'cooked_chicken'], kind: 'food', hunger: 6, saturation: 0.6, color: '#e0a060' },
+  { id: I.ROTTEN_FLESH, name: 'Zgniłe mięso', keys: ['zgnile_mieso', 'rotten_flesh'], kind: 'food', hunger: 4, saturation: 0.8, color: '#9a5b3a' },
   { id: I.BUCKET, name: 'Wiadro', keys: ['wiadro', 'bucket'], kind: 'bucket', color: '#8e8e92' },
   { id: I.WATER_BUCKET, name: 'Wiadro wody', keys: ['wiadro_wody', 'water_bucket'], kind: 'bucket', color: '#3a6ad4' },
   { id: I.LAVA_BUCKET, name: 'Wiadro lawy', keys: ['wiadro_lawy', 'lava_bucket'], kind: 'bucket', color: '#e07020' },
@@ -247,6 +251,7 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.BLAZE_ROD, name: 'Płomienna różdżka', keys: ['blaze_rod', 'plomienna_rozdzka'], kind: 'material', color: '#e8a020' },
   { id: I.GHAST_TEAR, name: 'Łza Ghasta', keys: ['ghast_tear', 'lza_ghasta'], kind: 'material', color: '#f0f0f0' },
   { id: I.MAGMA_CREAM, name: 'Magmowy krem', keys: ['magma_cream', 'magmowy_krem'], kind: 'material', color: '#c85a2a' },
+  { id: I.WITHER_SKELETON_SKULL, name: 'Czaszka witherowego szkieletu', keys: ['czaszka_witherowa', 'wither_skeleton_skull'], kind: 'material', color: '#4a4a4a' },
   { id: I.HONEYCOMB, name: 'Plaster miodu', keys: ['plaster_miodu', 'honeycomb'], kind: 'material', color: '#e8b040' },
   { id: I.NETHER_WART, name: 'Brodawka Netheru', keys: ['nether_wart', 'brodawka'], kind: 'material', color: '#8a2020' },
   { id: I.GLOWSTONE_DUST, name: 'Jasnogłazowy pył', keys: ['glowstone_dust', 'jasnoglazowy_pyl'], kind: 'material', color: '#e8c85a' },

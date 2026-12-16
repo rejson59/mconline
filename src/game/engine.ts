@@ -57,7 +57,7 @@ import { findUnsupportedNeighbors } from './support';
 import { isFarmland, isHydrated, updateFarmland } from './farmland';
 import { FrameGovernor, drawDistanceChunks, entityTickInterval, lodRange, lodStepFor, profileResScale, sortChunkOffsets, type PerfProfile } from './perf';
 import { LOD_TILE, buildLodTile, lodRing } from './lod';
-import { Mob, mobVariantForBiome, isHostileMob, type MobType } from './mobs';
+import { Mob, mobVariantForBiome, isHostileMob, isUndeadMob, isArthropodMob, type MobType } from './mobs';
 
 const GREY: readonly number[] = [90, 90, 90];
 
@@ -98,6 +98,7 @@ import {
   rollEnchantOptions, countShelves, canAddEnch, addEnch, enchLevel, enchName,
   canEnchant, resolveEnch, ENCHANTS, enchList, wearChance,
   sharpnessDamage, knockbackFactor, powerFactor,
+  familyDamage, fireAspectSeconds, punchFactor,
   type EnchOption,
 } from './enchant';
 import * as Sfx from './audio';
@@ -390,6 +391,8 @@ const EFFECT_META: Record<Exclude<PotionEffectId, 'none'>, { icon: string; name:
   strength: { icon: '💪', name: 'Siła' },
   regen: { icon: '✚', name: 'Regeneracja' },
   absorption: { icon: '♥', name: 'Absorpcja' },
+  wither: { icon: '☠', name: 'Zaraza' },
+  hunger: { icon: '🍖', name: 'Głód' },
 };
 
 /** Polskie nazwy mobów – używane w podpowiedzi pod celownikiem. */
@@ -489,6 +492,12 @@ interface ArrowEntity {
   from: Mob | null;
   /** Perła Endu: nie rani, tylko teleportuje gracza w miejsce upadku (1.9). */
   pearl?: boolean;
+  /** 4.52: Płomień – strzała podpala trafiony cel. */
+  fire?: boolean;
+  /** 4.52: Cios – mnożnik odrzutu nadany przy wystrzale. */
+  punch?: number;
+  /** 4.52: płomienna kula blazego – leci prosto, bez grawitacji. */
+  fireball?: boolean;
 }
 
 interface DropEntity {
@@ -4067,6 +4076,12 @@ export class Game {
       // its hidden chain. A spent effect cannot later restore golden hearts.
       const next = id === 'absorption' && this.absorption <= 0 ? { effect: undefined, pulses: 0 } : advanceEffect(current, clock.ticks);
       if (id === 'regen' && this.mode === 'survival' && this.health > 0) this.health = Math.min(20, this.health + next.pulses);
+      // 4.52: Zaraza zadaje obrażenia w czasie (minie pancerz), Głód dokłada
+      // zmęczenie – oba działają tylko w survivalu, jak w Java.
+      if (id === 'wither' && next.pulses > 0 && this.mode === 'survival' && this.health > 0) {
+        this.damage(next.pulses, false, true, 'normal', { kind: 'wither' });
+      }
+      if (id === 'hunger' && this.mode === 'survival') this.addExhaustion(0.5 * clock.ticks / 20);
       if (next.effect) {
         this.storeEffect(next.effect);
         if (id === 'absorption') this.absorption = Math.min(this.absorption, 4 * (next.effect.amplifier + 1));
@@ -4476,6 +4491,8 @@ export class Game {
     this.swingT = 0;
     Sfx.playEat();
     this.unlock('food');
+    // 4.52: zgniłe mięso w 80% przynosi Głód na 30 s (jak w Java).
+    if (s.id === I.ROTTEN_FLESH && Math.random() < 0.8) this.applyEffect('hunger', 30);
     this.consumeSelected();
     if (s.id === I.HONEY_BOTTLE && this.mode === 'survival') {
       if (!this.selectedStack()) this.setSelectedStack({ id: I.BOTTLE, count: 1 });
@@ -6926,11 +6943,17 @@ export class Game {
     this.attackCooldown = attackCooldown(toolId);
     const held = this.selectedStack();
     let dmg = attackDamage(toolId, this.sprinting, sharpnessDamage(enchLevel(held, 'sharpness')));
+    // 4.52: Kara i Klątwa stawonogów dokładają płaski bonus względem rodziny celu.
+    if (isUndeadMob(mob.type)) dmg += familyDamage(enchLevel(held, 'smite'));
+    else if (isArthropodMob(mob.type)) dmg += familyDamage(enchLevel(held, 'bane'));
     // 2.4: napój siły dorzuca obrażenia do każdego trafienia
     if (this.hasEffect('strength')) dmg += STRENGTH_DAMAGE;
     const kb = knockbackFactor(enchLevel(held, 'knockback'));
     // 2.26: przekazujemy, kto bije – golem wie, że to gracz, i odpowiada.
     if (mob.damage(dmg, this.body.pos.x, this.body.pos.z, 'player')) {
+      // 4.52: Ogień podpala trafionego moba (Blaze odporny – ignite to wie).
+      const burn = fireAspectSeconds(enchLevel(held, 'fireaspect'));
+      if (burn > 0) mob.ignite(burn);
       if (kb > 1) {
         mob.body.vel.x *= kb;
         mob.body.vel.z *= kb;
@@ -7030,7 +7053,10 @@ export class Game {
     // 2.5: na dotyku strzała leci tam, gdzie celuje palec (touchAim),
     // a nie w środek ekranu – wcześniej naciąganie łuku celowało „obok”.
     const d = this.aimDir ?? this.lookDir();
-    this.spawnArrow(eye.addScaledVector(d, 0.5), d, 22 + charge * 26, null, (4 + charge * 5) * power);
+    this.spawnArrow(eye.addScaledVector(d, 0.5), d, 22 + charge * 26, null, (4 + charge * 5) * power, undefined, {
+      fire: enchLevel(bow, 'flame') > 0,
+      punch: enchLevel(bow, 'punch'),
+    });
     Sfx.playBow();
     this.swingT = 0;
     this.wearTool();
@@ -7253,24 +7279,41 @@ export class Game {
   }
 
   /** Spawns a flying arrow. `from` is the mob that shot it (null = player). */
-  spawnArrow(origin: THREE.Vector3, dir: THREE.Vector3, speed: number, from: Mob | null, power: number, pvpOwner?: string) {
+  spawnArrow(origin: THREE.Vector3, dir: THREE.Vector3, speed: number, from: Mob | null, power: number, pvpOwner?: string, opts?: { fire?: boolean; punch?: number }) {
     if (this.arrows.length > 48) return;
     const mesh = new THREE.Mesh(this.arrowGeo, this.arrowMat);
     mesh.position.copy(origin);
     this.scene.add(mesh);
-    this.arrows.push({ mesh, pos: origin.clone(), vel: dir.clone().multiplyScalar(speed), life: 0, power, from, pvpOwner });
+    this.arrows.push({ mesh, pos: origin.clone(), vel: dir.clone().multiplyScalar(speed), life: 0, power, from, pvpOwner, fire: opts?.fire, punch: opts?.punch });
     if (!from && !pvpOwner && this.net?.sendCombat) {
       const hit = this.combatEvent('arrow', origin, dir); hit.speed = speed; hit.power = Math.min(22.5, power);
       this.net.sendPos(this.combatPosition()); this.net.sendCombat(hit);
     }
   }
 
+  /** 4.52: płomienna kula blazego – leci prosto, rani 4 i podpala cel. */
+  private spawnFireball(origin: THREE.Vector3, dir: THREE.Vector3, from: Mob | null) {
+    if (this.arrows.length > 48) return;
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.3, 0.3), new THREE.MeshBasicMaterial({ color: 0xffa030 }));
+    mesh.position.copy(origin);
+    this.scene.add(mesh);
+    this.arrows.push({ mesh, pos: origin.clone(), vel: dir.clone().multiplyScalar(16), life: 0, power: 4, from, fire: true, fireball: true });
+  }
+
+  /** Kula ma własną geometrię i materiał – usuwamy je razem z nią. */
+  private disposeShot(a: ArrowEntity) {
+    if (!a.fireball) return;
+    a.mesh.geometry.dispose();
+    (a.mesh.material as THREE.Material).dispose();
+  }
+
   private updateArrows(dt: number) {
     const keep: ArrowEntity[] = [];
     for (const a of this.arrows) {
       a.life += dt;
-      if (a.life > 20) { this.scene.remove(a.mesh); continue; }
-      a.vel.y -= 18 * dt;
+      if (a.life > 20) { this.scene.remove(a.mesh); this.disposeShot(a); continue; }
+      // 4.52: płomienna kula leci prosto – bez grawitacji.
+      if (!a.fireball) a.vel.y -= 18 * dt;
       const dir = a.vel.clone().normalize();
       let travel = a.vel.length() * dt;
       let spent = false;
@@ -7284,6 +7327,7 @@ export class Game {
         const block = this.world.peekBlock(bx, by, bz);
         if (block !== B.AIR && RENDER[block] !== 2 && IS_SOLID[block]) {
           if (block === B.TARGET) this.triggerTargetBlock(bx, by, bz);
+          if (a.fireball) { this.spawnParticles(a.pos.x, a.pos.y, a.pos.z, B.FIRE, 8, 0.4); Sfx.playExplosion(); }
           spent = true; break;
         }
         if (a.from || a.pvpOwner) {
@@ -7300,11 +7344,13 @@ export class Game {
               a.pos.y > mb.pos.y - 0.1 && a.pos.y < mb.pos.y + mb.h + 0.1 &&
               a.pos.z > mb.pos.z - r && a.pos.z < mb.pos.z + r
             ) {
+              if (a.fire) m.ignite(5);
               if (a.pvpOwner) { mobHit = spent = true; break; }
               if(this.sharedMobs) { if(!a.pvpOwner)this.sharedMobAction(m,()=>{const current=this.mobs.find(o=>o.netId===m.netId);current?.damage(a.power,a.pos.x-dir.x*2,a.pos.z-dir.z*2,a.from);});mobHit=spent=true;break; }
               if (m.damage(a.power, a.pos.x - dir.x * 2, a.pos.z - dir.z * 2, a.from)) {
-                mb.vel.x += dir.x * 4;
-                mb.vel.z += dir.z * 4;
+                const punch = punchFactor(a.punch ?? 0);
+                mb.vel.x += dir.x * 4 * punch;
+                mb.vel.z += dir.z * 4 * punch;
                 Sfx.playHurt();
               }
               mobHit = true;
@@ -7338,7 +7384,7 @@ export class Game {
               this.wearShield(12);
               this.unlock('guardian');
             } else {
-              this.damage(a.power, false, false, 'normal', a.pvpOwner ? { kind: 'pvp', attacker: this.netPlayers?.find((pl) => pl.id === a.pvpOwner)?.name ?? 'gracz' } : { kind: 'arrow', source: 'Szkielet' });
+              this.damage(a.power, false, false, 'normal', a.pvpOwner ? { kind: 'pvp', attacker: this.netPlayers?.find((pl) => pl.id === a.pvpOwner)?.name ?? 'gracz' } : { kind: 'arrow', source: a.from ? mobDisplayName(a.from.type) : 'Szkielet' });
               this.body.vel.x += dir.x * 2.5;
               this.body.vel.z += dir.z * 2.5;
             }
@@ -7388,11 +7434,13 @@ export class Game {
               a.pos.z > mb.pos.z - r && a.pos.z < mb.pos.z + r
             ) {
               if (a.pearl) { spent = true; break; }
+              if (a.fire) m.ignite(5);
               // 2.30: strzała gracza ma napastnika – golem wie, kto go drasnął.
               if(this.sharedMobs) {this.sharedMobAction(m,()=>{const current=this.mobs.find(o=>o.netId===m.netId);current?.damage(a.power,a.pos.x-dir.x*2,a.pos.z-dir.z*2,'player');});spent=true;break;}
               if (m.damage(a.power, a.pos.x - dir.x * 2, a.pos.z - dir.z * 2, 'player')) {
-                mb.vel.x += dir.x * 4;
-                mb.vel.z += dir.z * 4;
+                const punch = punchFactor(a.punch ?? 0);
+                mb.vel.x += dir.x * 4 * punch;
+                mb.vel.z += dir.z * 4 * punch;
                 mb.vel.y = Math.max(mb.vel.y, 2.5);
                 Sfx.playHurt();
                 Sfx.playMob(m.type, 'hurt', m.body.pos.x, m.body.pos.y + m.body.h * 0.8, m.body.pos.z);
@@ -7406,6 +7454,7 @@ export class Game {
       }
       if (spent) {
         this.scene.remove(a.mesh);
+        this.disposeShot(a);
         if (a.pearl) this.pearlTeleport(prev ?? a.pos);
         else Sfx.playArrowHit();
         continue;
@@ -9258,7 +9307,10 @@ export class Game {
    * 2.8: te trzy callbacki były tworzone od nowa dla KAŻDEGO moba w KAŻDEJ
    * klatce (kilkadziesiąt alokacji na sekundę). Teraz są stałymi metodami.
    */
-  private mobAttackPlayer = (dmg: number, mob: Mob) => {
+  /** Callback dla mobów (strzałka binduje `this`); logika jest w metodzie prototypu. */
+  private mobAttackPlayer = (dmg: number, mob: Mob) => this.mobMeleeHit(dmg, mob);
+
+  private mobMeleeHit(dmg: number, mob: Mob) {
     if(this.mobSimulating){this.mobCaptures.get(this.mobCaptureRegion)?.hits.push({uid:crypto.randomUUID(),target:this.mobTargetId,mob:mob.netId,damage:dmg});return;}
     if (this.ui === 'dead') return;
     const from = mob.body.pos.clone().add(new THREE.Vector3(0, mob.body.h * 0.75, 0));
@@ -9276,6 +9328,8 @@ export class Game {
       this.unlock('guardian');
     }
     this.damage(shielded ? Math.ceil(dmg / 2) : dmg, false, false, 'normal', { kind: 'mob', name: mobDisplayName(mob.type) });
+    // 4.52: cios witherowego szkieleta niesie Zarazę (8 s, poziom II).
+    if (mob.type === 'wither_skeleton') this.applyEffect('wither', 8, 1);
     if (this.mode === 'survival') {
       const p = this.body.pos;
       const dx = p.x - mob.body.pos.x, dz = p.z - mob.body.pos.z;
@@ -9284,17 +9338,22 @@ export class Game {
       this.body.vel.z += (dz / l) * (shielded ? 4 : 8);
       this.body.vel.y = shielded ? 2 : 5;
     }
-  };
+  }
 
-  private mobShootPlayer = (mob: Mob) => {
+  /** Callback dla mobów (strzałka binduje `this`); logika jest w metodzie prototypu. */
+  private mobShootPlayer = (mob: Mob) => this.shootPlayer(mob);
+
+  private shootPlayer(mob: Mob) {
     if(this.mobSimulating){this.mobCaptures.get(this.mobCaptureRegion)?.hits.push({uid:crypto.randomUUID(),target:this.mobTargetId,mob:mob.netId,damage:4,shoot:true});return;}
     const p = this.body.pos;
     // skeleton shot: aim slightly above the player's chest
     const from = new THREE.Vector3(mob.body.pos.x, mob.body.pos.y + mob.body.h * 0.85, mob.body.pos.z);
     const to = new THREE.Vector3(p.x, p.y + 1.0, p.z);
     const dir = to.sub(from).normalize();
-    this.spawnArrow(from.addScaledVector(dir, 0.6), dir, 24, mob, 4);
-  };
+    // 4.52: Blaze strzela płomienną kulą zamiast strzały.
+    if (mob.type === 'blaze') this.spawnFireball(from.addScaledVector(dir, 0.6), dir, mob);
+    else this.spawnArrow(from.addScaledVector(dir, 0.6), dir, 24, mob, 4);
+  }
 
   private wolfBite = (target: Mob, wolf: Mob) => {
     target.damage(4, wolf.body.pos.x, wolf.body.pos.z, wolf);
@@ -9493,6 +9552,10 @@ export class Game {
       const visualYaw = m.group.rotation.y;
       m.update(this.mobSimulating?dt:mdt, this.world, target, this.mobAttackPlayer, this.mobShootPlayer, peaceful, this.mobs, this.wolfBite, neighbours(m));
       if (visualPosition) { m.group.position.copy(visualPosition); m.group.rotation.y = visualYaw; this.presentMob(m, dt, mdt); }
+      // 4.52: płonący mob rzuca iskrami ognia.
+      if (!m.dead && m.fireTime > 0 && Math.random() < dt * 8) {
+        this.spawnParticles(m.body.pos.x + (Math.random() - 0.5) * 0.5, m.body.pos.y + m.body.h * 0.5, m.body.pos.z + (Math.random() - 0.5) * 0.5, B.FIRE, 1, 0.2);
+      }
       // 2.31: kroki mobów – wanilia gra `step` co ok. 0,35 s chodu, więc
       // liczymy przebytą drogę, a nie czas (stojący mob nie stuka).
       if (!m.dead && m.body.onGround) {
@@ -10351,6 +10414,12 @@ export class Game {
       if (Math.random() < 0.4) this.spawnDrop(I.FEATHER, 1, x, y, z);
     } else if (m.type === 'sheep' && !m.sheared) this.spawnDrop(m.woolBlock, 1, x, y, z);
     else if (m.type === 'creeper') this.spawnDrop(I.GUNPOWDER, 1, x, y, z);
+    else if (m.type === 'zombie') {
+      // 4.52: jak w Java – 0–2 zgniłe mięso i rzadko żelazo (2,5%).
+      const flesh = Math.floor(Math.random() * 3);
+      if (flesh > 0) this.spawnDrop(I.ROTTEN_FLESH, flesh, x, y, z);
+      if (Math.random() < 0.025) this.spawnDrop(I.IRON, 1, x, y, z);
+    }
     else if (m.type === 'spider') this.spawnDrop(I.STRING, 1 + (Math.random() < 0.5 ? 1 : 0), x, y, z);
     else if (m.type === 'skeleton') {
       this.spawnDrop(I.BONE, 1 + (Math.random() < 0.5 ? 1 : 0), x, y, z);
@@ -10380,6 +10449,8 @@ export class Game {
       this.spawnDrop(I.COAL, 1 + (Math.random() < 0.5 ? 1 : 0), x, y, z);
       if (Math.random() < 0.75) this.spawnDrop(I.BONE, 1 + (Math.random() < 0.4 ? 1 : 0), x, y, z);
       if (Math.random() < 0.12) this.spawnDrop(I.NETHERITE_SCRAP, 1, x, y, z);
+      // 4.52: czaszka jak w Java – 2,5% + 1% za poziom Grabieży.
+      if (Math.random() < 0.025 + 0.01 * m.bonusLoot) this.spawnDrop(I.WITHER_SKELETON_SKULL, 1, x, y, z);
     } else if (m.type === 'horse') {
       const hide = Math.floor(Math.random() * 3);
       for (let i = 0; i < hide; i++) this.spawnDrop(I.LEATHER, 1, x, y, z);

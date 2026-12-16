@@ -1574,6 +1574,52 @@ const ART: Record<number, [Record<string, string>, string[]]> = {
       '.....dddddd.....',
       '................',
     ]],
+
+  // -- Zgniłe mięso (640) ----------------------------------------------------
+  640: [
+    {
+      D: '#5e3222', L: '#b87a52', M: '#9a5b3a', S: '#3f2416',
+    }, [
+      '................',
+      '................',
+      '....DDDDDDDD....',
+      '...DDLLLLLLDD...',
+      '..DDLMMMMMMLDD..',
+      '..DLMMSMMMLMDD..',
+      '.DLMMSMMMMLMMD..',
+      '.DLMMMMMMMMLMD..',
+      '.DLMSSMMMMMLD...',
+      '.DLMMMMMMMSMLD..',
+      '..DMMMMMMMMMMD..',
+      '..DDMMMMMMMDD...',
+      '....DDDDDDDD....',
+      '................',
+      '................',
+      '................',
+    ]],
+
+  // -- Czaszka witherowego szkieletu (641) -----------------------------------
+  641: [
+    {
+      D: '#4b4b4b', G: '#6e6e6e', K: '#141414',
+    }, [
+      '................',
+      '................',
+      '....DDDDDDDD....',
+      '...DDGGGGGGDD...',
+      '..DDGGGGGGGGDD..',
+      '..DGGGGGGGGGGD..',
+      '..DGKKKGGKKKGD..',
+      '..DGKKKGGKKKGD..',
+      '..DGGGGGGGGGGD..',
+      '..DGGGGKKGGGGD..',
+      '...DDGGGGGGDD...',
+      '....DDGGGGDD....',
+      '....DDDDDDDD....',
+      '................',
+      '................',
+      '................',
+    ]],
 };
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */
