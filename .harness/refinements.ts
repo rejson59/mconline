@@ -42,10 +42,7 @@ for (const f of manifest.files)
       f.sha256,
     ),
   );
-for (const file of manifest.files.filter(
-  (f: any) =>
-    f.path.includes("/recipes/") && !f.path.endsWith("/oak_boat.json"),
-)) {
+for (const file of manifest.files.filter((f: any) => f.path.includes("/recipes/"))) {
   const r = JSON.parse(fs.readFileSync(path.join(dir, file.path), "utf8"));
   const id = (o: any) => {
     const key = (o.item ?? o.tag).replace("minecraft:", "");

@@ -28,7 +28,8 @@ export type EnchId =
   | 'knockback'
   | 'looting'
   | 'protection'
-  | 'featherfalling';
+  | 'featherfalling'
+  | 'loyalty';
 
 export interface EnchDef {
   id: EnchId;
@@ -77,6 +78,8 @@ export const ENCHANTS: EnchDef[] = [
     desc: (l) => `Redukuje pozostałe obrażenia o ${l * 4}% na część zbroi; łączny limit zaklęć 80%.` },
   { id: 'featherfalling', name: 'Lekki krok', max: 4, keys: ['lekki_krok', 'feather_falling', 'featherfalling'],
     desc: (l) => `Obrażenia od upadku o ${l * 12}% mniejsze.` },
+  { id: 'loyalty', name: 'Lojalność', max: 3, keys: ['lojalnosc', 'loyalty'],
+    desc: () => 'Rzucony trójząb wraca do właściciela zamiast zostać w bloku.' },
 ];
 
 const BY_ID = new Map<string, EnchDef>(ENCHANTS.map((e) => [e.id, e]));
@@ -106,7 +109,7 @@ export function enchName(id: string, lvl: number): string {
 }
 
 // ---------------------------------------------------------------- applicability
-type Target = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'bow' | 'shield' | 'armor';
+type Target = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'bow' | 'shield' | 'armor' | 'trident';
 
 function targetsOf(itemId: number): Target[] {
   const it = ITEMS[itemId];
@@ -115,6 +118,7 @@ function targetsOf(itemId: number): Target[] {
     if (it.tool === 'bow') return ['bow'];
     if (it.tool === 'shield') return ['shield'];
     if (it.tool === 'sword') return ['sword'];
+    if (it.tool === 'trident') return ['trident'];
     if (it.tool === 'pick' || it.tool === 'axe' || it.tool === 'shovel' || it.tool === 'hoe') return [it.tool];
     // 2.3: wędka i lorneta to narzędzia obserwacyjne – nie poddają się
     // zaklęciom, a wcześniejsze `as Target` przemycało je jako cel.
@@ -140,6 +144,7 @@ export function canEnchant(itemId: number, ench: EnchId | string): boolean {
     case 'knockback': case 'looting': return t.includes('sword');
     case 'protection': return t.includes('armor');
     case 'featherfalling': return t.includes('armor') && ITEMS[itemId]?.armor?.slot === 3;
+    case 'loyalty': return t.includes('trident');
     default: return false;
   }
 }

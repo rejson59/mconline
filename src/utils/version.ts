@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.0';
-export const GAME_RELEASE_NAME = 'Walka i obrona';
+export const GAME_VERSION = '4.52.1';
+export const GAME_RELEASE_NAME = 'Ocean i łódki';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.1: Ocean i łódki',
+    text: 'Pływająca łódka z wiosłowaniem: PPM stawia ją na wodzie lub lądzie, kolejny PPM wsiada (W = wiosła, A/D = skręt, Shift = wysiądź), LPM rozbija i zostawia przedmiot. Trójząb z Lojalnością I–III po rzucie wraca do właściciela zamiast zostać w bloku; bez zaklęcia zostaje w świecie do podniesienia, jak w Java. Delfiny rodzą się w oceanie, szybko pływają, wyskakują nad taflę i zostawiają surową rybę. Morskie ruiny leżą na dnie głębokiego oceanu: pryzmaryn, gruz, latarnie morskie i skrzynia ze skarbem (bryłki, ryby, węgiel, żelazo).',
+  },
   {
     title: '4.52.0: Walka i obrona',
     text: 'Pięć nowych zaklęć bojowych: Kara i Klątwa stawonogów dokładają obrażenia właściwym rodzinom mobów (Ostrość, Kara i Klątwa wykluczają się wzajemnie), Ogień podpala trafione cele, Płomień puszcza płonące strzały, a Cios mocniej odrzuca strzały. Blaze strzela płomiennymi kulami bez grawitacji (4 obrażenia, podpalenie) i jest odporny na ogień. Cios witherowego szkieleta niesie Zarazę – nowy efekt zadający obrażenia w czasie, z ikoną na HUDzie i śmiercią „zgnił”. Zombie zostawiają zgniłe mięso (0–2, jadalne, w 80% Głód na 30 s) i rzadko żelazo, a witherowe szkielety – czaszkę (2,5% + Grabież).',

@@ -38,7 +38,7 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'blaze' | 'wither_skeleton';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton';
 
 export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton';
@@ -270,7 +270,7 @@ export class Mob {
       wolf: [0.6, 0.85], villager: [0.6, 1.95], zombie: [0.6, 1.95],
       skeleton: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
-      horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8],
+      horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
     };
     const [w, h] = dims[type] ?? [0.9, 0.9];
@@ -983,6 +983,34 @@ export class Mob {
         const ang = (i / 8) * Math.PI * 2;
         this.addLeg(Math.cos(ang) * 0.2, 0.42, Math.sin(ang) * 0.2, 0.1, 0.46, 0.1, 0x162c54, this.legs);
       }
+    } else if (this.type === 'dolphin') {
+      // 4.52.1: szaroniebieski delfin z pyskiem, płetwą grzbietową i ogonem.
+      const skin = 0x5f86ad;
+      const body = box(0.6, 0.5, 1.3, skin, sharedMats);
+      body.position.set(0, 0.62, 0);
+      g.add(body);
+      this.meshes.push(body);
+      this.head = body as any;
+      const snout = box(0.3, 0.22, 0.34, skin, sharedMats);
+      snout.position.set(0, 0.56, 0.72);
+      const bellyBox = box(0.5, 0.2, 1.0, 0xd7e3ee, sharedMats);
+      bellyBox.position.set(0, 0.4, 0.05);
+      const fin = box(0.08, 0.3, 0.36, skin, sharedMats);
+      fin.position.set(0, 0.98, -0.15);
+      fin.rotation.x = -0.3;
+      const tail = box(0.5, 0.1, 0.3, skin, sharedMats);
+      tail.position.set(0, 0.6, -0.78);
+      g.add(snout, bellyBox, fin, tail);
+      this.meshes.push(snout, bellyBox, fin, tail);
+      const eyeL = box(0.07, 0.07, 0.03, 0x101418, sharedMats);
+      eyeL.position.set(-0.16, 0.68, 0.66);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.16;
+      g.add(eyeL, eyeR);
+      this.meshes.push(eyeL, eyeR);
+      // Płetwy boczne w `legs` – animowane w pętli AI.
+      this.addLeg(-0.3, 0.5, 0.15, 0.06, 0.1, 0.26, skin, this.legs);
+      this.addLeg(0.3, 0.5, 0.15, 0.06, 0.1, 0.26, skin, this.legs);
     } else if (this.type === 'blaze') {
       // Glowing golden Blaze head + spinning fiery Blaze Rods + dark smoke core
       const head = new THREE.Group();
@@ -1546,6 +1574,36 @@ export class Mob {
       this.walkPhase += dt * 4;
       for (let i = 0; i < this.legs.length; i++) {
         this.legs[i].rotation.x = 0.25 + Math.sin(this.walkPhase + i * 0.6) * 0.3;
+      }
+      this.group.position.copy(b.pos);
+      this.group.rotation.y = this.yaw;
+      return;
+    }
+    if (this.type === 'dolphin') {
+      // 4.52.1: delfiny pływają szybko i co jakiś czas wyskakują nad taflę.
+      this.aiTimer -= dt;
+      if (this.aiTimer <= 0) {
+        this.aiTimer = 1.5 + Math.random() * 3;
+        this.yaw += (Math.random() - 0.5) * 1.6;
+      }
+      const curBlock = world.peekBlock(Math.floor(b.pos.x), Math.floor(b.pos.y + 0.3), Math.floor(b.pos.z));
+      if (isWater(curBlock)) {
+        b.vel.x = Math.sin(this.yaw) * 2.2;
+        b.vel.z = Math.cos(this.yaw) * 2.2;
+        const aboveWater = isWater(world.peekBlock(Math.floor(b.pos.x), Math.floor(b.pos.y + 1.1), Math.floor(b.pos.z)));
+        if (aboveWater) {
+          // Przy powierzchni losowy skok – jak w Java, gdy delfin płynie w górę.
+          b.vel.y = Math.random() < dt * 0.6 ? 3.4 : Math.sin(performance.now() * 0.003 + b.pos.x) * 0.4;
+        } else {
+          b.vel.y = -0.6;
+        }
+      } else {
+        b.vel.y -= 18 * dt;
+      }
+      stepBody(world, b, dt, false);
+      this.walkPhase += dt * 6;
+      for (let i = 0; i < this.legs.length; i++) {
+        this.legs[i].rotation.x = Math.sin(this.walkPhase + i * 1.3) * 0.45;
       }
       this.group.position.copy(b.pos);
       this.group.rotation.y = this.yaw;

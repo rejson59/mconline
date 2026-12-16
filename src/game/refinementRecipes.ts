@@ -47,6 +47,8 @@ export const NATIVE_RECIPE_IDS: Record<string, number> = {
   poppy: B.FLOWER_RED,
   dandelion: B.FLOWER_YELLOW,
   lapis_lazuli: I.LAPIS,
+  // 4.52.1: łódka wraca z puli referencyjnej do granych receptur.
+  oak_boat: I.BOAT,
 };
 const ingredient = (v: any): number => {
   const key = (v.item ?? v.tag ?? "").replace("minecraft:", "");
@@ -56,7 +58,6 @@ const ingredient = (v: any): number => {
 };
 export function refinementRecipes(): Recipe[] {
   return Object.entries(JAVA_REFINEMENT_RECIPES)
-    .filter(([name]) => name !== "oak_boat")
     .map(([, r]) => {
       const pattern: string[] | undefined = r.pattern,
         key: Record<string, number> | undefined = r.key

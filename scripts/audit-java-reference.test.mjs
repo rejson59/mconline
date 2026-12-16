@@ -211,7 +211,7 @@ test("committed report includes every legacy sample without pretending boat is i
   );
   assert.equal(
     report.legacySample.find((r) => r.name === "oak_boat").referenceOnly,
-    true,
+    false,
   );
   assert.equal(report.target, "26.3");
   assert.equal(report.assetIndex.files, 28111);

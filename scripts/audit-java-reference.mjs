@@ -240,7 +240,8 @@ export function audit({ offline = false } = {}) {
       const name = file.slice(0, -5);
       return {
         name,
-        referenceOnly: name === "oak_boat",
+        // 4.52.1: oak_boat nie jest już tylko referencją – gra go implementuje.
+        referenceOnly: false,
         ...compareRecipe(
           JSON.parse(fs.readFileSync(path.join(fixtures, file), "utf8")),
           data.recipes[name],

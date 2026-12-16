@@ -27,6 +27,7 @@ import { upperHalf } from './buildingShapes';
 import { chestLidAngle } from './chestModel';
 import { railPlacement, railBase } from './rails';
 import { spawnMinecart as createMinecart, stepMinecart, createProjectileMesh, disposeMinecartMesh, BeaconBeamManager, type MinecartEntity, type ThrownProjectile, type ProjectileKind } from './minecart';
+import { spawnBoat as createBoat, stepBoat, disposeBoatMesh, type BoatEntity } from './boat';
 import { smoothAlpha, movementFov, mousePitch, damageRoll } from './cameraEffects';
 import { lightFire } from './fire';
 import { isFire, isWater, waterHeight } from './blocks';
@@ -414,6 +415,7 @@ export const MOB_NAMES: Record<MobType, string> = {
   horse: 'Koń',
   cat: 'Kot',
   squid: 'Kałamarnica',
+  dolphin: 'Delfin',
   blaze: 'Płomyk',
   wither_skeleton: 'Witherowy szkielet',
 };
@@ -706,7 +708,7 @@ function makeCanvasTex(size: number, draw: (ctx: CanvasRenderingContext2D) => vo
 
 const FACING = ['Północ (-Z)', 'Zachód (-X)', 'Południe (+Z)', 'Wschód (+X)'];
 
-const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.MILK_BUCKET, I.SHEARS, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT, I.MINECART, I.FIREWORK_ROCKET, I.SNOWBALL, I.EGG, I.CROSSBOW, I.TRIDENT, I.MUSIC_DISC_CAT, I.MUSIC_DISC_STAL, I.MUSIC_DISC_PIGSTEP]);
+const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.MILK_BUCKET, I.SHEARS, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT, I.MINECART, I.BOAT, I.FIREWORK_ROCKET, I.SNOWBALL, I.EGG, I.CROSSBOW, I.TRIDENT, I.MUSIC_DISC_CAT, I.MUSIC_DISC_STAL, I.MUSIC_DISC_PIGSTEP]);
 // Stateful ranged/zoom actions use the main hand; F always transfers them.
 const MAIN_HAND_USE_ITEMS: ReadonlySet<number> = new Set([I.BOW, I.FISHING_ROD, I.SPYGLASS]);
 
@@ -1094,6 +1096,9 @@ export class Game {
   private horseSpaceWasDown = false;
   private minecarts: MinecartEntity[] = [];
   private ridingCart: MinecartEntity | null = null;
+  /** 4.52.1: łódki – jak wagoniki, ale pływają i sterują wiosłami (W/S + A/D). */
+  private boats: BoatEntity[] = [];
+  private ridingBoat: BoatEntity | null = null;
   private gliding = false;
   private glideSpaceWasDown = false;
   private thrownProjectiles: ThrownProjectile[] = [];
@@ -4976,6 +4981,9 @@ export class Game {
     if (this.ridingCart) { this.ridingCart.ridden = false; this.ridingCart = null; this.emitHud(); }
     for (const c of this.minecarts ?? []) { this.scene.remove(c.mesh); disposeMinecartMesh(c.mesh); }
     this.minecarts = [];
+    if (this.ridingBoat) { this.ridingBoat.ridden = false; this.ridingBoat = null; this.emitHud(); }
+    for (const b of this.boats ?? []) { this.scene.remove(b.mesh); disposeBoatMesh(b.mesh); }
+    this.boats = [];
     for (const p of this.thrownProjectiles ?? []) { this.scene.remove(p.mesh); disposeMinecartMesh(p.mesh); }
     this.thrownProjectiles = [];
     for (const dk of this.activeDetectorRails ?? []) this.activeRedstoneSources?.delete(dk);
@@ -5480,12 +5488,13 @@ export class Game {
           horse: 'horse', kon: 'horse', koń: 'horse',
           cat: 'cat', kot: 'cat',
           squid: 'squid', kalamarnica: 'squid', kałamarnica: 'squid',
+          dolphin: 'dolphin', delfin: 'dolphin',
           blaze: 'blaze', plomyk: 'blaze', 'płomyk': 'blaze',
           wither_skeleton: 'wither_skeleton', wither: 'wither_skeleton', mroczny_szkielet: 'wither_skeleton',
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast, blaze, wither_skeleton');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast, blaze, wither_skeleton');
           break;
         }
         const d = this.lookDir();
@@ -6200,6 +6209,66 @@ export class Game {
     this.swingT = 0;
   }
 
+  // ---------------------------------------------------------------- boats (4.52.1)
+  private spawnBoat(x: number, y: number, z: number) {
+    const boat = createBoat(x + 0.5, y + 0.2, z + 0.5);
+    this.scene.add(boat.mesh);
+    this.boats.push(boat);
+    this.message('Postawiono łódkę! Kliknij PPM, aby wsiąść (W = wiosła, A/D = skręt, Shift = wysiądź).');
+  }
+
+  private mountBoat(boat: BoatEntity) {
+    if (this.ridingMob) this.dismountHorse();
+    if (this.ridingCart) this.dismountMinecart();
+    this.ridingBoat = boat;
+    boat.ridden = true;
+    this.flying = false;
+    this.gliding = false;
+    this.message('Wsiadłeś do łódki! W = wiosła, A/D = skręt, Shift = wysiądź.');
+    this.emitHud();
+  }
+
+  dismountBoat() {
+    if (!this.ridingBoat) return;
+    this.ridingBoat.ridden = false;
+    const bx = this.ridingBoat.x, by = this.ridingBoat.y, bz = this.ridingBoat.z;
+    this.ridingBoat = null;
+    this.body.pos.set(bx, by + 0.65, bz);
+    this.body.vel.set(0, 2, 0);
+    this.fallStart = this.body.pos.y;
+    this.emitHud();
+  }
+
+  /** 4.52.1: najbliższa łódka na celowniku (PPM wsiada, LPM rozbija). */
+  private findBoatTarget(maxDist: number): { index: number; dist: number } | null {
+    if (this.ridingBoat || !this.boats?.length) return null;
+    const eye = this.eyePos();
+    const d = this.aimDir ?? this.lookDir();
+    let best: { index: number; dist: number } | null = null;
+    for (let i = 0; i < this.boats.length; i++) {
+      const boat = this.boats[i];
+      const tx = boat.x - eye.x, ty = boat.y + 0.45 - eye.y, tz = boat.z - eye.z;
+      const dist = Math.hypot(tx, ty, tz);
+      if (dist > maxDist || dist < 0.001) continue;
+      if ((tx * d.x + ty * d.y + tz * d.z) / dist <= 0.88) continue;
+      if (!best || dist < best.dist) best = { index: i, dist };
+    }
+    return best;
+  }
+
+  /** 4.52.1: LPM rozbija łódkę — zostaje przedmiot I.BOAT. */
+  private breakBoat(index: number) {
+    const boat = this.boats[index];
+    if (!boat) return;
+    if (this.ridingBoat === boat) this.dismountBoat();
+    this.boats.splice(index, 1);
+    this.scene.remove(boat.mesh);
+    disposeBoatMesh(boat.mesh);
+    this.spawnDrop(I.BOAT, 1, boat.x, boat.y + 0.4, boat.z);
+    Sfx.playBreak('wood', boat.x + 0.5, boat.y + 0.5, boat.z + 0.5);
+    this.swingT = 0;
+  }
+
   private useFireworkRocket() {
     if (this.mode === 'survival') this.consumeSelected();
     Sfx.playIgnite(this.body.pos.x, this.body.pos.y + 1, this.body.pos.z);
@@ -6284,6 +6353,17 @@ export class Game {
     mesh.position.copy(eye);
     mesh.lookAt(eye.clone().add(d));
     this.scene.add(mesh);
+    // 4.52.1: Lojalność – trójząb wraca po trafieniu. W survivalu rzut wyjmuje
+    // przedmiot z ekwipunku (z już naliczonym zużyciem): lojalny wraca do
+    // plecaka, ten bez Lojalności zostaje w świecie jako drop do podniesienia.
+    const loyal = enchLevel(_s, 'loyalty') > 0;
+    let carried: Stack | null = null;
+    if (this.mode === 'survival') {
+      this.wearTool();
+      const held = this.selectedStack();
+      if (held) carried = { ...held };
+      this.consumeSelected();
+    }
     this.thrownProjectiles.push({
       kind: 'trident',
       mesh,
@@ -6291,9 +6371,9 @@ export class Game {
       vx: d.x * 28, vy: d.y * 28, vz: d.z * 28,
       age: 0,
       maxAge: 4.5,
-      returning: false,
+      returning: loyal,
+      carried: carried ?? undefined,
     });
-    this.wearTool();
     Sfx.playBow();
     this.swingT = 0;
   }
@@ -6403,6 +6483,32 @@ export class Game {
     for (let i = this.thrownProjectiles.length - 1; i >= 0; i--) {
       const p = this.thrownProjectiles[i];
       p.age += dt;
+      // 4.52.1 (Lojalność): faza lotu powrotnego trójzębu – leci prosto do
+      // gracza, ignorując grawitację, bloki i moby; na doleceniu wraca do
+      // ekwipunku (albo wypada jako drop, gdy plecak jest pełny).
+      if (p.back) {
+        const eye = this.eyePos();
+        const dx = eye.x - p.x, dy = eye.y - p.y, dz = eye.z - p.z;
+        const dist = Math.hypot(dx, dy, dz);
+        if (dist < 1.4 || p.age > 8) {
+          const st = p.carried;
+          if (st) {
+            const ok = this.inventory.add(st.id, st.count, st.dur, st.ench, st.name);
+            if (!ok) this.spawnDrop(st.id, st.count, p.x, p.y, p.z, st.dur, undefined, undefined, undefined, st.ench, st.name);
+            Sfx.playPop();
+          }
+          this.scene.remove(p.mesh);
+          this.thrownProjectiles.splice(i, 1);
+          continue;
+        }
+        const step = 30 * dt;
+        p.x += (dx / dist) * step;
+        p.y += (dy / dist) * step;
+        p.z += (dz / dist) * step;
+        p.mesh.position.set(p.x, p.y, p.z);
+        p.mesh.lookAt(eye);
+        continue;
+      }
       if (p.kind === 'firework') {
         p.vy += 6 * dt;
         p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
@@ -6457,12 +6563,22 @@ export class Game {
             this.spawnMob('chicken', p.x, p.y + 0.3, p.z);
           }
         } else if (p.kind === 'trident') {
+          if (p.returning) {
+            // Lojalność: zamiast utknąć, trójząb rusza z powrotem do gracza.
+            p.back = true;
+            p.age = 0;
+            continue;
+          }
           Sfx.playStep('metal');
           if (this.weather === 'thunder') {
             this.lightningBolts?.strike(p.x, p.y, p.z);
             Sfx.playThunder();
           }
           this.spawnParticles(p.x, p.y, p.z, B.DIAMOND_BLOCK, 10, 0.5);
+          // Bez Lojalności trójząb zostaje w świecie – z tym samym zużyciem,
+          // z jakim został rzucony (w survivalu).
+          const st = p.carried;
+          if (st) this.spawnDrop(st.id, st.count, p.x, p.y, p.z, st.dur, undefined, undefined, undefined, st.ench, st.name);
         }
         this.scene.remove(p.mesh);
         this.thrownProjectiles.splice(i, 1);
@@ -6904,6 +7020,15 @@ export class Game {
     if (cartT && cartT.dist < blockDist) {
       if (this.attackCooldown <= 0) {
         this.breakMinecart(cartT.index);
+        this.attackCooldown = 0.25;
+      }
+      return;
+    }
+    // 4.52.1: łódka na celowniku — LPM rozbija ją i upuszcza I.BOAT.
+    const boatT = this.findBoatTarget(4.2);
+    if (boatT && boatT.dist < blockDist) {
+      if (this.attackCooldown <= 0) {
+        this.breakBoat(boatT.index);
         this.attackCooldown = 0.25;
       }
       return;
@@ -7667,12 +7792,34 @@ export class Game {
         }
       }
     }
+    // 4.52.1: PPM w łódkę – wsiadasz (nawet z łódką w ręce).
+    if (!this.ridingBoat && this.boats?.length) {
+      const eye = this.eyePos();
+      const d = this.aimDir ?? this.lookDir();
+      for (const boat of this.boats) {
+        const toBoat = new THREE.Vector3(boat.x - eye.x, boat.y + 0.45 - eye.y, boat.z - eye.z);
+        const dist = toBoat.length();
+        if (dist < 4.2 && toBoat.normalize().dot(d) > 0.88) {
+          this.mountBoat(boat);
+          this.swingT = 0;
+          return;
+        }
+      }
+    }
     const s = this.selectedStack();
     if (!s) return;
     if (s.id === I.MINECART && t && isRail(t.id)) {
       this.spawnMinecart(t.x, t.y, t.z);
       if (this.mode === 'survival') this.consumeSelected();
       Sfx.playPlace('metal', t.x + 0.5, t.y + 0.5, t.z + 0.5);
+      this.swingT = 0;
+      return;
+    }
+    // 4.52.1: łódka kładzie się na wodzie albo na lądzie – sama wypłynie na lustro.
+    if (s.id === I.BOAT && t && (isWater(t.id) || IS_SOLID[t.id])) {
+      this.spawnBoat(t.x, t.y, t.z);
+      if (this.mode === 'survival') this.consumeSelected();
+      Sfx.playPlace('wood', t.x + 0.5, t.y + 0.5, t.z + 0.5);
       this.swingT = 0;
       return;
     }
@@ -8795,6 +8942,21 @@ export class Game {
         return;
       }
     }
+    // 4.52.1: Boat riding physics: W/S wiosłują, A/D skręcają, Shift wysiada.
+    if (this.ridingBoat) {
+      if (playing && (k.has('ShiftLeft') || k.has('ShiftRight'))) {
+        this.dismountBoat();
+      } else {
+        const drive = playing ? (k.has('KeyW') ? 1 : k.has('KeyS') ? -1 : 0) : 0;
+        const turn = playing ? (k.has('KeyA') ? 1 : k.has('KeyD') ? -1 : 0) : 0;
+        stepBoat(this.ridingBoat, this.world, dt, drive, turn);
+        b.pos.set(this.ridingBoat.x, this.ridingBoat.y + 0.35, this.ridingBoat.z);
+        b.vel.set(this.ridingBoat.vx, 0, this.ridingBoat.vz);
+        b.onGround = true;
+        this.fallStart = b.pos.y;
+        return;
+      }
+    }
     if (this.autoJumpCd > 0) this.autoJumpCd -= dt;
     const feet = this.blockAt(b.pos, 0.1);
     const mid = this.blockAt(b.pos, 0.8);
@@ -9203,6 +9365,7 @@ export class Game {
       // 4.51.1: wagonik na celowniku — trzymany LPM rozbija go z cooldownem,
       // zamiast kopać blok leżący pod/za wagonikiem.
       const cartC = this.findMinecartTarget(4.2);
+      const boatC = this.findBoatTarget(4.2);
       if (player && (!mob || player.dist < dist)) {
         this.breakProgress = 0; this.breakKey = ''; this.breakTickRemainder = 0;
         if (this.attackCooldown <= 0) this.attackPlayer(player.id);
@@ -9215,6 +9378,13 @@ export class Game {
         this.breakKey = ''; this.breakTickRemainder = 0;
         if (this.attackCooldown <= 0) {
           this.breakMinecart(cartC.index);
+          this.attackCooldown = 0.25;
+        }
+      } else if (boatC && boatC.dist < blockDist) {
+        this.breakProgress = 0;
+        this.breakKey = ''; this.breakTickRemainder = 0;
+        if (this.attackCooldown <= 0) {
+          this.breakBoat(boatC.index);
           this.attackCooldown = 0.25;
         }
       } else if (t) {
@@ -9635,8 +9805,15 @@ export class Game {
           const type: MobType = roll < 0.08 ? 'wolf' : roll < 0.18 ? 'horse' : roll < 0.24 ? 'cat' : roll < 0.48 ? 'cow' : roll < 0.68 ? 'chicken' : roll < 0.86 ? 'pig' : 'sheep';
           const n = type === 'horse' || type === 'cat' ? 1 : type === 'chicken' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);
           for (let i = 0; i < n; i++) this.spawnMob(type, pos.x + (Math.random() - 0.5) * 2, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 2);
-        } else if (pos && isWater(pos.top) && this.mobs.filter((m) => m.type === 'squid' && !m.dead).length < 4) {
-          this.spawnMob('squid', pos.x, pos.y - 1.2, pos.z);
+        } else if (pos && isWater(pos.top)) {
+          // 4.52.1: w oceanie rodzą się delfiny, w innych wodach – kałamarnice.
+          const watery = this.world.surface(pos.x, pos.z);
+          const dolphins = this.mobs.filter((m) => m.type === 'dolphin' && !m.dead).length;
+          if (watery.biome === 'Ocean' && dolphins < 3 && Math.random() < 0.5) {
+            this.spawnMob('dolphin', pos.x, pos.y - 0.8, pos.z);
+          } else if (this.mobs.filter((m) => m.type === 'squid' && !m.dead).length < 4) {
+            this.spawnMob('squid', pos.x, pos.y - 1.2, pos.z);
+          }
         }
       }
       if (this.isInNether) {
@@ -10458,6 +10635,9 @@ export class Game {
     } else if (m.type === 'squid') {
       const ink = 1 + Math.floor(Math.random() * 3);
       for (let i = 0; i < ink; i++) this.spawnDrop(I.BLACK_DYE, 1, x, y, z);
+    } else if (m.type === 'dolphin') {
+      // 4.52.1: jak w Java – 0–1 surowa ryba (75% szans na jedną).
+      if (Math.random() < 0.75) this.spawnDrop(I.RAW_FISH, 1, x, y, z);
     } else if (m.type === 'villager') {
       this.message('Mieszkańcy nie zostawiają po sobie niczego. Golem zapamięta ten cios.');
     }
@@ -11330,6 +11510,9 @@ export class Game {
     if (this.ridingCart) { this.ridingCart.ridden = false; this.ridingCart = null; }
     for (const c of this.minecarts ?? []) { this.scene.remove(c.mesh); disposeMinecartMesh(c.mesh); }
     this.minecarts = [];
+    if (this.ridingBoat) { this.ridingBoat.ridden = false; this.ridingBoat = null; }
+    for (const b of this.boats ?? []) { this.scene.remove(b.mesh); disposeBoatMesh(b.mesh); }
+    this.boats = [];
     for (const p of this.thrownProjectiles ?? []) { this.scene.remove(p.mesh); disposeMinecartMesh(p.mesh); }
     this.thrownProjectiles = [];
     this.activeDetectorRails?.clear();

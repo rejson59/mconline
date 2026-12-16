@@ -195,7 +195,7 @@
     },
     {
       "name": "oak_boat",
-      "referenceOnly": true,
+      "referenceOnly": false,
       "status": "equivalent"
     },
     {

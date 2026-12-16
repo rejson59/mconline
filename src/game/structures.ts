@@ -5,7 +5,7 @@ import { B } from './blocks';
 import { CH, CS } from './constants';
 import { villagesOverlapping, type VillageContext } from './village';
 
-export type StructureKind = 'desert_temple' | 'jungle_ruin' | 'swamp_hut' | 'ruined_portal' | 'mineshaft' | 'crater';
+export type StructureKind = 'desert_temple' | 'jungle_ruin' | 'swamp_hut' | 'ruined_portal' | 'mineshaft' | 'crater' | 'ocean_ruin';
 export interface Structure {
   kind: StructureKind;
   x: number;
@@ -39,10 +39,25 @@ export function structureInCell(gx: number, gz: number, ctx: VillageContext): St
     const x = gx * STRUCTURE_CELL + 24 + Math.floor(random(gx, gz, ctx.seed, 712) * 144);
     const z = gz * STRUCTURE_CELL + 24 + Math.floor(random(gx, gz, ctx.seed, 713) * 144);
     const surface = ctx.surface(x, z);
+    if (surface.biome === 'Nether') return null;
+    if (surface.biome === 'Ocean' || surface.biome === 'Plaża') {
+      // 4.52.1: morskie ruiny leżą wyłącznie na dnie głębokiego oceanu
+      // (plaże i płytkie ławice zostają bez struktury, jak dotychczas).
+      if (surface.biome !== 'Ocean' || surface.h >= ctx.sea - 4) return null;
+      if (random(gx, gz, ctx.seed, 715) > 0.4) return null;
+      let min = surface.h, max = surface.h;
+      for (const dx of [-10, 0, 10]) for (const dz of [-10, 0, 10]) {
+        const h = ctx.surface(x + dx, z + dz).h;
+        min = Math.min(min, h); max = Math.max(max, h);
+      }
+      if (max - min > 6) return null;
+      if (villagesOverlapping(x - RADIUS, z - RADIUS, x + RADIUS, z + RADIUS, ctx).length) return null;
+      return { kind: 'ocean_ruin', x, z, y: min,
+        rotation: Math.floor(random(gx, gz, ctx.seed, 714) * 4), seed: ctx.seed };
+    }
     const kind: StructureKind = surface.biome === 'Pustynia' ? 'desert_temple'
       : surface.biome === 'Dżungla' ? 'jungle_ruin'
       : surface.biome === 'Bagno' ? 'swamp_hut' : 'ruined_portal';
-    if (surface.biome === 'Ocean' || surface.biome === 'Plaża' || surface.biome === 'Nether') return null;
     if (surface.h < ctx.sea && kind !== 'swamp_hut') return null;
     let min = surface.h, max = surface.h;
     for (const dx of [-10, 0, 10]) for (const dz of [-10, 0, 10]) {
@@ -116,6 +131,7 @@ export function structuresOverlapping(x0: number, z0: number, x1: number, z1: nu
 export const STRUCTURE_LABELS: Record<StructureKind, string> = {
   desert_temple: 'Pustynna świątynia', jungle_ruin: 'Ruiny w dżungli', swamp_hut: 'Chatka na bagnie',
   ruined_portal: 'Zniszczony portal', mineshaft: 'Opuszczona kopalnia', crater: 'Krater',
+  ocean_ruin: 'Morskie ruiny',
 };
 export function structureKindFromName(name: string): StructureKind | null {
   const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -123,6 +139,7 @@ export function structureKindFromName(name: string): StructureKind | null {
     kopalnia: 'mineshaft', mineshaft: 'mineshaft', krater: 'crater', crater: 'crater',
     portal: 'ruined_portal', ruined_portal: 'ruined_portal', swiatynia: 'desert_temple', desert_temple: 'desert_temple',
     ruiny: 'jungle_ruin', jungle_ruin: 'jungle_ruin', chatka: 'swamp_hut', swamp_hut: 'swamp_hut',
+    morskie_ruiny: 'ocean_ruin', ocean_ruin: 'ocean_ruin', ocean_ruins: 'ocean_ruin',
   };
   return Object.prototype.hasOwnProperty.call(names, key) ? names[key] : null;
 }
@@ -295,6 +312,38 @@ export function structureBlocks(s: Structure, ctx: VillageContext): StructureBlo
     put(-2, 1, 2, B.CRAFTING); put(2, 1, 2, B.BREWING); put(2, 1, 1, B.LOOT_CHEST);
     support(0, -5, B.LOG, -1);
     for (let y = -2; y <= 0; y++) put(0, y, -6, B.LADDER_S);
+  } else if (s.kind === 'ocean_ruin') {
+    // 4.52.1: zalane ruiny z pryzmarynu – owalny zarys oparty na dnie oceanu.
+    // Komórki bez bloku zostają zalane wodą (jawne AIR tylko tam, gdzie
+    // Java rzeźbi wnętrza na lądzie).
+    const brick = (x: number, y: number, z: number) =>
+      random(s.x + x, s.z + z, s.seed, y + 91) < 0.7 ? B.PRISMARINE_BRICKS : B.PRISMARINE;
+    for (let x = -7; x <= 7; x++) for (let z = -6; z <= 6; z++) {
+      const oval = x * x / 49 + z * z / 36;
+      if (oval > 1) continue;
+      const [rx, rz] = rotate(x, z);
+      const y = ctx.surface(s.x + rx, s.z + rz).h - s.y;
+      put(x, y, z, brick(x, y, z));
+      if (oval > 0.6) {
+        // Ściany z lukami – część konstrukcji jest zawalona.
+        for (let h = 1; h <= 3; h++) {
+          if (random(s.x + x, s.z + z, s.seed, h * 7 + 92) < 0.3) continue;
+          put(x, y + h, z, brick(x, y + h, z));
+        }
+        if (random(s.x + x, s.z + z, s.seed, 93) < 0.3) put(x, y + 4, z, B.PRISMARINE);
+      } else if (random(s.x + x, s.z + z, s.seed, x * 3 + z + 94) < 0.18) {
+        // Gruz na posadzce wnętrza.
+        put(x, y + 1, z, random(s.x + x, s.z + z, s.seed, 95) < 0.5 ? B.GRAVEL : B.PRISMARINE);
+      }
+    }
+    const cy = ctx.surface(s.x, s.z).h - s.y;
+    put(0, cy + 1, 0, B.LOOT_CHEST);
+    for (const [lx, lz] of [[-4, -2], [4, 2]]) {
+      const [rx, rz] = rotate(lx, lz);
+      const ly = ctx.surface(s.x + rx, s.z + rz).h - s.y;
+      put(lx, ly + 1, lz, B.SEA_LANTERN);
+      if (random(s.x + lx, s.z + lz, s.seed, 96) < 0.5) put(lx, ly + 2, lz, B.PRISMARINE_BRICKS);
+    }
   } else {
     // Partial frame on a weathered, irregular patch, never an active portal.
     for (let x = -6; x <= 6; x++) for (let z = -5; z <= 5; z++) {

@@ -1,0 +1,51 @@
+# Roadmapa w stylu Mojang — skąd jesteśmy i co budujemy dalej
+
+## Zasada (stała)
+
+1. **Ustalamy najbliższą wersję gry** – uczciwie, po poziomie treści, nie po etykiecie UI.
+2. **Sprawdzamy, co zmieniło się w następnej oficjalnej aktualizacji Minecrafta**
+   (kolejność historii: 1.13 → 1.14 → … → 1.21 → 26.x → 26.3).
+3. **Budujemy dokładnie tę aktualizację** jako kolejny patch `4.x.y` — bez pytania
+   o kierunek. Changelog prowadzimy jak u Mojanga: `RELEASE_HIGHLIGHTS`
+   w `src/utils/version.ts` (kazdy wpis = jedna aktualizacja Mojang albo jej część).
+4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.3**
+   (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.3/`).
+
+## Uczciwa mapa (stan na 4.52.1)
+
+| Warstwa | Poziom | Dowód |
+| --- | --- | --- |
+| UI / tekstury / modele | **1.20.4** | `MINECRAFT_TARGET`, HUD, ekrany Java — wzorzec wyglądu |
+| Głębia systemów | **~1.16–1.17** | redstone prawie pełny, wioski 1.14, netherite, Kres + Smok, enchant/brewing/kowadło |
+| Zawartość świata | **~1.14** | 4.52.1 dołożył ocean (1.13); brakuje najeźdźców (1.14), piglinów (1.16), wardena (1.19), dużej części 1.20+ |
+| Cel parności | **Java 26.3** | `docs/parity-scope.json`, `docs/PARITY-PROGRESS.md` |
+
+Etykieta **„1.20.4"** w UI opisuje **wzorzec tekstur, modeli i zachowania**
+(opis w `MINECRAFT_TARGET`), **nie poziom treści gry**. Poziom treści mierzymy
+liczbami w `docs/benchmarks/parity-progress.json` i tu — nie podnosimy
+etykiety, dopóki treść jej nie dogoni.
+
+## Kolejka aktualizacji (historia Minecrafta po kolei)
+
+| # | Aktualizacja Minecrafta | Status gry |
+| --- | --- | --- |
+| 1 | **1.13 – Ocean** (łódki, delfiny, kałamarnice, Lojalność, morskie ruiny) | ✅ **4.52.1** (biom `Ocean` i kałamarnice już były — dołożone braki) |
+| 2 | **1.14 – Najeźdźcy** (pillager, oblężenia wioski, chorągiewki) | ⬜ następna |
+| 3 | **1.16 – Netheryt i Pigliny** (bastiony, pigliny, hogliny, zombifikacja) | ⬜ częściowo: netherite jest |
+| 4 | **1.17–1.18 – Jaskinie i klify** (dripstone, lush caves, ametyst, nowe warstwy świata) | ⬜ częściowo: ametyst jest |
+| 5 | **1.19 – Deep Dark** (warden, sculk, Ancient City) | ⬜ |
+| 6 | **1.20 – Reszta** (trimy zbroi, wielbłąd, wiśnie, archeologia) | ⬜ |
+| 7 | **1.20.5–1.20.6** (bundle, nowe składniki stackowania) | ⬜ |
+| 8 | **1.21 – Trial Chambers** (mace, breeze, bogged) | ⬜ |
+| 9 | **1.21.x → 26.1 → 26.2 → 26.3** | ⬜ cel: **Java 26.3** |
+
+Kolejne wpisy tej tabeli i wpisy `RELEASE_HIGHLIGHTS` aktualizujemy przy
+każdym wydaniu — to jest nasz changelog w stylu Mojang.
+
+## Reguły wydawnicze
+
+- Numeracja: `4.51.x` = patche silnika, `4.52.x` = patche treści (walka → ocean → najeźdźcy…).
+- Każde wydanie: `reference:survival` + `progress:audit` + `npm test` + `npm run build` zielone.
+- Bez resetów zapisów; zmiany przedmiotowe nie wymagają migracji Supabase.
+- **4.52.2 „Kres"** został anulowany przez audyt — Kres, Elytra, End City, Smok,
+  Jajo i Skrzynia Kresu już istnieją; w zamian w kolejce stoi **1.14 Najeźdźcy**.
