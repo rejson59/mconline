@@ -1620,6 +1620,29 @@ const ART: Record<number, [Record<string, string>, string[]]> = {
       '................',
       '................',
     ]],
+
+  // -- Łódka (642) ----------------------------------------------------------
+  642: [
+    {
+      d: '#6e4418', L: '#c89058', m: '#9a6b3f', w: '#74502c',
+    }, [
+      '................',
+      '................',
+      '................',
+      '...dddddddd.....',
+      '..dLLLLLLLLd....',
+      '.dLmmmmmmmmmd...',
+      '.dLmwwwwwwmmd...',
+      'dLmmwwwwwwmmmd..',
+      'dLmmmmmmmmmmmd..',
+      'dLmmwwwwwwmmmd..',
+      '.dLmwwwwwwmmd...',
+      '.dLmmmmmmmmmd...',
+      '..dLLLLLLLLd....',
+      '...dddddddd.....',
+      '................',
+      '................',
+    ]],
 };
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */

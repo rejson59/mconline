@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { B, IS_SOLID, isRail } from './blocks';
 import { railBase, railShape } from './rails';
 import { beaconPyramidTier, isPoweredRailActive, type WorldLike } from './redstone';
+import type { Stack } from './inventory';
 
 export interface MinecartEntity {
   id: number;
@@ -262,7 +263,12 @@ export interface ThrownProjectile {
   vz: number;
   age: number;
   maxAge: number;
+  /** 4.52.1 (Lojalność): trójząb z zaklęciem wraca do właściciela po trafieniu. */
   returning?: boolean;
+  /** Faza lotu powrotnego – prosto do gracza, bez grawitacji i kolizji. */
+  back?: boolean;
+  /** 4.52.1: trójząb wyjęty z ekwipunku przy rzucie – wraca z tym samym zużyciem (lub wypada jako drop). */
+  carried?: Stack;
   mesh: THREE.Object3D;
 }
 

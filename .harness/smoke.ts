@@ -22,7 +22,8 @@ import { explorationLootKind } from '../src/game/explorationLoot';
 import type { ChestLootKind } from '../src/game/chest';
 import { arraySlots, quickMove, swapSlots, collectStacks, distributeCursor } from '../src/game/inventoryNavigation';
 import { cacheProfile, loadCachedProfile, type PlayerProfile } from '../src/game/profile';
-import { structureInCell, structureBlocks, applyStructures, type StructureKind } from '../src/game/structures';
+import { structureInCell, structureBlocks, applyStructures, STRUCTURE_LABELS, type StructureKind } from '../src/game/structures';
+import { spawnBoat, stepBoat, disposeBoatMesh, type BoatEntity } from '../src/game/boat';
 /**
  * Headless smoke tests for the BlockCraft engine.
  *
@@ -3214,8 +3215,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.52.0: Walka i obrona – zaklęcia bojowe, ogień, Zaraza i dropy.
-  check('release label is the current line', GAME_VERSION === '4.52.0', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Walka i obrona', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.1', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Ocean i łódki', GAME_RELEASE_NAME);
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
@@ -6908,7 +6909,9 @@ section('4.2: terrain-following villages and vanilla-inspired landmarks');
       check(`${kind} rotation preserves a usable chest`, rotated.some(b => isLootChest(b.id)));
     }
   }
-  for (const biome of ['Ocean', 'Plaża', 'Nether']) {
+  // 4.52.1: Ocean ma własną regułę (tylko dno poniżej sea-4), więc płytki
+  // ocean testuje sekcja 4.52.1, a tutaj zostają bezstrukturalne biomasy.
+  for (const biome of ['Plaża', 'Nether']) {
     const context: VillageContext = { seed: 47117, flat: false, sea: SEA, surface: () => ({ h: 78, biome }) };
     check(`landmarks never appear in ${biome}`, Array.from({ length: 20 }, (_, n) => structureInCell(n - 10, 0, context)).every(s => s === null));
   }
@@ -10806,6 +10809,111 @@ section('4.52.0: Walka i obrona — zaklęcia bojowe, ogień, Zaraza i dropy');
   Math.random = saveRandom;
   eq('zgniłe mięso syci za 4 punkty głodu', eater.hunger, 14);
   eq('zgniłe mięso w 80% nakłada Głód na 30 s', eater.effectLeft('hunger'), 30);
+}
+
+// =================================================================== 4.52.1
+section('4.52.1: Ocean i łódki — wiosła, delfiny, Lojalność i morskie ruiny');
+{
+  // 1. Łódka: przedmiot, receptura natywna i siatka jak w Java.
+  eq('boat item is registered', ITEMS[I.BOAT]?.name, 'Łódka');
+  eq('boat stacks like the Java item', ITEMS[I.BOAT]?.stack, 1);
+  const boatRecipe = RECIPES.find((r) => r.out.id === I.BOAT);
+  check('oak boat recipe uses the native two-row pattern',
+    !!boatRecipe && boatRecipe.pattern?.[0] === '# #' && boatRecipe.pattern?.[1] === '###');
+  eq('boat recipe costs five planks', boatRecipe?.inputs[0]?.id, B.PLANKS);
+  eq('boat recipe input count', boatRecipe?.inputs[0]?.count, 5);
+  const boatInv = new Inventory();
+  boatInv.grid[0] = { id: B.PLANKS, count: 1 };
+  boatInv.grid[2] = { id: B.PLANKS, count: 1 };
+  boatInv.grid[3] = { id: B.PLANKS, count: 1 };
+  boatInv.grid[4] = { id: B.PLANKS, count: 1 };
+  boatInv.grid[5] = { id: B.PLANKS, count: 1 };
+  eq('native grid crafts the boat', boatInv.gridMatch(true)?.out.id, I.BOAT);
+
+  // 2. Fizyka łódki: pływalność, wiosła i skręt.
+  const waterAt = (x: number, y: number, z: number) => (y < SEA ? B.WATER : B.AIR);
+  const waterWorld = { peekBlock: waterAt, getBlock: waterAt, setBlock: () => {} };
+  const boat: BoatEntity = spawnBoat(0.5, 50, 0.5);
+  for (let i = 0; i < 180; i++) stepBoat(boat, waterWorld, 1 / 60, 0, 0);
+  check('boat floats up to the water surface', boat.y > SEA - 1 && boat.y < SEA + 0.5, boat.y.toFixed(2));
+  boat.ridden = true;
+  const startX = boat.x, startZ = boat.z;
+  for (let i = 0; i < 60; i++) stepBoat(boat, waterWorld, 1 / 60, 1, 0);
+  check('W paddles the boat forward along its course', Math.hypot(boat.x - startX, boat.z - startZ) > 1.5);
+  const yawBefore = boat.yaw;
+  for (let i = 0; i < 30; i++) stepBoat(boat, waterWorld, 1 / 60, 0, 1);
+  check('A turns the boat in place', boat.yaw > yawBefore + 0.3);
+  const groundAt = (x: number, y: number, z: number) => (y <= 50 ? B.STONE : B.AIR);
+  const groundWorld = { peekBlock: groundAt, getBlock: groundAt, setBlock: () => {} };
+  const beached = spawnBoat(4.5, 56, 4.5);
+  beached.ridden = false;
+  for (let i = 0; i < 120; i++) stepBoat(beached, groundWorld, 1 / 60, 0, 0);
+  check('boat settles on solid ground instead of falling through', beached.y >= 51 && beached.y < 51.2, beached.y.toFixed(2));
+  disposeBoatMesh(boat.mesh);
+  disposeBoatMesh(beached.mesh);
+
+  // 3. Lojalność: cel, poziomy i zachowanie rzutu.
+  check('loyalty applies only to the trident',
+    canEnchant(I.TRIDENT, 'loyalty') && !canEnchant(I.DIAMOND_SWORD, 'loyalty') && !canEnchant(I.BOW, 'loyalty'));
+  eq('loyalty offers three levels', ENCHANTS.find((e) => e.id === 'loyalty')?.max, 3);
+  const thrower = Object.create(Game.prototype) as Record<string, any>;
+  thrower.mode = 'survival';
+  thrower.scene = { add() {}, remove() {} };
+  thrower.thrownProjectiles = [];
+  thrower.aimDir = null;
+  thrower.eyePos = () => new THREE.Vector3(0, 2, 0);
+  thrower.lookDir = () => new THREE.Vector3(0, 0, -1);
+  thrower.emitHud = () => {};
+  thrower.message = () => {};
+  thrower.swingT = 0;
+  const loyalStack: Stack = { id: I.TRIDENT, count: 1, dur: 200, ench: { loyalty: 2 } };
+  thrower.selectedStack = () => loyalStack;
+  let consumed = false;
+  thrower.consumeSelected = () => { consumed = true; };
+  (Game.prototype as any).throwTrident.call(thrower, loyalStack);
+  const loyalShot = thrower.thrownProjectiles[0];
+  check('loyal throw marks the trident to return', loyalShot?.returning === true);
+  eq('throw costs one durability point', loyalShot?.carried?.dur, 199);
+  eq('survival throw pulls the trident from the hand', consumed, true);
+  const plainStack: Stack = { id: I.TRIDENT, count: 1, dur: 100 };
+  thrower.selectedStack = () => plainStack;
+  thrower.thrownProjectiles = [];
+  (Game.prototype as any).throwTrident.call(thrower, plainStack);
+  const plainShot = thrower.thrownProjectiles[0];
+  check('trident without loyalty stays in the world on hit', plainShot?.returning === false && !!plainShot?.carried);
+  thrower.mode = 'creative';
+  thrower.thrownProjectiles = [];
+  consumed = false;
+  (Game.prototype as any).throwTrident.call(thrower, plainStack);
+  check('creative throw keeps the trident in hand', thrower.thrownProjectiles[0]?.carried === undefined && !consumed);
+
+  // 4. Delfin: rejestracja, profil i model.
+  eq('dolphin has a Polish name', MOB_NAMES.dolphin, 'Delfin');
+  const dolphin = new Mob('dolphin', 6.5, 40, 6.5);
+  eq('dolphin has ten hearts like Java', dolphin.health, 10);
+  check('dolphin is passive', !isHostileMob('dolphin'));
+  check('dolphin builds a swimmable model with flippers',
+    dolphin.group.children.length > 0 && dolphin.legs.length === 2);
+
+  // 5. Morskie ruiny: rejestracja, generacja na dnie i skarb.
+  eq('ocean ruins carry a Polish label', STRUCTURE_LABELS.ocean_ruin, 'Morskie ruiny');
+  eq('locate resolves the Polish name', structureKindFromName('morskie_ruiny'), 'ocean_ruin');
+  const shallowCtx: VillageContext = { seed: 47117, flat: false, sea: SEA, surface: () => ({ h: SEA - 2, biome: 'Ocean' }) };
+  check('shallow ocean stays free of landmarks',
+    Array.from({ length: 20 }, (_, n) => structureInCell(n - 10, 0, shallowCtx)).every(s => s === null));
+  const deepCtx: VillageContext = { seed: 47117, flat: false, sea: SEA, surface: () => ({ h: SEA - 14, biome: 'Ocean' }) };
+  let ruin: ReturnType<typeof structureInCell> = null;
+  for (let gx = -6; gx <= 6 && !ruin; gx++) for (let gz = -6; gz <= 6 && !ruin; gz++) ruin = structureInCell(gx, gz, deepCtx);
+  check('deep ocean generates ocean ruins', ruin?.kind === 'ocean_ruin');
+  if (ruin) {
+    const ruinBlocks = structureBlocks(ruin, deepCtx);
+    check('ocean ruin includes a treasure chest', ruinBlocks.some((b) => isLootChest(b.id)));
+    eq('ocean ruin template is deterministic', JSON.stringify(ruinBlocks), JSON.stringify(structureBlocks(ruin, deepCtx)));
+    check('ocean ruin blocks stay inside world bounds', ruinBlocks.every((b) => b.y > 0 && b.y < CH && BLOCKS[b.id]));
+    check('ocean ruin reaches from the sea floor upward',
+      new Set(ruinBlocks.filter((b) => b.id !== B.AIR).map((b) => b.y)).size >= 4);
+    eq('ocean ruin loot resolves to the ocean table', explorationLootKind(deepCtx, ruinBlocks.find((b) => isLootChest(b.id))!.x, ruinBlocks.find((b) => isLootChest(b.id))!.y, ruinBlocks.find((b) => isLootChest(b.id))!.z), 'ocean');
+  }
 }
 
 // =================================================================== report
