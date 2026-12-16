@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "26.3",
-  "runtimeVersion": "4.51.0",
-  "sourceFingerprint": "4ef3b5e7da65af09a461aae8d0a4cb07065d41821a37951dc3348286b5cfb96f",
+  "runtimeVersion": "4.51.1",
+  "sourceFingerprint": "c7b409a5f946b45129f7bdb6c86af453a62bde59bd4e6eb9e6d7f1b262d0ab76",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -127,7 +127,7 @@
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
     "src/game/enchant.ts": "dfef66e5f2c9c0d975e506efc8d1bdfa2998cff2bcf1bcf45d2b0ca374ea665c",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "f2c6547a89c14a1ed6e021d7d6c5ba47c3ef00770849bae4b27fec6d88624415",
+    "src/game/engine.ts": "9d4c5e79e3bc14527f935926233d40b88f97427c227461153b42673430e83597",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "c9959e4c1fa4b30fb5f8ed6a99e49e5c880b9e5fb3f27ed80867ce6c43df3758",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -154,7 +154,7 @@
     "src/game/lod.ts": "9d84ad34593486a0035fbd59a21231f54abe9fb4fdd30a4b705378d7c8edaf8a",
     "src/game/merchantLayout.ts": "51bbc8371681c2ba2587572ad722899b3acde416c60854677cb92a29eb667753",
     "src/game/meshProtocol.ts": "4dbac43533ac9afea92349dbc0240590f923532c31be7524c76c69e96e35c0ce",
-    "src/game/minecart.ts": "f62a5e6fc89584bd0e3f46fb28f89140650094b6c3c80cf2ad0d98b78dcfa45a",
+    "src/game/minecart.ts": "6853775bc46f29be9e35c4a16d91fe48da6c1685c2b29be9d823f77eef511f08",
     "src/game/mining.ts": "891dda704f5772fdce7818a849de78118d648f31e9317c9707a7e6b9aa00f60f",
     "src/game/mobModels.ts": "71840f05a09f207f436c48bca323315c3a144a386fd17fbb45f8cc8f2770b576",
     "src/game/mobMotion.ts": "bfb431f9cda13f7dce56d97a551f70fce7b64c3a39a60b4ad17140425a6d581b",
@@ -214,7 +214,7 @@
     "src/utils/soundSettings.ts": "5931f8154d3ce6097a86c81d41d543bddf98d4d82b4441e640955191d7d3e519",
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
-    "src/utils/version.ts": "1acd019fb50c5fd8ac50a0ca83610f1442aacee5ef9b9318ed31ab73b4df6086",
+    "src/utils/version.ts": "8ca06ba33d12d0cbc5012e1e0585e17f7414b54c7d0262ab76b02eaf47ea3003",
     "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
   },
   "overall": {
@@ -270,7 +270,7 @@
     "meaning": "Pinned file/data inventory, not a complete behavior denominator."
   },
   "runtime": {
-    "version": "4.51.0",
+    "version": "4.51.1",
     "runtimeReference": "Minecraft: Java Edition 1.20.4",
     "registeredBlockStates": 385,
     "creativeBlockEntries": 215,

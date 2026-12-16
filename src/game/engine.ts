@@ -26,7 +26,7 @@ import { advanceMining, miningIdentity } from './mining';
 import { upperHalf } from './buildingShapes';
 import { chestLidAngle } from './chestModel';
 import { railPlacement, railBase } from './rails';
-import { spawnMinecart as createMinecart, stepMinecart, createProjectileMesh, BeaconBeamManager, type MinecartEntity, type ThrownProjectile, type ProjectileKind } from './minecart';
+import { spawnMinecart as createMinecart, stepMinecart, createProjectileMesh, disposeMinecartMesh, BeaconBeamManager, type MinecartEntity, type ThrownProjectile, type ProjectileKind } from './minecart';
 import { smoothAlpha, movementFov, mousePitch, damageRoll } from './cameraEffects';
 import { lightFire } from './fire';
 import { isFire, isWater, waterHeight } from './blocks';
@@ -1073,6 +1073,8 @@ export class Game {
   private observerPulseTimers = new Map<string, number>();
   private targetPulseTimers = new Map<string, number>();
   private activeDetectorRails = new Set<string>();
+  /** 4.51.1: klucze detektorów wciśniętych przez wagoniki — czyścimy je dopiero gdy wagonik zjedzie. */
+  private cartDetectorRails = new Set<string>();
   private activeRedstoneSources = new Set<string>();
   private notePitches = new Map<string, number>();
   private enderChest: ChestState = emptyChest(0, -1, 0);
@@ -4951,6 +4953,19 @@ export class Game {
     this.customSigns?.setDimension(this.isInEnd ? 'e' : this.isInNether ? 'n' : 'o');
     if (this.dragonFight) this.dragonFight.group.visible = this.isInEnd;
     this.dismountHorse();
+    // 4.51.1: transport i pociski nie przechodzą między wymiarami, a klucze
+    // detektorów i wiązki beacona są współrzędne starego świata.
+    // (bezpieczne dla prototypowych stubów w testach – pola mogą nie istnieć)
+    if (this.ridingCart) { this.ridingCart.ridden = false; this.ridingCart = null; this.emitHud(); }
+    for (const c of this.minecarts ?? []) { this.scene.remove(c.mesh); disposeMinecartMesh(c.mesh); }
+    this.minecarts = [];
+    for (const p of this.thrownProjectiles ?? []) { this.scene.remove(p.mesh); disposeMinecartMesh(p.mesh); }
+    this.thrownProjectiles = [];
+    for (const dk of this.activeDetectorRails ?? []) this.activeRedstoneSources?.delete(dk);
+    this.activeDetectorRails?.clear();
+    this.cartDetectorRails?.clear();
+    this.beaconBeams?.clear();
+    Sfx.stopJukebox();
 
     // 4. przypnij siatki nowego wymiaru
     for (const c of next.chunks.values()) for (const m of c.meshes) this.scene.add(m);
@@ -6138,6 +6153,36 @@ export class Game {
     this.emitHud();
   }
 
+  /** 4.51.1: najbliższy wagonik na celowniku (PPM wsiada, LPM rozbija). */
+  private findMinecartTarget(maxDist: number): { index: number; dist: number } | null {
+    if (this.ridingCart || !this.minecarts?.length) return null;
+    const eye = this.eyePos();
+    const d = this.aimDir ?? this.lookDir();
+    let best: { index: number; dist: number } | null = null;
+    for (let i = 0; i < this.minecarts.length; i++) {
+      const cart = this.minecarts[i];
+      const tx = cart.x - eye.x, ty = cart.y + 0.45 - eye.y, tz = cart.z - eye.z;
+      const dist = Math.hypot(tx, ty, tz);
+      if (dist > maxDist || dist < 0.001) continue;
+      if ((tx * d.x + ty * d.y + tz * d.z) / dist <= 0.88) continue;
+      if (!best || dist < best.dist) best = { index: i, dist };
+    }
+    return best;
+  }
+
+  /** 4.51.1: LPM rozbija wagonik — zostaje przedmiot I.MINECART. */
+  private breakMinecart(index: number) {
+    const cart = this.minecarts[index];
+    if (!cart) return;
+    if (this.ridingCart === cart) this.dismountMinecart();
+    this.minecarts.splice(index, 1);
+    this.scene.remove(cart.mesh);
+    disposeMinecartMesh(cart.mesh);
+    this.spawnDrop(I.MINECART, 1, cart.x, cart.y + 0.4, cart.z);
+    Sfx.playBreak('metal', cart.x + 0.5, cart.y + 0.5, cart.z + 0.5);
+    this.swingT = 0;
+  }
+
   private useFireworkRocket() {
     if (this.mode === 'survival') this.consumeSelected();
     Sfx.playIgnite(this.body.pos.x, this.body.pos.y + 1, this.body.pos.z);
@@ -6295,8 +6340,15 @@ export class Game {
   }
 
   private updateMobilityAndAutomation(dt: number) {
-    // 1. Update unmounted minecarts + detector rail triggering
-    for (let i = this.minecarts.length - 1; i >= 0; i--) {
+    // 1. Update unmounted minecarts + detector rail triggering.
+    // 4.51.1: klucze wciskane przez wagoniki żyją w cartDetectorRails —
+    // updateRedstone czyści tylko klucze gracza, więc źródło nie mruga co klatkę,
+    // a zjazd wagonika z detektora wyłącza je natychmiast (onBlockChanged).
+    this.cartDetectorRails ??= new Set();
+    this.activeDetectorRails ??= new Set();
+    this.activeRedstoneSources ??= new Set();
+    const cartDet = new Set<string>();
+    for (let i = (this.minecarts?.length ?? 0) - 1; i >= 0; i--) {
       const cart = this.minecarts[i];
       let detKey: string | null = null;
       if (!cart.ridden) {
@@ -6306,13 +6358,29 @@ export class Game {
         const rail = this.world.peekBlock(rx, ry, rz);
         if (rail === B.DETECTOR_RAIL || rail === B.DETECTOR_RAIL_EW) detKey = `${rx},${ry},${rz}`;
       }
-      if (detKey && !this.activeDetectorRails.has(detKey)) {
-        const [rx, ry, rz] = detKey.split(',').map(Number);
-        this.activeDetectorRails.add(detKey);
-        this.activeRedstoneSources.add(detKey);
+      if (detKey) cartDet.add(detKey);
+    }
+    for (const dk of cartDet) {
+      if (!this.activeDetectorRails.has(dk)) {
+        const [rx, ry, rz] = dk.split(',').map(Number);
+        this.activeDetectorRails.add(dk);
+        this.activeRedstoneSources.add(dk);
         this.onBlockChanged(rx, ry, rz);
       }
     }
+    // Gracz może nadal stać na tym samym detektorze — wtedy źródło zostaje.
+    const pdx = Math.floor(this.body.pos.x), pdy = Math.floor(this.body.pos.y + 0.05), pdz = Math.floor(this.body.pos.z);
+    const pdId = this.world.peekBlock(pdx, pdy, pdz);
+    const playerDetKey = pdId === B.DETECTOR_RAIL || pdId === B.DETECTOR_RAIL_EW ? `${pdx},${pdy},${pdz}` : null;
+    for (const dk of [...this.cartDetectorRails]) {
+      if (cartDet.has(dk) || dk === playerDetKey) continue;
+      this.cartDetectorRails.delete(dk);
+      this.activeDetectorRails.delete(dk);
+      this.activeRedstoneSources.delete(dk);
+      const [x, y, z] = dk.split(',').map(Number);
+      this.onBlockChanged(x, y, z);
+    }
+    for (const dk of cartDet) this.cartDetectorRails.add(dk);
 
     // 2. Update thrown projectiles (Snowball, Egg, Firework, Trident)
     for (let i = this.thrownProjectiles.length - 1; i >= 0; i--) {
@@ -6812,6 +6880,15 @@ export class Game {
       // (updateInteraction). Wcześniej każde trafienie „zjadało” wciśnięcie,
       // więc walka wymagała ręcznego klikania, a kopanie zamierało, gdy mob
       // wejdzie w celownik.
+      return;
+    }
+    // 4.51.1: wagonik na celowniku — LPM rozbija go i upuszcza I.MINECART.
+    const cartT = this.findMinecartTarget(4.2);
+    if (cartT && cartT.dist < blockDist) {
+      if (this.attackCooldown <= 0) {
+        this.breakMinecart(cartT.index);
+        this.attackCooldown = 0.25;
+      }
       return;
     }
     if (this.mode === 'creative' && this.target && ITEMS[this.selectedStack()?.id ?? 0]?.tool !== 'sword') {
@@ -9074,6 +9151,9 @@ export class Game {
       const { mob, dist } = this.findMobTarget(3.5);
       const blockDist = t ? t.dist : Infinity;
       const player = this.findPlayerTarget(3.5);
+      // 4.51.1: wagonik na celowniku — trzymany LPM rozbija go z cooldownem,
+      // zamiast kopać blok leżący pod/za wagonikiem.
+      const cartC = this.findMinecartTarget(4.2);
       if (player && (!mob || player.dist < dist)) {
         this.breakProgress = 0; this.breakKey = ''; this.breakTickRemainder = 0;
         if (this.attackCooldown <= 0) this.attackPlayer(player.id);
@@ -9081,6 +9161,13 @@ export class Game {
         this.breakProgress = 0;
         this.breakKey = ''; this.breakTickRemainder = 0;
         if (this.attackCooldown <= 0) this.tryAttack();
+      } else if (cartC && cartC.dist < blockDist) {
+        this.breakProgress = 0;
+        this.breakKey = ''; this.breakTickRemainder = 0;
+        if (this.attackCooldown <= 0) {
+          this.breakMinecart(cartC.index);
+          this.attackCooldown = 0.25;
+        }
       } else if (t) {
         const held = this.selectedStack();
         const key = miningIdentity(t.x,t.y,t.z,t.id,held);
@@ -10744,7 +10831,9 @@ export class Game {
         this.targetPulseTimers.set(k, next);
       }
     }
-    // Detector Rails: standing on a detector rail powers adjacent redstone
+    // Detector Rails: standing on a detector rail powers adjacent redstone.
+    // 4.51.1: klucze trzymane przez wagoniki (cartDetectorRails) nie są tutaj
+    // usuwane — za ich czyszczenie odpowiada updateMobilityAndAutomation.
     const curDetRails = new Set<string>();
     const drx = Math.floor(this.body.pos.x), dry = Math.floor(this.body.pos.y + 0.05), drz = Math.floor(this.body.pos.z);
     const drId = this.world.peekBlock(drx, dry, drz);
@@ -10758,7 +10847,7 @@ export class Game {
       }
     }
     for (const dk of [...this.activeDetectorRails]) {
-      if (!curDetRails.has(dk)) {
+      if (!curDetRails.has(dk) && !this.cartDetectorRails?.has(dk)) {
         this.activeDetectorRails.delete(dk);
         this.activeRedstoneSources.delete(dk);
         const [x, y, z] = dk.split(',').map(Number);
@@ -11164,11 +11253,26 @@ export class Game {
     this.viewRO = null;
     for (const t of this.viewTimers) clearTimeout(t);
     this.viewTimers = [];
+    Sfx.stopJukebox();
     Sfx.stopWorldAudio();
+    // 4.51.1: pełny transport — wagoniki, pociski, stan detektorów i beacony.
+    if (this.ridingCart) { this.ridingCart.ridden = false; this.ridingCart = null; }
+    for (const c of this.minecarts ?? []) { this.scene.remove(c.mesh); disposeMinecartMesh(c.mesh); }
+    this.minecarts = [];
+    for (const p of this.thrownProjectiles ?? []) { this.scene.remove(p.mesh); disposeMinecartMesh(p.mesh); }
+    this.thrownProjectiles = [];
+    this.activeDetectorRails?.clear();
+    this.cartDetectorRails?.clear();
+    this.activeRedstoneSources?.clear();
+    if (this.beaconBeams) {
+      this.scene.remove(this.beaconBeams.group);
+      this.beaconBeams.clear();
+      this.beaconBeams = null;
+    }
     for (const [t, type, fn, opts] of this.listeners) t.removeEventListener(type, fn, opts);
     if (document.pointerLockElement) document.exitPointerLock();
-    // Oba wymiary – chunki netheru też trzymają geometrię.
-    for (const w of [this.homeWorld, this.netherWorld]) {
+    // Wszystkie wymiary – chunki netheru i kresu też trzymają geometrię.
+    for (const w of [this.homeWorld, this.netherWorld, this.endWorld]) {
       if (!w) continue;
       for (const c of w.chunks.values()) for (const m of c.meshes) m.geometry.dispose();
     }
@@ -11202,7 +11306,7 @@ export class Game {
     for (const g of this.dropGeos.values()) g.dispose();
     this.dropGeos.clear();
     // obiekty odłożone w drugim wymiarze
-    for (const st of [this.dimStash.home, this.dimStash.nether]) {
+    for (const st of [this.dimStash.home, this.dimStash.nether, this.dimStash.end]) {
       for (const m of st.mobs) m.dispose();
       for (const t of st.tnts) (t.mesh.material as THREE.Material).dispose();
       for (const a of st.arrows) this.scene.remove(a.mesh);

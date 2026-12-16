@@ -235,7 +235,7 @@ export function stepMinecart(
   return detectorKey;
 }
 
-export function disposeMinecartMesh(mesh: THREE.Group) {
+export function disposeMinecartMesh(mesh: THREE.Object3D) {
   mesh.traverse((o) => {
     const m = o as THREE.Mesh;
     if (m.geometry) m.geometry.dispose();
