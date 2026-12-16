@@ -44,6 +44,19 @@ export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton';
 }
 
+/** 4.52: Blaze nie czuje ognia – ani podpalenia, ani płomiennej kuli. */
+export const FIRE_IMMUNE: ReadonlySet<MobType> = new Set<MobType>(['blaze']);
+
+/** Nieumarli – cel Zaklęcia Kara (4.52). */
+export function isUndeadMob(type: MobType): boolean {
+  return type === 'zombie' || type === 'skeleton' || type === 'wither_skeleton';
+}
+
+/** Stawonogi – cel Klątwy stawonogów (4.52). */
+export function isArthropodMob(type: MobType): boolean {
+  return type === 'spider';
+}
+
 /** Mieszkańcy i golemy nie znikają tak szybko, gdy gracz odejdzie od osady. */
 export function isVillageMob(type: MobType): boolean {
   return type === 'villager' || type === 'golem';
@@ -150,6 +163,9 @@ export class Mob {
   private nockedArrow: THREE.Mesh | null = null;
   /** Grabież (Looting): extra drops rolled when this mob's loot is collected. */
   bonusLoot = 0;
+  /** 4.52: ile sekund mob jeszcze płonie (Ogień, Płomień, płomienna kula). */
+  fireTime = 0;
+  private fireTickAcc = 0;
   /** True while a spider crawls up a wall (drives the leg animation). */
   climbing = false;
   /** 1.6: zawód mieszkańca (indeks w PROFESSIONS) i jego stan handlu. */
@@ -1054,6 +1070,25 @@ export class Mob {
    * Wcześniej trafienie strzałą nie miało napastnika, więc żelazny golem
    * (i każdy inny mob) po prostu to ignorował.
    */
+  /** 4.52: podpala moba na `seconds`; Blaze jest odporny na ogień. */
+  ignite(seconds: number) {
+    if (FIRE_IMMUNE.has(this.type)) return;
+    this.fireTime = Math.max(this.fireTime, Math.max(0, seconds));
+  }
+
+  /** 4.52: płonący mob traci 1 HP co pół sekundy – jak waniliowy ogień. */
+  stepFire(dt: number) {
+    if (this.fireTime <= 0 || this.dead) return;
+    this.fireTime -= dt;
+    this.fireTickAcc += dt;
+    while (this.fireTickAcc >= 0.5) {
+      this.fireTickAcc -= 0.5;
+      this.damage(1, this.body.pos.x, this.body.pos.z, null);
+      if (this.dead) break;
+    }
+    if (this.fireTime <= 0) { this.fireTime = 0; this.fireTickAcc = 0; }
+  }
+
   damage(amount: number, fromX: number, fromZ: number, attacker: Mob | 'player' | null = null) {
     if(this.isTnt)return false;
     if (amount <= 0) return false;
@@ -1459,6 +1494,8 @@ export class Mob {
       if(this.primeFuse<=0){this.dead=true;this.exploded=true;this.deathTime=0;}
       return;
     }
+    // 4.52: ogień – też dla oswojonych (nieumarli i Blaze są odporni).
+    this.stepFire(dt);
     this.bowRecoil = Math.max(0, this.bowRecoil - dt);
     let drawing = false;
     this.attackCooldown -= dt;

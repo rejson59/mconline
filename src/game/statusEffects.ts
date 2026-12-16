@@ -1,10 +1,10 @@
 /** Timed rescue/status data, in Java's 20 Hz ticks. No wall-clock/offline decay. */
-export type TimedEffect = 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption';
+export type TimedEffect = 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger';
 export interface SavedEffect { id: TimedEffect; ticks: number; amplifier: number; hidden?: SavedEffect }
 export interface StatusSnapshot { effects: SavedEffect[]; absorption: number }
-const IDS = new Set<string>(['fire','speed','night','strength','regen','absorption']);
+const IDS = new Set<string>(['fire','speed','night','strength','regen','absorption','wither','hunger']);
 export function isTimedEffect(id: string): id is TimedEffect { return IDS.has(id); }
-export function maxAmplifier(id: string): number { return id === 'regen' || id === 'absorption' ? 1 : 0; }
+export function maxAmplifier(id: string): number { return id === 'regen' || id === 'absorption' || id === 'wither' ? 1 : 0; }
 export function cleanStatus(raw: unknown): StatusSnapshot {
   const out: StatusSnapshot = { effects: [], absorption: 0 };
   if (!raw || typeof raw !== 'object') return out;
@@ -55,6 +55,7 @@ export function advanceEffect(effect: SavedEffect, elapsed: number): { effect?: 
   while (current && remaining > 0) {
     const ticks = Math.min(current.ticks, remaining);
     if (current.id === 'regen') pulses += regenerationPulses(current.ticks, ticks, current.amplifier);
+    if (current.id === 'wither') pulses += witherPulses(current.ticks, ticks, current.amplifier);
     const hidden: SavedEffect | undefined = current.hidden && current.hidden.ticks > ticks ? { ...current.hidden, ticks: current.hidden.ticks - ticks } : undefined;
     const left: number = current.ticks - ticks;
     current = left > 0 ? { ...current, ticks: left, hidden } : hidden;
@@ -64,7 +65,7 @@ export function advanceEffect(effect: SavedEffect, elapsed: number): { effect?: 
 }
 
 /** Reverse natural ordering of positive, nonambient finite Java effects. */
-const EFFECT_COLORS: Record<string, number> = { strength: 16762624, fire: 16750848, regen: 13458603, night: 12779366, speed: 3402751, absorption: 2445989 };
+const EFFECT_COLORS: Record<string, number> = { strength: 16762624, fire: 16750848, regen: 13458603, night: 12779366, speed: 3402751, absorption: 2445989, wither: 3484199, hunger: 5797459 };
 export function compareEffectIcons(a: { id: string; left: number }, b: { id: string; left: number }): number {
   const at = Math.round(a.left * 20), bt = Math.round(b.left * 20);
   return ((at <= 32147 || bt <= 32147) ? bt - at : 0) || (EFFECT_COLORS[b.id] ?? 0) - (EFFECT_COLORS[a.id] ?? 0);
@@ -75,6 +76,14 @@ export function regenerationPulses(before: number, elapsed: number, amplifier: n
   const interval = amplifier > 0 ? 25 : 50;
   const after = Math.max(0, before - elapsed);
   return Math.max(0, Math.floor(before / interval) - Math.floor(after / interval));
+}
+
+/** 4.52: Zaraza – 1 obrażenie na sekundę przy poziomie I, +1 za każdy
+ *  kolejny, liczone na granicach co 20 tików (jak regeneracja). */
+export function witherPulses(before: number, elapsed: number, amplifier: number): number {
+  const interval = 20;
+  const after = Math.max(0, before - elapsed);
+  return (Math.max(0, Math.floor(before / interval) - Math.floor(after / interval))) * (1 + amplifier);
 }
 export function effectClock(remainder: number, dt: number) {
   const seconds = Math.max(0, remainder) + (Number.isFinite(dt) ? Math.max(0, dt) : 0);
