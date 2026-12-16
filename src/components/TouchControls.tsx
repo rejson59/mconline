@@ -161,12 +161,11 @@ export default function TouchControls({
     window.addEventListener('resize', measure);
     window.addEventListener('orientationchange', measure);
     document.addEventListener('fullscreenchange', measure);
-    // Zapas dla przeglądarek bez ResizeObserver i dla spóźnionych zmian
-    // po pełnym ekranie (kilka milisekund po zdarzeniu potrafi być za wcześnie).
-    const timer = window.setInterval(measure, 800);
+    // Zapas tylko dla przeglądarek bez ResizeObserver.
+    const timer = ro ? null : window.setInterval(measure, 800);
     return () => {
       ro?.disconnect();
-      clearInterval(timer);
+      if (timer !== null) clearInterval(timer);
       window.removeEventListener('resize', measure);
       window.removeEventListener('orientationchange', measure);
       document.removeEventListener('fullscreenchange', measure);
@@ -190,6 +189,12 @@ export default function TouchControls({
   // Opuszczanie ekranu nigdy nie może zostawić „wciśniętych” klawiszy.
   useEffect(() => {
     const stop = () => {
+      for (const info of pointers.current.values()) {
+        if (info.holdTimer !== null) {
+          clearTimeout(info.holdTimer);
+          info.holdTimer = null;
+        }
+      }
       pointers.current.clear();
       setStick(null);
       setJumping(false);

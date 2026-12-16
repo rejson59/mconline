@@ -170,7 +170,7 @@ export function startAccountWorlds(changedOwner: () => void, libraryChanged: () 
           if (disposed || current !== sequence) return;
           if (!result.ok || !/^[a-f0-9-]{36}$/.test(identity.id) || typeof identity.username !== 'string') throw new Error('Brak autoryzacji.');
           // Rechecking an unchanged account must not evict a running game.
-          if (active && active.owner === identity.id) { active.updateToken(provider.token); if (!document.querySelector('canvas')) await active.refresh(); return; }
+          if (active && active.owner === identity.id) { active.updateToken(provider.token); if (!document.querySelector('canvas[data-game-canvas]')) await active.refresh(); return; }
           changedOwner(); clear();
           active = new AccountWorlds(identity.id, identity.username, provider.token);
           setSaveNamespace(identity.id); libraryChanged(); await active.refresh();

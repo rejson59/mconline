@@ -126,7 +126,11 @@ import {
 } from '../src/game/enchant';
 import { Xp as XpClass } from '../src/game/xp';
 import { Game, MOB_NAMES, type SaveData, type TradeRow, type UIState } from '../src/game/engine';
-import { tryCreatePortal } from '../src/game/redstone';
+import { tryCreatePortal, computeRedstoneSignal, tickRedstone, isPoweredRailActive, tryActivateEndPortal } from '../src/game/redstone';
+import { CustomSignSystem, sanitizeSignLines } from '../src/game/signs';
+import { LightningSystem } from '../src/game/lightning';
+import { formatDeathMessage, mobDisplayName } from '../src/game/deathMessages';
+import { EnderDragonFight, END_PILLARS, activateEndExitPortal, buildEndIsland, buildStrongholdPortalRoom, strongholdLocation } from '../src/game/endDimension';
 import { brewingKey, emptyBrewing } from '../src/game/brewing';
 import { VILLAGE_CELL, villageInCell, villageSpawnSpots, villageGroundAt, applyVillages, type Village, type VillageContext } from '../src/game/village';
 import {
@@ -167,7 +171,11 @@ import {
 import { lightFactor, heldFalloff, patchChunkMaterial, HELD_POWER, HELD_RANGE, AMBIENT } from '../src/game/lighting';
 import { cloudLook, rainFogMix } from '../src/game/sky';
 import { treeShape, trunkHeight, treeKindForBiome, type TreeKind } from '../src/game/trees';
-import { densifyTileData, TILE as ATLAS_TILE, ATLAS_TILES, ATLAS_SIZE } from '../src/game/textures';
+import { densifyTileData, TILE as ATLAS_TILE, ATLAS_TILES, ATLAS_ROWS, ATLAS_SIZE } from '../src/game/textures';
+import { isBlockSupported, findUnsupportedNeighbors } from '../src/game/support';
+import { BlobShadowSystem, findShadowSurface } from '../src/game/shadows';
+import { VoxelCloudLayer } from '../src/game/clouds3d';
+import { BiomeTintField } from '../src/game/biomeMap';
 import { COMMANDS, COMMAND_CATEGORIES, commandByName, searchCommands, applyCommandSuggestion } from '../src/game/commands';
 import { cleanStacks, isPlayerId, loadPlayerId, profileRow, sanitizeProfile, spreadSpawn, PROFILE_TABLE } from '../src/game/profile';
 import { filterRecipes } from '../src/utils/recipeSearch';
@@ -389,8 +397,15 @@ section('blocks: definitions and helpers');
   check('torch has its own slim model', RENDER[B.TORCH] === 10);
   check('grass is a cube', RENDER[B.GRASS] === 0);
   check('tiles are inside the atlas', (() => {
-    for (const d of BLOCKS) if (d && tileFor(d.id, 0) >= 256) return false;
+    for (const d of BLOCKS) if (d && tileFor(d.id, 0) >= ATLAS_TILES * ATLAS_ROWS) return false;
     return true;
+  })());
+  check('expanded 16x32 blocks have valid collision, light and categories', (() => {
+    const carpet = collisionBoxes(B.RED_CARPET);
+    return !!carpet && carpet.length === 6 && Math.abs(carpet[4] - 1 / 16) < 1e-6 &&
+      EMIT[B.SOUL_LANTERN] === 10 && EMIT[B.SEA_LANTERN] === 15 &&
+      !CULLS[B.BLUE_STAINED_GLASS] && BLOCKS[B.BLUE_STAINED_GLASS]?.layer === 2 &&
+      tileFor(B.COPPER_BLOCK, 0) === T.copper_block && T.copper_block >= 256;
   })());
   eq('door facing round trip', doorFacing(B.DOOR_N), 0);
   check('door top detection', isDoorTop(B.DOOR_UN) && !isDoorTop(B.DOOR_N));
@@ -2628,7 +2643,7 @@ section('2.3: anvil rules');
 
   // przemianowanie
   eq('names are trimmed', cleanItemName('  Miecz   Wędrowca  '), 'Miecz Wędrowca');
-  eq('control characters never reach a name', cleanItemName('Kilof zła'), 'Kilof zła');
+  eq('control characters never reach a name', cleanItemName('Kilof\x07\x00zła'), 'Kilof zła');
   eq('a long name is cut to 28 characters', cleanItemName('x'.repeat(60)).length, 28);
   const rename = anvilResult({ id: I.IRON_SWORD, count: 1, dur: 100 }, null, 'Żelazny miec');
   eq('renaming produces the item', rename.out?.name, 'Żelazny miec');
@@ -10148,6 +10163,267 @@ section('4.28.3: honey bottles, torch gravity, shared light and discard grace');
   check('compact house doorway audit covers all four entrance orientations', faces.size === 4 && checkedHomes > 20);
   eq('beds and furniture never block compact house entrances', blockedDoors, 0);
 
+}
+
+section('4.47: visual upgrades, 16x32 atlas and block support physics');
+{
+  // Etap B: shadows, 3D clouds, GPU biome field
+  const w = new World(447, true);
+  w.getChunk(0, 0);
+  w.setBlock(6, 70, 6, B.STONE);
+  w.setBlock(6, 71, 6, B.AIR);
+  w.setBlock(6, 72, 6, B.AIR);
+  eq('shadow surface finds top of stone block below entity', findShadowSurface(w, 6.5, 72.2, 6.5), 71);
+  const shadows = new BlobShadowSystem();
+  shadows.update(w, [{ x: 6.5, y: 72.2, z: 6.5, radius: 0.45 }], 0.9);
+  eq('blob shadow instanced count tracks pushed shadows', shadows.mesh.count, 1);
+  shadows.dispose();
+
+  const clouds3d = new VoxelCloudLayer();
+  clouds3d.update(12, -8, 128, 3.5, [0.95, 0.97, 1.0], 0.85);
+  check('3D voxel cloud layer has non-empty extruded geometry', (clouds3d.mesh.geometry.getAttribute('position')?.count ?? 0) > 100);
+  clouds3d.dispose();
+
+  const biomeField = new BiomeTintField();
+  biomeField.update(new World(447, false), 0, 0, false);
+  eq('GPU biome field activates in normal Overworld', biomeField.uniforms.enabled.value, 1);
+  biomeField.update(w, 0, 0, false);
+  eq('GPU biome field disables on flat worlds', biomeField.uniforms.enabled.value, 0);
+  biomeField.dispose();
+
+  // Etap C: expanded 16×32 atlas sync + worker meshing parity
+  const { snapshotMesh, meshSnapshot, unpackGeometry } = await import('../src/game/meshProtocol');
+  const { meshFingerprint } = await import('./meshFingerprint');
+  const wC = new World(448, true);
+  wC.getChunk(0, 0);
+  wC.setBlock(4, 80, 4, B.DEEPSLATE_BRICKS);
+  wC.setBlock(5, 80, 4, B.BLUE_STAINED_GLASS);
+  wC.setBlock(6, 80, 4, B.RED_CARPET);
+  wC.setBlock(7, 80, 4, B.SOUL_LANTERN);
+  wC.setBlock(8, 80, 4, B.COPPER_BLOCK);
+  const syncG = wC.buildMesh(wC.getChunk(0, 0));
+  const { snapshot } = snapshotMesh(wC, 0, 0);
+  const workerG = meshSnapshot(snapshot, 1).geometries.map(unpackGeometry);
+  check('expanded 16x32 blocks mesh identically on main thread and worker', JSON.stringify(meshFingerprint(syncG)) === JSON.stringify(meshFingerprint(workerG)));
+  [...syncG, ...workerG].forEach(g => g.dispose());
+
+  // Etap D: pure & engine-integrated block support physics
+  const map = new Map<string, number>();
+  const key = (x: number, y: number, z: number) => `${x},${y},${z}`;
+  const get = (x: number, y: number, z: number) => map.get(key(x, y, z)) ?? B.AIR;
+  const set = (x: number, y: number, z: number, id: number) => { if (id === B.AIR) map.delete(key(x, y, z)); else map.set(key(x, y, z), id); };
+
+  // Rails & carpets pop when floor removed
+  set(0, 10, 0, B.STONE); set(0, 11, 0, B.RAIL);
+  check('rail supported on stone', isBlockSupported(B.RAIL, 0, 11, 0, get));
+  set(0, 10, 0, B.AIR);
+  check('rail unsupported without floor', !isBlockSupported(B.RAIL, 0, 11, 0, get));
+  eq('findUnsupportedNeighbors detects floating rail', findUnsupportedNeighbors(0, 10, 0, get).length, 1);
+
+  map.clear();
+  set(0, 10, 0, B.STONE); set(0, 11, 0, B.RED_CARPET);
+  set(0, 10, 0, B.AIR);
+  check('carpet unsupported when floor breaks', !isBlockSupported(B.RED_CARPET, 0, 11, 0, get));
+
+  // Lanterns survive if EITHER floor OR ceiling supports them, pop when both gone
+  map.clear();
+  set(0, 12, 0, B.STONE); set(0, 11, 0, B.SOUL_LANTERN);
+  check('hanging soul lantern supported by ceiling', isBlockSupported(B.SOUL_LANTERN, 0, 11, 0, get));
+  set(0, 12, 0, B.AIR);
+  check('hanging soul lantern pops when ceiling breaks', !isBlockSupported(B.SOUL_LANTERN, 0, 11, 0, get));
+  eq('findUnsupportedNeighbors checks below for hanging lantern', findUnsupportedNeighbors(0, 12, 0, get).length, 1);
+
+  // Wall-mounted levers/buttons stay anchored to a side wall even without floor
+  map.clear();
+  set(1, 11, 0, B.STONE); set(0, 11, 0, B.LEVER);
+  check('wall lever supported by side wall', isBlockSupported(B.LEVER, 0, 11, 0, get));
+  set(1, 11, 0, B.AIR);
+  check('lever pops when last wall breaks', !isBlockSupported(B.LEVER, 0, 11, 0, get));
+
+  // Lily pad requires water below
+  map.clear();
+  set(0, 10, 0, B.WATER); set(0, 11, 0, B.LILY_PAD);
+  check('lily pad supported on water', isBlockSupported(B.LILY_PAD, 0, 11, 0, get));
+  set(0, 10, 0, B.AIR);
+  check('lily pad unsupported over air', !isBlockSupported(B.LILY_PAD, 0, 11, 0, get));
+
+  // Cascading sugar cane stack through real Game.breakBlock
+  const wS = new World(449, true);
+  wS.getChunk(0, 0);
+  const gS = Object.assign(Object.create(Game.prototype), {
+    world: wS, mode: 'creative', canModify: () => true, growables: new Set(),
+    falling: [], scene: new THREE.Scene(), spawnParticles() {}, spawnDrop() {}, spawnOrb() {},
+    fallGravity() {}, decayLeaves() {},
+  }) as any;
+  wS.setBlock(3, 60, 3, B.STONE);
+  wS.setBlock(3, 61, 3, B.SUGARCANE);
+  wS.setBlock(3, 62, 3, B.SUGARCANE);
+  wS.setBlock(3, 63, 3, B.SUGARCANE);
+  wS.setBlock(4, 60, 3, B.STONE);
+  wS.setBlock(4, 61, 3, B.YELLOW_CARPET);
+  gS.breakBlock(3, 60, 3, true);
+  check('breaking ground cascades through entire 3-block sugar cane column',
+    wS.getBlock(3, 61, 3) === B.AIR && wS.getBlock(3, 62, 3) === B.AIR && wS.getBlock(3, 63, 3) === B.AIR);
+  gS.breakBlock(4, 60, 3, true);
+  eq('breaking ground pops carpet above', wS.getBlock(4, 61, 3), B.AIR);
+}
+
+section('4.48: plot permissions, custom titles & slash command completion');
+{
+  const { PlotAccess, plotDisplayTitle, plotHasMember } = await import('../src/game/plots');
+  const { suggestCommandArgs } = await import('../src/game/commands');
+  const alice = 'a'.repeat(64);
+  const bob = 'b'.repeat(64);
+  const charlie = 'c'.repeat(64);
+
+  const bobAccess = new PlotAccess(false);
+  bobAccess.update(bob, [
+    { cx: 1, cz: 2, owner: alice, name: 'Alice', title: 'Twierdza', members: [{ hash: bob, name: 'Bob' }] },
+    { cx: 3, cz: 4, owner: charlie, name: 'Charlie' },
+  ]);
+  const sharedPlot = bobAccess.at(16, 32)!;
+  check('plotDisplayTitle uses custom title when present', plotDisplayTitle(sharedPlot) === 'Twierdza');
+  check('plotDisplayTitle falls back to Działka <owner> on legacy plots', plotDisplayTitle(bobAccess.at(48, 64)!) === 'Działka Charlie');
+  check('plotHasMember identifies trusted hash', plotHasMember(sharedPlot, bob) && !plotHasMember(sharedPlot, charlie));
+  check('trusted member can edit owner survival plot', bobAccess.isTrusted(sharedPlot) && !bobAccess.isOwner(sharedPlot) && bobAccess.canEdit(20, 35, 'o'));
+  check('untrusted plot stays protected', !bobAccess.canEdit(50, 66, 'o'));
+  eq('trusted() lists plots shared with actor', bobAccess.trusted().length, 1);
+  eq('all() lists all plots sorted with accessible ones first', bobAccess.all()[0].name, 'Alice');
+
+  const cityBob = new PlotAccess(true);
+  cityBob.update(bob, [
+    { cx: 0, cz: 0, owner: alice, name: 'Alice', title: 'Ratusz', members: [{ hash: bob, name: 'Bob' }] },
+  ]);
+  check('trusted member can build on city parcel', cityBob.canEdit(20, 20, 'o'));
+  check('city avenue remains protected even for trusted member', !cityBob.canEdit(5, 20, 'o'));
+
+  const subSugs = suggestCommandArgs('/dzialka ', ['Bob', 'Kuba']);
+  check('slash completion suggests /dzialka subcommands', subSugs.some((s) => s.label === 'dodaj') && subSugs.some((s) => s.label === 'nazwa'));
+  const playerSugs = suggestCommandArgs('/dzialka dodaj b', ['Bob', 'Kuba']);
+  check('slash completion suggests matching online player names for /dzialka dodaj', playerSugs.length === 1 && playerSugs[0].value === '/dzialka dodaj Bob');
+}
+
+section('4.49: Java parity roadmap (F1/F2/F3/F5, signs, thunder, redstone, mounts, End & SMP)');
+{
+  // Step 2: Custom signs
+  const lines = sanitizeSignLines(['  Witaj\x00!', 'Na mojej działce bardzo długi napis', 'Linia 3', 'Linia 4']);
+  eq('sign line strips control chars', lines[0], '  Witaj!');
+  check('sign line clamps to 18 chars', lines[1].length === 18);
+  const signs = new CustomSignSystem();
+  signs.set('o', 10, 65, 12, ['Sklep', 'Diamenty', '5 szmaragdów', '']);
+  eq('custom sign round-trips stored text', signs.get('o', 10, 65, 12)[0], 'Sklep');
+  const savedSigns = signs.serialize();
+  eq('custom sign serialization captures records', savedSigns.length, 1);
+  signs.remove('o', 10, 65, 12);
+  eq('removed sign returns blank lines', signs.get('o', 10, 65, 12)[0], '');
+  signs.deserialize(savedSigns);
+  eq('custom sign deserialization restores records', signs.get('o', 10, 65, 12)[1], 'Diamenty');
+  signs.dispose();
+
+  // Step 3: Thunderstorms & 3D lightning bolts
+  const bolts = new LightningSystem();
+  bolts.strike(10, 64, -12, 130);
+  eq('lightning strike creates active 3D bolt', bolts.activeCount, 1);
+  bolts.update(0.2);
+  eq('lightning bolt persists mid-flash', bolts.activeCount, 1);
+  bolts.update(0.4);
+  eq('lightning bolt expires cleanly after flash', bolts.activeCount, 0);
+  bolts.dispose();
+  const thunderCloud = cloudLook('thunder', 0.8, 1.0);
+  check('thunder weather darkens clouds with storm layer', thunderCloud.stormOpacity > 0.7);
+
+  // Step 4: Functional Redstone (0..15 wire, lamps, torches, doors, pistons, sticky pistons, powered rails)
+  const rw = new World(449, true);
+  rw.getChunk(0, 0);
+  rw.getChunk(1, 0);
+  for (let x = 2; x <= 18; x++) {
+    rw.setBlock(x, 64, 5, B.STONE);
+    rw.setBlock(x, 65, 5, B.REDSTONE_WIRE);
+  }
+  rw.setBlock(1, 65, 5, B.REDSTONE_BLOCK);
+  const sig = computeRedstoneSignal(rw, ['1,65,5']);
+  eq('wire adjacent to redstone block has power 15', sig.get('2,65,5'), 15);
+  eq('wire 14 blocks away still has power 1', sig.get('16,65,5'), 1);
+  eq('wire 15 blocks away decays to 0', sig.get('17,65,5'), 0);
+
+  // Lamp & pressure plate & auto-door
+  rw.setBlock(5, 65, 10, B.OAK_PRESSURE_PLATE_ON);
+  rw.setBlock(6, 65, 10, B.REDSTONE_LAMP);
+  rw.setBlock(5, 65, 11, B.DOOR_N);
+  tickRedstone(rw, new Set(['5,65,10']));
+  eq('pressure plate lights adjacent redstone lamp', rw.peekBlock(6, 65, 10), B.REDSTONE_LAMP_ON);
+  check('pressure plate automatically opens adjacent door', isDoorOpen(rw.peekBlock(5, 65, 11)));
+
+  // Sticky piston push + pull
+  rw.setBlock(10, 65, 10, B.STICKY_PISTON);
+  rw.setBlock(11, 65, 10, B.STONE);
+  rw.setBlock(12, 65, 10, B.AIR);
+  rw.setBlock(9, 65, 10, B.REDSTONE_BLOCK);
+  const pDirs = new Map<string, [number, number, number]>([['10,65,10', [1, 0, 0]]]);
+  tickRedstone(rw, new Set(['9,65,10']), { pistonDirs: pDirs });
+  eq('sticky piston extends piston head forward', rw.peekBlock(11, 65, 10), B.PISTON_HEAD);
+  eq('sticky piston pushes block forward by 1', rw.peekBlock(12, 65, 10), B.STONE);
+  rw.setBlock(9, 65, 10, B.AIR);
+  tickRedstone(rw, new Set(['9,65,10']), { pistonDirs: pDirs });
+  eq('sticky piston pulls block back on retract', rw.peekBlock(11, 65, 10), B.STONE);
+  eq('sticky piston clears previous block spot', rw.peekBlock(12, 65, 10), B.AIR);
+
+  // Powered rail activation chain
+  for (let x = 2; x <= 7; x++) rw.setBlock(x, 65, 14, B.POWERED_RAIL_EW);
+  rw.setBlock(1, 65, 14, B.REDSTONE_TORCH);
+  check('powered rail chain energizes up to 8 connected rails', isPoweredRailActive(rw, 7, 65, 14));
+
+  // Step 5: Mounts (horse/cat/squid) & The End + Ender Dragon
+  const horse = new Mob('horse', 5, 65, 5);
+  check('horse tames and equips saddle', horse.tame() && horse.equipSaddle() && horse.saddled);
+  horse.dispose();
+  const cat = new Mob('cat', 6, 65, 6);
+  check('cat tames cleanly', cat.tame() && cat.tamed);
+  cat.dispose();
+  const squid = new Mob('squid', 7, 60, 7);
+  eq('squid has 10 HP', squid.maxHealth, 10);
+  squid.dispose();
+
+  // Stronghold End Portal activation
+  const sh = strongholdLocation(449);
+  check('stronghold spawns ~190..260 blocks from origin', Math.hypot(sh.x, sh.z) >= 185 && Math.hypot(sh.x, sh.z) <= 265);
+  buildStrongholdPortalRoom(rw, 8, 30, 8);
+  for (let dx = -2; dx <= 2; dx++) {
+    for (let dz = -2; dz <= 2; dz++) {
+      if (rw.peekBlock(8 + dx, 31, 8 + dz) === B.END_PORTAL_FRAME) {
+        rw.setBlock(8 + dx, 31, 8 + dz, B.END_PORTAL_FRAME_EYE);
+      }
+    }
+  }
+  check('filling all 12 frames activates 3x3 End Portal', tryActivateEndPortal(rw, 8, 31, 6));
+  eq('End Portal interior block turns into B.END_PORTAL', rw.peekBlock(8, 31, 8), B.END_PORTAL);
+
+  // The End island + Ender Dragon boss fight
+  const ew = new World(999, true, false);
+  for (let cx = -3; cx <= 3; cx++) for (let cz = -3; cz <= 3; cz++) ew.getChunk(cx, cz).data.fill(B.AIR);
+  buildEndIsland(ew);
+  eq('End island places obsidian spawn pad', ew.peekBlock(0, 58, 34), B.OBSIDIAN);
+  eq('End island raises obsidian pillars', ew.peekBlock(END_PILLARS[0].x, END_PILLARS[0].h, END_PILLARS[0].z), B.OBSIDIAN);
+  const fight = new EnderDragonFight();
+  eq('Ender Dragon spawns with 8 live End Crystals and 200 HP', fight.crystals.filter((c) => c.alive).length, 8);
+  eq('Ender Dragon starts at 200 HP', fight.health, 200);
+  const hitC = fight.tryHitCrystal(fight.crystals[0].x, fight.crystals[0].y, fight.crystals[0].z, 2);
+  check('hitting End Crystal destroys it', !!hitC && !fight.crystals[0].alive);
+  check('dealing 200 damage defeats Ender Dragon', fight.damage(200) && fight.defeated);
+  activateEndExitPortal(ew);
+  eq('defeating dragon places Dragon Egg trophy on fountain', ew.peekBlock(0, 64, 0), B.DRAGON_EGG);
+  eq('defeating dragon activates return End Portal', ew.peekBlock(1, 60, 0), B.END_PORTAL);
+  fight.dispose();
+
+  // Step 6: Localized death messages & /msg whispers autocomplete
+  check('death message localizes fall death', formatDeathMessage('Alex', { kind: 'fall' }).includes('spadł z dużej wysokości'));
+  check('death message localizes creeper explosion', formatDeathMessage('Alex', { kind: 'explosion', source: mobDisplayName('creeper') }).includes('Creeper'));
+  check('death message localizes PvP', formatDeathMessage('Alex', { kind: 'pvp', attacker: 'Steve' }).includes('gracza Steve'));
+  const { suggestCommandArgs } = await import('../src/game/commands');
+  const msgSugs = suggestCommandArgs('/msg a', ['Alice', 'Bob']);
+  check('/msg suggests matching online player names', msgSugs.length === 1 && msgSugs[0].value === '/msg Alice ');
+  const weatherSugs = suggestCommandArgs('/weather t', []);
+  check('/weather suggests thunder', weatherSugs.some((s) => s.label === 'thunder'));
 }
 
 // =================================================================== report

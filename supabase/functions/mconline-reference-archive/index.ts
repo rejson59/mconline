@@ -8,7 +8,6 @@ import {
 } from "../../../scripts/reference-official-pin.mjs";
 import {
   buildCorpus,
-  stableJSON,
 } from "../../../scripts/reference-corpus-core.mjs";
 import {
   createTransfer,

@@ -14,7 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
 
 import * as esbuild from 'esbuild';
 
@@ -95,7 +95,7 @@ for (const s of suites) {
       } }],
       format: 'esm',
       platform: 'node',
-      target: 'node20',
+      target: 'node22',
       sourcemap: 'inline',
       logLevel: 'warning',
       // react-dom/server still calls require() for node builtins when it is
@@ -122,5 +122,3 @@ for (const s of suites) {
 
 rmSync(cache, { recursive: true, force: true });
 process.exit(failed ? 1 : 0);
-// keep the import used even when the runner exits early
-void pathToFileURL;

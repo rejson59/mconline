@@ -1,125 +1,54 @@
 {
   "wooden_pickaxe:\"#minecraft:wooden_tool_materials\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
   "wooden_axe:\"#minecraft:wooden_tool_materials\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
   "wooden_shovel:\"#minecraft:wooden_tool_materials\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
   "wooden_sword:\"#minecraft:wooden_tool_materials\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
   "wooden_hoe:\"#minecraft:wooden_tool_materials\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
-  "stone_pickaxe:\"#minecraft:stone_tool_materials\"": [
-    "cobbled_deepslate"
-  ],
-  "stone_axe:\"#minecraft:stone_tool_materials\"": [
-    "cobbled_deepslate"
-  ],
-  "stone_shovel:\"#minecraft:stone_tool_materials\"": [
-    "cobbled_deepslate"
-  ],
-  "stone_sword:\"#minecraft:stone_tool_materials\"": [
-    "cobbled_deepslate"
-  ],
-  "stone_hoe:\"#minecraft:stone_tool_materials\"": [
-    "cobbled_deepslate"
-  ],
   "crafting_table:\"#minecraft:planks\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
   "chest:\"#minecraft:planks\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
-  "furnace:\"#minecraft:stone_crafting_materials\"": [
-    "cobbled_deepslate"
-  ],
-  "brewing_stand:\"#minecraft:stone_crafting_materials\"": [
-    "cobbled_deepslate"
-  ],
   "campfire:\"#minecraft:logs\"": [
-    "dark_oak_log",
     "dark_oak_wood",
     "stripped_dark_oak_log",
     "stripped_dark_oak_wood",
@@ -140,7 +69,6 @@
     "jungle_wood",
     "stripped_jungle_log",
     "stripped_jungle_wood",
-    "spruce_log",
     "spruce_wood",
     "stripped_spruce_log",
     "stripped_spruce_wood",
@@ -148,7 +76,6 @@
     "mangrove_wood",
     "stripped_mangrove_log",
     "stripped_mangrove_wood",
-    "cherry_log",
     "cherry_wood",
     "stripped_cherry_log",
     "stripped_cherry_wood",
@@ -166,31 +93,53 @@
     "stripped_warped_hyphae"
   ],
   "stick:\"#minecraft:planks\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
   ],
   "bookshelf:\"#minecraft:planks\"": [
-    "spruce_planks",
-    "birch_planks",
     "jungle_planks",
     "acacia_planks",
-    "dark_oak_planks",
     "pale_oak_planks",
-    "crimson_planks",
-    "warped_planks",
     "mangrove_planks",
-    "bamboo_planks",
-    "cherry_planks",
     "poplar_planks"
+  ],
+  "spruce_planks:\"#minecraft:spruce_logs\"": [
+    "spruce_wood",
+    "stripped_spruce_log",
+    "stripped_spruce_wood"
+  ],
+  "dark_oak_planks:\"#minecraft:dark_oak_logs\"": [
+    "dark_oak_wood",
+    "stripped_dark_oak_log",
+    "stripped_dark_oak_wood"
+  ],
+  "cherry_planks:\"#minecraft:cherry_logs\"": [
+    "cherry_wood",
+    "stripped_cherry_log",
+    "stripped_cherry_wood"
+  ],
+  "barrel:\"#minecraft:planks\"": [
+    "jungle_planks",
+    "acacia_planks",
+    "pale_oak_planks",
+    "mangrove_planks",
+    "poplar_planks"
+  ],
+  "barrel:\"#minecraft:wooden_slabs\"": [
+    "spruce_slab",
+    "birch_slab",
+    "jungle_slab",
+    "acacia_slab",
+    "dark_oak_slab",
+    "pale_oak_slab",
+    "crimson_slab",
+    "warped_slab",
+    "mangrove_slab",
+    "bamboo_slab",
+    "cherry_slab",
+    "poplar_slab"
   ]
 }

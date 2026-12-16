@@ -8,7 +8,7 @@
  * testować bez WebGL.
  */
 
-export type Weather = 'clear' | 'rain';
+export type Weather = 'clear' | 'rain' | 'thunder';
 
 export interface CloudLook {
   /** Kolor warstwy podstawowej (0–1). */
@@ -51,7 +51,7 @@ const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
  */
 export function cloudLook(weather: Weather, daylight: number, stormBlend: number): CloudLook {
   const day = clamp01(daylight);
-  const storm = clamp01(weather === 'rain' ? stormBlend : stormBlend * 0.35);
+  const storm = clamp01(weather !== 'clear' ? stormBlend : stormBlend * 0.35);
   const clear = mix(NIGHT_CLEAR, DAY_CLEAR, day);
   const rain = mix(NIGHT_RAIN, DAY_RAIN, day);
   const stormCol = mix(STORM_NIGHT, STORM_DAY, day);

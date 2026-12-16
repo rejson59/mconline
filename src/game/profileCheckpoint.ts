@@ -254,12 +254,11 @@ export class ProfileCheckpoint {
       pending,
       remote,
     };
+    const nextList = [...copies, next].slice(-10);
+    const serialized = JSON.stringify(nextList);
     try {
-      this.storage.setItem(this.recoveryKey, JSON.stringify([...copies, next]));
-      if (
-        this.storage.getItem(this.recoveryKey) !==
-        JSON.stringify([...copies, next])
-      )
+      this.storage.setItem(this.recoveryKey, serialized);
+      if (this.storage.getItem(this.recoveryKey) !== serialized)
         throw Error("Archive not persisted");
     } catch {
       throw Error(

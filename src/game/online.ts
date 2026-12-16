@@ -1,7 +1,7 @@
 import type { MobUpdate, MobRegion, MobExchange, MobTransaction, MobResult } from './sharedMobs';
 import { StateJournal, type ChestRef, type SharedChest, type StateTransaction, type StateResult } from './sharedState';
 import { CITY_WORLD_ID, CITY_NAME, CITY_CHANNEL, CITY_SEED, cityCell, cityPlotStart, cityBuildable } from './city';
-import { PlotAccess, plotKey } from './plots';
+import { PlotAccess, plotDisplayTitle, plotKey } from './plots';
 import { World } from './world';
 import { cleanDrop, type SharedDrop } from './sharedDrops';
 /**
@@ -25,7 +25,6 @@ import { cleanDrop, type SharedDrop } from './sharedDrops';
  * liczy je identycznie.
  */
 
-import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 import { ProfileCheckpoint } from './profileCheckpoint';
 import { loadPlayerId, profileRow, sanitizeProfile, cacheProfile, loadCachedProfile, type PlayerProfile } from './profile';
 import {
@@ -48,6 +47,35 @@ import {
   type NetWeather,
   type WorldHandshake,
 } from './net';
+
+/** Minimal structural client contract satisfied by the account gateway adapter and test fakes. */
+export interface OnlineQueryResult<T = any> { data: T; error: { message: string } | null }
+export interface OnlineQueryBuilder extends PromiseLike<OnlineQueryResult> {
+  select(columns: string): OnlineQueryBuilder;
+  eq(field: string, value: unknown): OnlineQueryBuilder;
+  gt(field: string, value: number): OnlineQueryBuilder;
+  order(field: string, opts: { ascending: boolean }): OnlineQueryBuilder;
+  limit(count: number): OnlineQueryBuilder;
+  range(from: number, to: number): OnlineQueryBuilder;
+  upsert(row: Record<string, unknown>, opts?: { onConflict?: string }): PromiseLike<OnlineQueryResult>;
+}
+export interface OnlineChannel {
+  on(kind: string, filter: Record<string, unknown>, callback: (packet?: any) => void): OnlineChannel;
+  subscribe(callback: (status: string) => void): OnlineChannel;
+  presenceState(): Record<string, unknown>;
+  track(value: Record<string, unknown>): Promise<unknown>;
+  untrack(): Promise<unknown>;
+  send(packet: { type: string; event: string; payload: NetMessage }): Promise<unknown>;
+  onRevisions?: (rev: { blockRev: number; plotRev: string; dropRev: string }) => void;
+  onPing?: (ms: number) => void;
+}
+export interface OnlineClient {
+  from(table: string): OnlineQueryBuilder;
+  rpc(name: string, params: Record<string, unknown>): PromiseLike<OnlineQueryResult>;
+  channel(name: string, opts?: Record<string, unknown>): OnlineChannel;
+  removeChannel(channel: OnlineChannel): unknown;
+  setExitProfile?: (get: () => Record<string, unknown> | null) => void;
+}
 
 /** Wspólny projekt rejson-widgets (konta i gra, region Frankfurt). */
 export const SUPABASE_URL = 'https://hzbqzfimtroixnldzjeq.supabase.co';
@@ -75,9 +103,11 @@ export const PUBLIC_EVENT = 'msg';
 export const MAX_PUBLIC_EDITS = 60_000;
 /** City has a larger snapshot budget; overflow must never silently hide builds. */
 export const MAX_CITY_EDITS = 300_000;
-/** Pozycje na serwerze publicznym: 4 Hz wystarcza, a oszczędza limit wiadomości. */
-export const PUBLIC_POS_HZ = 4;
-/** Co ile ms zapisujemy zmiany bloków do bazy. */
+/** Pozycje na serwerze publicznym: 6 Hz dla płynniejszych awatarów. */
+export const PUBLIC_POS_HZ = 6;
+/** Szybki flush zmian bloków – inni widzą postawiony blok niemal natychmiast (~200 ms). */
+export const FAST_FLUSH_MS = 200;
+/** Co ile ms okresowo zapisujemy zmiany bloków do bazy (bezpieczny zapas). */
 export const SAVE_EVERY_MS = 2500;
 /** Co ile ms dociągamy zmiany, które mogły zginąć w transmisji. */
 export const CATCHUP_EVERY_MS = 3000;
@@ -107,21 +137,6 @@ export function hueFor(id: string): number {
   let h = 0;
   for (const ch of id) h = (Math.imul(h, 31) + ch.charCodeAt(0)) | 0;
   return Math.abs(h) % 360;
-}
-
-let shared: SupabaseClient | null = null;
-
-/** Jedno połączenie na kartę – klient Realtime jest współdzielony. */
-export function supabaseClient(): SupabaseClient {
-  if (!shared) {
-    shared = createClient(SUPABASE_URL, SUPABASE_ANON, {
-      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-      // Pozycje 4 Hz + edycje i czat – domyślne 10 zdarzeń/s potrafiło dławić.
-      realtime: { params: { eventsPerSecond: 40 } },
-      global: { headers: { 'x-application-name': 'blockcraft' } },
-    });
-  }
-  return shared;
 }
 
 function friendlyError(message: string): string {
@@ -168,8 +183,8 @@ export class PublicServer implements NetLike {
   /** Postęp ładowania – ekran poczekalni pokazuje go wprost. */
   onProgress?: (text: string) => void;
 
-  private client: SupabaseClient;
-  private channel: RealtimeChannel | null = null;
+  private client: OnlineClient;
+  private channel: OnlineChannel | null = null;
   private closed = false;
   private everConnected = false;
   private pending = new Map<string, NetEdit>();
@@ -199,6 +214,11 @@ export class PublicServer implements NetLike {
   private warnedProfile = false;
   private warnedCache = false;
   private flushing = false;
+  private flushTask: Promise<void> | null = null;
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private hasServerRevs = false;
+  private lastPlotRev = '';
+  private lastDropRev = '';
   private catchingUp = false;
   private hue: number;
 
@@ -213,7 +233,7 @@ export class PublicServer implements NetLike {
   private worldId: string = PUBLIC_WORLD_ID;
   private channelName: string = PUBLIC_CHANNEL;
 
-  constructor(opts: { name: string; id?: string; pid?: string; client?: SupabaseClient; worldId?: string; channel?: string; worldName?: string; onClose?: (settled: Promise<void>) => void; accountBound?: boolean }) {
+  constructor(opts: { name: string; id?: string; pid?: string; client: OnlineClient; worldId?: string; channel?: string; worldName?: string; onClose?: (settled: Promise<void>) => void; accountBound?: boolean }) {
     // „Niewidzialna sesja”: id w sieci to trwały pid, więc pozostali gracze
     // widzą tę samą postać nawet po zmianie nicku czy skórki.
     this.release = opts.onClose; this.accountBound = !!opts.accountBound;
@@ -225,14 +245,13 @@ export class PublicServer implements NetLike {
     this.city = this.worldId === CITY_WORLD_ID;
     this.plots = new PlotAccess(this.city);
     this.channelName = opts.channel ?? (this.city ? CITY_CHANNEL : PUBLIC_CHANNEL);
-    // Klient jest wstrzykiwany w testach (atrapa bez sieci); w grze zawsze
-    // korzystamy z jednego współdzielonego połączenia.
-    this.client = opts.client ?? supabaseClient();
+    if (!opts.client) throw new Error('Wymagany klient autoryzowanej bramki serwera.');
+    this.client = opts.client;
     this.world = this.baseWorld(opts.worldName);
     if (this.accountBound) {
       this.checkpoint = new ProfileCheckpoint(this.worldId, this.pid);
       this.stateJournal = new StateJournal(this.worldId, this.pid);
-      (this.client as unknown as { setExitProfile?: (get: () => Record<string, unknown> | null) => void }).setExitProfile?.(() => !this.stateBusy && this.lastProfile ? this.checkpoint!.row(this.lastProfile) : null);
+      this.client.setExitProfile?.(() => !this.stateBusy && this.lastProfile ? this.checkpoint!.row(this.lastProfile) : null);
     }
     try {
       const journal = JSON.parse(localStorage.getItem(this.dropOutboxKey()) || '{}');
@@ -337,8 +356,9 @@ export class PublicServer implements NetLike {
       return newest;
     } catch (error) {
       if (cached && !this.accountBound) return cached;
+      console.warn('Player profile load failed', error);
       // Never mistake a failed read for a new player and overwrite their inventory.
-      throw new Error(`Nie można wczytać postępu gracza. Spróbuj ponownie. (${String(error)})`);
+      throw new Error('Nie można wczytać postępu gracza. Spróbuj ponownie.');
     }
   }
 
@@ -404,7 +424,9 @@ export class PublicServer implements NetLike {
     tx = this.stateJournal?.read() ?? tx;
     this.stateBusy = true;
     let cancel = false, notified = false;
-    while (!this.closed) {
+    const MAX_ATTEMPTS = 8;
+    for (let attempt = 0; attempt < MAX_ATTEMPTS && !this.closed; attempt++) {
+      let nonRetryable = false;
       try {
         const {data,error}=await this.client.rpc('kind' in tx && tx.kind==='mobs'?'mconline_mob_action':'mconline_chest',{...tx,op:cancel?'cancel':'commit'});
         if(!error&&data?.profile&&(data.chest||data.region)) {
@@ -416,10 +438,14 @@ export class PublicServer implements NetLike {
           this.stateBusy=false;this.dropSyncAt=0;this.syncDrops();
           return data as StateResult|MobResult;
         }
+        if (error && /Sesja zamknięta|Brak autoryzacji|Zaloguj się/i.test(error.message)) nonRetryable = true;
       } catch { /* Transport/invalid ACK is uncertain, never an ordinary rollback. */ }
+      if (nonRetryable) break;
       cancel=true;
       if(!notified){notified=true;this.onChat?.('Synchronizacja','Czekam na potwierdzenie. Operacja jest zachowana; możesz bezpiecznie wyjść do menu.');}
-      await new Promise(resolve=>setTimeout(resolve,1500));
+      if (attempt + 1 >= MAX_ATTEMPTS) break;
+      const delay = Math.min(10_000, 1500 * (2 ** Math.min(attempt, 3)));
+      await new Promise(resolve=>setTimeout(resolve, delay));
     }
     throw Error('Transfer zachowano do odzyskania przy następnym wejściu.');
   }
@@ -470,6 +496,29 @@ export class PublicServer implements NetLike {
 
       channel.on('presence', { event: 'sync' }, () => this.syncRoster());
       channel.on('broadcast', { event: PUBLIC_EVENT }, (packet) => this.onPacket(packet.payload));
+      channel.onPing = (ms) => {
+        if (!Number.isFinite(ms) || ms < 0) return;
+        this.ping = Math.round(ms);
+        const self = this.players.find(p => p.self);
+        if (self && Math.abs(self.ping - this.ping) >= 5) {
+          self.ping = this.ping;
+          this.onPeers?.(this.players);
+        }
+      };
+      channel.onRevisions = ({ blockRev, plotRev, dropRev }) => {
+        if (this.closed) return;
+        this.hasServerRevs = true;
+        if (blockRev > this.lastRevision) void this.catchUp();
+        if (plotRev && plotRev !== this.lastPlotRev) {
+          this.lastPlotRev = plotRev;
+          void this.refreshPlots().catch(() => {});
+        }
+        if (dropRev && dropRev !== this.lastDropRev) {
+          this.lastDropRev = dropRev;
+          this.dropSyncAt = 0;
+          this.syncDrops();
+        }
+      };
 
       let settled = false;
       channel.subscribe((status) => {
@@ -537,10 +586,15 @@ export class PublicServer implements NetLike {
       case 'pos':
         this.onMessage?.(m);
         break;
-      case 'chat':
-        this.onChat?.(String(m.name || 'Gracz').slice(0, 20), String(m.text || '').slice(0, 240));
+      case 'chat': {
+        if (m.to && m.to !== '*' && m.to !== this.id) break;
+        const sender = String(m.name || 'Gracz').slice(0, 20);
+        const body = String(m.text || '').slice(0, 240);
+        this.onChat?.(m.whisper ? `Szept · ${sender}` : sender, body);
         break;
+      }
       case 'tpa':
+      case 'sign':
         this.onMessage?.(m);
         break;
       case 'bye':
@@ -651,7 +705,17 @@ export class PublicServer implements NetLike {
       this.pending.set(`${edit.d}:${edit.x},${edit.y},${edit.z}`, edit);
     }
     if (!clean.length) return;
-    if (this.pending.size >= 300) void this.flush();
+    if (this.pending.size >= 300) {
+      if (this.flushTimer !== null) { clearTimeout(this.flushTimer); this.flushTimer = null; }
+      void this.flush();
+    } else if (this.flushTimer === null && !this.closed && Date.now() >= this.lastFlush) {
+      // Fast debounced flush (~200 ms) so peers see placed/broken blocks almost immediately
+      // while coalescing rapid multi-block bursts into a single RPC batch.
+      this.flushTimer = setTimeout(() => {
+        this.flushTimer = null;
+        if (!this.closed && this.pending.size) void this.flush();
+      }, FAST_FLUSH_MS);
+    }
   }
 
   private secret() { return this.plotSecret ||= plotKey(); }
@@ -671,24 +735,116 @@ export class PublicServer implements NetLike {
   }
   canEdit(x: number, z: number, d: 'o' | 'n') { return this.plots.canEdit(x, z, d); }
   plotAt(x: number, z: number) { return this.plots.at(x, z); }
+  allPlots() { return this.plots.all(); }
+  plotOwnerHash() { return this.plots.owner; }
   canFlow(x: number, z: number, nx: number, nz: number) { return this.plots.canFlow(x, z, nx, nz); }
-  async plotCommand(op: string, x: number, z: number) {
+
+  async plotAction(
+    op: 'list' | 'claim' | 'release' | 'rename' | 'trust' | 'untrust',
+    cx: number,
+    cz: number,
+    arg?: string,
+  ): Promise<{ ok: boolean; message: string }> {
+    try {
+      await this.flush();
+      if (this.pending.size || this.flushing) throw new Error('Poczekaj na zapis zmian świata.');
+      const params: Record<string, unknown> = {
+        p_world: this.worldId,
+        p_key: this.secret(),
+        p_op: op,
+        p_cx: cx,
+        p_cz: cz,
+        p_name: this.name,
+      };
+      if (arg !== undefined) params.p_arg = arg.slice(0, 64);
+      const { data, error } = await this.client.rpc(this.city ? 'blockcraft_city_plot' : 'blockcraft_plot', params);
+      if (error) throw new Error(error.message);
+      this.updatePlots(data);
+      if (op !== 'list') this.send({ t: 'edits', from: this.id, to: '*', list: [] });
+      const plot = this.plots.atCell(cx, cz);
+      const cleanArg = (arg ?? '').trim();
+      const message =
+        op === 'claim'
+          ? `Zajęto działkę${plot?.title ? ` „${plot.title}”` : ''}!`
+          : op === 'release'
+            ? `Zwolniono działkę. Budowle pozostają.${this.city ? ' Następny właściciel będzie mógł je edytować.' : ''}`
+            : op === 'rename'
+              ? cleanArg
+                ? `Zmieniono nazwę działki na „${cleanArg.slice(0, 32)}”.`
+                : 'Usunięto własną nazwę działki.'
+              : op === 'trust'
+                ? `Dodano uprawnienia graczowi ${cleanArg} na działce ${plot ? plotDisplayTitle(plot) : ''}.`
+                : op === 'untrust'
+                  ? `Usunięto uprawnienia gracza ${cleanArg}.`
+                  : 'Odświeżono listę działek.';
+      return { ok: true, message };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : 'Operacja działki nie powiodła się.' };
+    }
+  }
+
+  async plotCommand(op: string, x: number, z: number, arg?: string) {
     try {
       await this.flush();
       if (this.pending.size || this.flushing) throw new Error('Poczekaj na zapis zmian świata.');
       const cx = this.city ? cityCell(x) : Math.floor(x / 16), cz = this.city ? cityCell(z) : Math.floor(z / 16);
-      if (this.city && ['zajmij', 'zwolnij'].includes(op) && !cityBuildable(x, z)) throw new Error('Ulice i teren poza miastem są chronione. Wejdź na trawiastą działkę 32×32.');
-      const action = op === 'zajmij' ? 'claim' : op === 'zwolnij' ? 'release' : 'list';
-      const { data, error } = await this.client.rpc(this.city ? 'blockcraft_city_plot' : 'blockcraft_plot', { p_world: this.worldId, p_key: this.secret(), p_op: action, p_cx: cx, p_cz: cz, p_name: this.name });
+      const normalized = op.toLowerCase();
+      const actionMap: Record<string, 'list' | 'claim' | 'release' | 'rename' | 'trust' | 'untrust'> = {
+        zajmij: 'claim', claim: 'claim',
+        zwolnij: 'release', release: 'release',
+        nazwa: 'rename', name: 'rename', rename: 'rename',
+        dodaj: 'trust', trust: 'trust', uprawnienia: 'trust',
+        usun: 'untrust', 'usuń': 'untrust', untrust: 'untrust',
+        lista: 'list', info: 'list',
+      };
+      const action = actionMap[normalized] ?? 'list';
+      if (this.city && action !== 'list' && !cityBuildable(x, z)) {
+        throw new Error('Ulice i teren poza miastem są chronione. Wejdź na trawiastą działkę 32×32.');
+      }
+      if ((action === 'trust' || action === 'untrust') && !(arg ?? '').trim()) {
+        throw new Error(action === 'trust' ? 'Użycie: /dzialka dodaj <nick>' : 'Użycie: /dzialka usun <nick>');
+      }
+      const params: Record<string, unknown> = {
+        p_world: this.worldId,
+        p_key: this.secret(),
+        p_op: action,
+        p_cx: cx,
+        p_cz: cz,
+        p_name: this.name,
+      };
+      if (arg !== undefined) params.p_arg = arg.slice(0, 64);
+      const { data, error } = await this.client.rpc(this.city ? 'blockcraft_city_plot' : 'blockcraft_plot', params);
       if (error) throw new Error(error.message);
       this.updatePlots(data);
       if (action !== 'list') this.send({ t: 'edits', from: this.id, to: '*', list: [] });
       const plot = this.plots.at(x, z);
       const start = (n: number) => this.city ? cityPlotStart(n) : n * 16;
       const size = this.city ? 32 : 16;
-      const text = op === 'lista' ? `Twoje działki (${this.plots.own().length}/4): ${this.plots.own().map(p => `[${start(p.cx)}, ${start(p.cz)}]`).join(', ') || 'brak'}`
-        : action === 'release' ? `Zwolniono działkę. Budowle pozostają.${this.city ? ' Następny właściciel będzie mógł je edytować.' : ''}`
-        : plot ? `Działka ${plot.name}: X ${start(cx)}…${start(cx) + size - 1}, Z ${start(cz)}…${start(cz) + size - 1}, Y ${this.city ? '1…127' : '0…255'}. ${plot.owner === this.plots.owner ? 'Twoja.' : 'Chroniona.'}` : this.city && !cityBuildable(x,z) ? 'Chroniona ulica / teren poza miastem. Działki: trawiaste kwadraty 32×32.' : `Wolna działka. /dzialka zajmij — ${size}×${size}, maks. 4; /dzialka lista; /dzialka zwolnij.${this.city ? ' Budowanie dopiero po zajęciu. Zwolnienie udostępnia budowlę następnemu właścicielowi.' : ''}`;
+      const fmtPlot = (p: import('./plots').Plot) => `${p.title ? `„${p.title}” ` : ''}[${start(p.cx)}, ${start(p.cz)}]`;
+      const trustedList = this.plots.trusted();
+      let text: string;
+      if (normalized === 'lista') {
+        text = `Twoje działki (${this.plots.own().length}/4): ${this.plots.own().map(fmtPlot).join(', ') || 'brak'}`;
+        if (trustedList.length) text += ` · Udostępnione Ci: ${trustedList.map(p => `${plotDisplayTitle(p)} (${p.name}) [${start(p.cx)}, ${start(p.cz)}]`).join(', ')}`;
+      } else if (action === 'release') {
+        text = `Zwolniono działkę. Budowle pozostają.${this.city ? ' Następny właściciel będzie mógł je edytować.' : ''}`;
+      } else if (action === 'rename') {
+        const clean = (arg ?? '').trim().slice(0, 32);
+        text = clean ? `Nadano nazwę działce: „${clean}”.` : 'Usunięto własną nazwę działki.';
+      } else if (action === 'trust') {
+        text = `Dodano uprawnienia graczowi ${(arg ?? '').trim()} na działce ${plot ? plotDisplayTitle(plot) : ''}.`;
+      } else if (action === 'untrust') {
+        text = `Usunięto uprawnienia gracza ${(arg ?? '').trim()}.`;
+      } else if (plot) {
+        const members = plot.members?.length ? ` · Uprawnieni: ${plot.members.map(m => m.name).join(', ')}` : '';
+        const role = this.plots.isOwner(plot) ? 'Twoja.' : this.plots.isTrusted(plot) ? 'Masz uprawnienia.' : 'Chroniona.';
+        const titlePart = plot.title ? `„${plot.title}” (właściciel: ${plot.name})` : plot.name;
+        text = `Działka ${titlePart}: X ${start(cx)}…${start(cx) + size - 1}, Z ${start(cz)}…${start(cz) + size - 1}, Y ${this.city ? '1…127' : '0…255'}. ${role}${members}`;
+      } else if (this.city && !cityBuildable(x, z)) {
+        text = 'Chroniona ulica / teren poza miastem. Działki: trawiaste kwadraty 32×32.';
+      } else {
+        text = `Wolna działka (${size}×${size}). Naciśnij P (menu GUI) albo wpisz /dzialka zajmij [nazwa], /dzialka nazwa <nazwa>, /dzialka dodaj <nick>, /dzialka lista.${this.city ? ' Budowanie dopiero po zajęciu.' : ''}`;
+      }
       this.onChat?.('Działki', text);
     } catch (e) { this.onChat?.('Działki', e instanceof Error ? e.message : 'Operacja nie powiodła się.'); }
   }
@@ -712,6 +868,19 @@ export class PublicServer implements NetLike {
     this.send({ t: 'chat', from: this.id, to: '*', name: this.name, text: clean });
   }
 
+  whisper(toId: string, text: string) {
+    const clean = String(text ?? '')
+      .replace(/[\u0000-\u001f\u007f]/g, ' ')
+      .trim()
+      .slice(0, 240);
+    if (!clean || !toId) return;
+    this.send({ t: 'chat', from: this.id, to: toId, name: this.name, text: clean, whisper: true });
+  }
+
+  sendSign(x: number, y: number, z: number, d: 'o' | 'n' | 'e', lines: [string, string, string, string]) {
+    this.send({ t: 'sign', from: this.id, to: '*', x: Math.floor(x), y: Math.floor(y), z: Math.floor(z), d, lines });
+  }
+
   /** Zegar publicznego serwera nie potrzebuje rozsyłania stanu. */
   pushState(_state: { time: number; day: number; weather: NetWeather }) {
     void _state;
@@ -731,20 +900,33 @@ export class PublicServer implements NetLike {
   tick() {
     if (this.closed) return;
     const now = Date.now();
-    if (now - this.dropSyncAt > 2500) { this.syncDrops(); void this.flushDrops(); }
+    // When mconline_poll piggybacks live server revisions, skip redundant blind
+    // HTTP polling and keep only a low-frequency 15s safety reconciliation.
+    const pollInterval = this.hasServerRevs ? 15_000 : CATCHUP_EVERY_MS;
+    const dropInterval = this.hasServerRevs ? 15_000 : 2500;
+    if (this.dropOutbox.size) void this.flushDrops();
+    if (now - this.dropSyncAt > dropInterval) { this.syncDrops(); void this.flushDrops(); }
     if (now - this.lastFlush >= SAVE_EVERY_MS) {
       this.lastFlush = now;
       void this.flush();
     }
-    if (this.status === 'connected' && now - this.lastCatchup >= CATCHUP_EVERY_MS) {
+    if (this.status === 'connected' && now - this.lastCatchup >= pollInterval) {
       this.lastCatchup = now;
       void this.catchUp();
       void this.refreshPlots().catch(() => {});
     }
   }
 
-  /** Zapisuje zebrane zmiany (maks. 300 w jednym upsercie). */
-  async flush(): Promise<void> {
+  /** Zapisuje zebrane zmiany (maks. 300 w jednym upsercie), serializując równoczesne wywołania. */
+  flush(): Promise<void> {
+    if (this.flushTimer !== null) { clearTimeout(this.flushTimer); this.flushTimer = null; }
+    if (this.flushTask) return this.flushTask;
+    if (!this.pending.size || this.closed) return Promise.resolve();
+    this.flushTask = this.runFlush().finally(() => { this.flushTask = null; });
+    return this.flushTask;
+  }
+
+  private async runFlush(): Promise<void> {
     if (this.flushing || !this.pending.size || this.closed) return;
     this.flushing = true;
     const batch = [...this.pending.entries()].slice(0, 300);
@@ -756,7 +938,19 @@ export class PublicServer implements NetLike {
       });
       if (error) throw new Error(error.message);
       if (!data || !Array.isArray(data.accepted) || !Array.isArray(data.rejected)) throw new Error('Nieprawidłowe potwierdzenie zapisu.');
-      for (const e of data.accepted) this.versions.set(`${e.d}:${e.x},${e.y},${e.z}`, Number(e.version));
+      for (const e of data.accepted) {
+        const key = `${e.d}:${e.x},${e.y},${e.z}`;
+        this.versions.delete(key);
+        this.versions.set(key, Number(e.version));
+      }
+      if (this.versions.size > 100_000) {
+        const excess = this.versions.size - 80_000;
+        let dropped = 0;
+        for (const k of this.versions.keys()) {
+          this.versions.delete(k);
+          if (++dropped >= excess) break;
+        }
+      }
       if (data.rejected.length) {
         const bases = new Map<string, World>();
         const list = data.rejected.map((e: NetEdit & { id: number | null }) => {
@@ -801,7 +995,12 @@ export class PublicServer implements NetLike {
         const key = `${row.dim ?? 'o'}:${row.x},${row.y},${row.z}`;
         return !this.pending.has(key) && !this.inFlight.has(key) && Number(row.version) > (this.versions.get(key) ?? 0);
       }).map(rowToEdit);
-      if (rows.length) this.lastRevision = Math.max(this.lastRevision, ...rows.map(r => Number(r.version) || 0));
+      let maxRev = this.lastRevision;
+      for (const r of rows) {
+        const v = Number(r.version) || 0;
+        if (v > maxRev) maxRev = v;
+      }
+      this.lastRevision = maxRev;
       if (list.length) this.onMessage?.({ t: 'edits', from: 'server', to: '*', list });
     } catch {
       /* następna próba za CATCHUP_EVERY_MS */
@@ -822,11 +1021,11 @@ export class PublicServer implements NetLike {
         const name = typeof meta.name === 'string' && meta.name ? meta.name.slice(0, 20) : 'Gracz';
         const hue = Number.isFinite(meta.hue as number) ? Number(meta.hue) : hueFor(id);
         const skin = typeof meta.skin === 'string' ? meta.skin.slice(0, 24) : '';
-        seen.set(id, { id, name, hue, ping: -1, self: id === this.id, skin });
+        seen.set(id, { id, name, hue, ping: id === this.id ? this.ping : -1, self: id === this.id, skin });
       }
     }
     if (!seen.has(this.id)) {
-      seen.set(this.id, { id: this.id, name: this.name, hue: this.hue, ping: -1, self: true, skin: this.skin });
+      seen.set(this.id, { id: this.id, name: this.name, hue: this.hue, ping: this.ping, self: true, skin: this.skin });
     }
     const list = sortPlayers([...seen.values()], this.id);
     const changed =
@@ -858,6 +1057,7 @@ export class PublicServer implements NetLike {
 
   close(reason?: string) {
     if (this.closed) return;
+    if (this.flushTimer !== null) { clearTimeout(this.flushTimer); this.flushTimer = null; }
     const finalEdits = this.flush();
     this.closed = true;
     // 2.19: ostatni zapis postępu – gracz wraca tu, gdzie wyszedł.

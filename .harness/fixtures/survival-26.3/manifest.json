@@ -29,13 +29,13 @@
   "files": [
     {
       "path": "recipes.json",
-      "bytes": 13352,
-      "sha256": "05ee7d697bee25e07c310e70079cf3b8d6f76863e2119821c7cc01bb83488ada"
+      "bytes": 17599,
+      "sha256": "528782844266732a04ad6ea260814c53c4f1eab7fe846fd367e37c2bb423d400"
     },
     {
       "path": "item-tags.json",
-      "bytes": 3964,
-      "sha256": "4bcad66a63a2047ca00215753782407e755a9413ec7ca317ae2e5a440f7b504d"
+      "bytes": 4416,
+      "sha256": "642200e7ec631f21ee98f356c95e61adedd270397abbcfddf82856408d8cb5d8"
     },
     {
       "path": "block-tags.json",
@@ -49,13 +49,13 @@
     },
     {
       "path": "bindings.json",
-      "bytes": 11852,
-      "sha256": "a9defaa1c9e0e042f110e8b33fee6cb76049242a0b2dae59f578f5cfd559d80a"
+      "bytes": 15554,
+      "sha256": "74a1b2b48a7d2da99f4e4e4733e75a1cf81755a651f2661cefc0fc2646a8799b"
     },
     {
       "path": "unrepresented-tag-members.json",
-      "bytes": 4509,
-      "sha256": "5ef313ed494f7da301d7ac73221ba874936e1f816a9432fd9dfba18c6962355b"
+      "bytes": 3336,
+      "sha256": "806462a1381a2f6969ba02ca438667f97521ff4947e37f627b215a11b5efeb2f"
     }
   ]
 }

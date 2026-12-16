@@ -19,7 +19,8 @@
     "build": "vite build && node --test scripts/portal-bootstrap.test.mjs scripts/account-bootstrap.test.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
-    "test": "node --test scripts/supabase-project.test.mjs && node .harness/run.mjs && node --test scripts/portal-bootstrap.test.mjs scripts/account-bootstrap.test.mjs && node scripts/test-shared-state-sql.mjs && node scripts/test-shared-mobs-sql.mjs && node --test scripts/audit-java-reference.test.mjs scripts/probe-reference-network.test.mjs && node --test scripts/reference-storage.test.mjs && node --test scripts/reference-reader.test.mjs && node --test scripts/reference-corpus.test.mjs && node --test scripts/reference-transfer.test.mjs && node --test scripts/reference-archive.test.mjs && node --test scripts/reference-embedded.test.mjs && node scripts/test-trapdoor-state-sql.mjs && node --test scripts/parity-progress.test.mjs && npm run progress:check",
+    "lint": "node scripts/lint.mjs",
+    "test": "npm run lint && node --test scripts/supabase-project.test.mjs && node .harness/run.mjs && node --test scripts/portal-bootstrap.test.mjs scripts/account-bootstrap.test.mjs && node scripts/test-shared-state-sql.mjs && node scripts/test-shared-mobs-sql.mjs && node --test scripts/audit-java-reference.test.mjs scripts/probe-reference-network.test.mjs && node --test scripts/reference-storage.test.mjs && node --test scripts/reference-reader.test.mjs && node --test scripts/reference-corpus.test.mjs && node --test scripts/reference-transfer.test.mjs && node --test scripts/reference-archive.test.mjs && node --test scripts/reference-embedded.test.mjs && node scripts/test-trapdoor-state-sql.mjs && node --test scripts/parity-progress.test.mjs && npm run progress:check",
     "test:trappose": "node .harness/run.mjs trappose",
     "test:browser:trappose": "BROWSER_TRAP_POSE=1 node scripts/verify-panels-browser.mjs",
     "test:browser:cubepose": "BROWSER_CUBE_POSE=1 node scripts/verify-panels-browser.mjs",
@@ -98,12 +99,8 @@
     "test:browser:mobmotion": "node scripts/verify-mob-motion-browser.mjs"
   },
   "dependencies": {
-    "@fontsource/pixelify-sans": "^5.3.0",
-    "@supabase/supabase-js": "^2.118.0",
-    "clsx": "2.1.1",
     "react": "19.2.6",
     "react-dom": "19.2.6",
-    "tailwind-merge": "3.4.0",
     "three": "^0.186.1"
   },
   "devDependencies": {
@@ -123,6 +120,6 @@
     "vite-plugin-singlefile": "2.3.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22"
   }
 }

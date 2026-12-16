@@ -25,6 +25,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify:
     runs-on: ubuntu-latest
@@ -40,16 +44,28 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Setup Deno (Edge Function type check)
+        uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
       - name: Install dependencies
         run: npm ci
 
       - name: Type check
         run: npm run typecheck
 
+      - name: Lint (AST & React Hooks)
+        run: npm run lint
+
+      - name: Edge Function type check
+        run: deno check supabase/functions/*/index.ts
+
       - name: Tests
         run: npm test
 
       - name: Deployed cloud authorization (no real sessions)
+        if: github.event_name != 'pull_request'
         run: node scripts/verify-cloud-live.mjs
 
       - name: Production build
@@ -84,7 +100,7 @@ jobs:
         run: node scripts/inspect-reference-archive.mjs
 
   reference-private-read:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.reference_private_read
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.reference_private_read && github.actor_id == '185239338'
     permissions:
       contents: read
       id-token: write

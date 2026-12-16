@@ -12,6 +12,8 @@ import AnvilScreen from './AnvilScreen';
 import BrewingScreen from './BrewingScreen';
 import JournalScreen from './JournalScreen';
 import WaypointsScreen from './WaypointsScreen';
+import PlotScreen from './PlotScreen';
+import { SignScreen } from './SignScreen';
 import { worldShareUrl, type WorldType } from './Menus';
 import { JavaPauseMenu as PauseMenu, JavaDeathScreen as DeathScreen, JavaPage, JavaButton } from './JavaMenus';
 import { ChatInput } from './ChatScreen';
@@ -55,6 +57,7 @@ export default function GameView({
 }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Game | null>(null);
+  const closeNetTimerRef = useRef<number | null>(null);
   const portraitBlocked = useLandscapeRequired();
   const [hud, setHud] = useState<HUDState | null>(null);
   const [ui, setUi] = useState<UIState>('paused');
@@ -84,6 +87,10 @@ export default function GameView({
   const gfxPreset = PRESETS[effective.quality === 'auto' ? recommendPreset(profile) : effective.quality];
 
   useEffect(() => {
+    if (closeNetTimerRef.current !== null) {
+      window.clearTimeout(closeNetTimerRef.current);
+      closeNetTimerRef.current = null;
+    }
     const s = effectiveSettings(loadSettings(), profile);
     setSettings(loadSettings());
     let game: Game | null = null;
@@ -137,7 +144,15 @@ export default function GameView({
     debug.minecraft = debug.blockcraft = { game };
     return () => {
       game?.save();
-      game?.dispose();
+      // React StrictMode unmounts and immediately remounts in dev; defer net.close
+      // by one macrotask so a remount cancels it, while a real unmount closes net.
+      game?.dispose(false);
+      if (net) {
+        closeNetTimerRef.current = window.setTimeout(() => {
+          closeNetTimerRef.current = null;
+          net.close('Koniec gry');
+        }, 0);
+      }
       if (debug.minecraft?.game === game) delete debug.minecraft;
       if (debug.blockcraft?.game === game) delete debug.blockcraft;
       gameRef.current = null;
@@ -222,10 +237,16 @@ export default function GameView({
     if (!nav.wakeLock) return;
     let sentinel: WakeLockSentinelLike | null = null;
     let released = true;
+    let cancelled = false;
     const acquire = async () => {
       if (!sentinel || released) {
         try {
-          sentinel = await nav.wakeLock!.request('screen');
+          const acquired = await nav.wakeLock!.request('screen');
+          if (cancelled) {
+            void acquired.release().catch(() => {});
+            return;
+          }
+          sentinel = acquired;
           released = false;
         } catch {
           /* brak zgody albo nieobsługiwane – gra działa dalej */
@@ -238,6 +259,7 @@ export default function GameView({
       } catch {
         /* ignore */
       }
+      sentinel = null;
       released = true;
     };
     if (ui === 'playing') void acquire();
@@ -248,12 +270,23 @@ export default function GameView({
     };
     document.addEventListener('visibilitychange', onVis);
     return () => {
+      cancelled = true;
       document.removeEventListener('visibilitychange', onVis);
       release();
     };
   }, [ui, touch]);
 
-  if (fatal) return <JavaPage title="Błąd" footer={<JavaButton onClick={onQuit}>Powrót do menu</JavaButton>}><p style={{ textAlign:'center', marginTop:25 }}>{fatal}</p></JavaPage>;
+  const quitGame = () => {
+    if (closeNetTimerRef.current !== null) {
+      window.clearTimeout(closeNetTimerRef.current);
+      closeNetTimerRef.current = null;
+    }
+    gameRef.current?.save();
+    gameRef.current?.dispose(true);
+    onQuit();
+  };
+
+  if (fatal) return <JavaPage title="Błąd" footer={<JavaButton onClick={quitGame}>Powrót do menu</JavaButton>}><p style={{ textAlign:'center', marginTop:25 }}>{fatal}</p></JavaPage>;
 
   const game = gameRef.current;
   const icons = game?.icons ?? {};
@@ -298,6 +331,7 @@ export default function GameView({
             onPause={() => game.setUI('paused')}
             onChat={() => {
               setChatList(false);
+              game.chatInitialText = '';
               game.setUI('chat');
             }}
             onWaypoints={() => game.setUI('waypoints')}
@@ -322,20 +356,43 @@ export default function GameView({
         {game && ui === 'trade' && <TradeScreen game={game} icons={icons} onChange={() => { game.saveProfileNow(false); game.emitHud(); force((n) => n + 1); }} />}
         {game && hud && ui === 'journal' && <JournalScreen hud={hud} unlocked={game.achievementIds()} onClose={() => game.setUI('playing')} />}
         {game && ui === 'waypoints' && <WaypointsScreen game={game} onClose={() => game.setUI('playing')} />}
+        {game && ui === 'plots' && <PlotScreen game={game} onClose={() => game.setUI('playing')} />}
         {game && ui === 'chat' && (
           <ChatInput
             onSubmit={(t) => game.command(t)}
-            onClose={() => game.setUI('playing')}
+            onClose={() => {
+              game.chatInitialText = '';
+              game.setUI('playing');
+            }}
             showListInitially={chatList}
+            initialText={game.chatInitialText}
+            playerNames={(hud?.players ?? []).filter((p) => !p.self).map((p) => p.name)}
+            onOpenPlots={
+              game.net?.public
+                ? () => {
+                    game.chatInitialText = '';
+                    game.setUI('plots');
+                  }
+                : undefined
+            }
+          />
+        )}
+        {game && ui === 'sign' && game.editingSign && (
+          <SignScreen
+            initialLines={game.editingSign.lines}
+            onSave={(lines) => game.saveSignText(lines)}
+            onCancel={() => {
+              game.editingSign = null;
+              game.setUI('playing');
+            }}
           />
         )}
         {game && ui === 'dead' && (
           <DeathScreen
             onRespawn={() => game.respawn()}
             onQuit={() => {
-              game.health = 20;
-              game.body.pos.copy(game.spawnPoint);
-              onQuit();
+              game.respawn();
+              quitGame();
             }}
           />
         )}
@@ -354,21 +411,20 @@ export default function GameView({
             onResume={resume}
             onJournal={() => game.setUI('journal')}
             onWaypoints={() => game.setUI('waypoints')}
+            onPlots={game.net?.public ? () => game.setUI('plots') : undefined}
             onCommands={() => {
               setChatList(true);
+              game.chatInitialText = '';
               game.setUI('chat');
             }}
             onSave={() => game.save()}
             onSkin={(id) => gameRef.current?.setSkin(id)}
             session={hud?.players?.length ? { role: hud.netRole ?? 'host', players: hud.players } : null}
-            onQuit={() => {
-              game.save();
-              onQuit();
-            }}
+            onQuit={quitGame}
           />
         )}
       </div>
-      <OrientationGuard onQuit={() => { game?.save(); onQuit(); }} />
+      <OrientationGuard onQuit={quitGame} />
     </div>
   );
 }

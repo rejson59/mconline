@@ -75,6 +75,21 @@ const chosen = [
   "nether_bricks",
   "end_stone_bricks",
   "stone_button",
+  "spruce_planks",
+  "dark_oak_planks",
+  "cherry_planks",
+  "copper_block",
+  "cut_copper",
+  "deepslate_tiles",
+  "barrel",
+  "white_carpet",
+  "red_carpet",
+  "blue_carpet",
+  "green_carpet",
+  "yellow_carpet",
+  "red_stained_glass",
+  "blue_stained_glass",
+  "yellow_stained_glass",
 ];
 const usedBlockTags = {},
   usedItemTags = {},
@@ -110,7 +125,14 @@ for (const [name, r] of Object.entries(nativeRecipes)) {
       (!Array.isArray(value) && !value.startsWith("#") && absent.length)
     )
       throw Error("Unsupported ingredient " + value);
-    const canonical = ids[0];
+    // Prefer canonical oak variants when present so recipe-book display remains
+    // oak-first while retaining every represented tag member in `choices`.
+    const canonical =
+      ids.includes(nativeItems.oak_log)
+        ? nativeItems.oak_log
+        : ids.includes(nativeItems.oak_planks)
+          ? nativeItems.oak_planks
+          : ids[0];
     if (ids.length > 1) choices[canonical] = ids;
     return canonical;
   };

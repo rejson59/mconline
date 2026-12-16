@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.45.0 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.45.1 🌍
 
-Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io. Budowle zapisują się w chmurze (Supabase + Postgres), więc zostają po wyjściu i po odświeżeniu strony. Gra działa też offline i na telefonie.
+Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.45.1 — konsolidacja Supabase i utwardzenie bezpieczeństwa
+
+Skonsolidowano backend gry do jednego projektu Supabase (`rejson-widgets`, `hzbqzfimtroixnldzjeq`), dodano bezpośrednie logowanie RejHub w oknie konta oraz pełny schemat odtwarzalny (`supabase/schema/baseline.sql`) wraz z migracją integralności i indeksów (`supabase/migrations/202612150001_security_integrity_and_indexes.sql`). Utwardzono Edge Function `mconline-gateway` (strumieniowy limit body 512 KB, ścisła walidacja UUID/JSON, pojedynczy round-trip SQL dla `poll`/skrzyń/mobów), naprawiono blokadę cheat-komend na publicznym survivalu, wycieki zasobów WebGL/timerów oraz usunięto nieużywane zależności produkcyjne. [Szczegóły konsolidacji](docs/SUPABASE-CONSOLIDATION-4.45.1.md).
 
 ## Wersja 4.45.0 — postacie w świetle świata
 
@@ -908,34 +912,20 @@ Połączenie jest bezpośrednie (P2P, publiczny STUN). Jeśli sieć blokuje P2P 
 
 ### Baza danych (Supabase)
 
-```sql
-create table public.blockcraft_blocks (
-  id bigserial primary key,
-  world text not null default 'public',
-  dim char(1) not null default 'o',
-  x integer not null,
-  y smallint not null,
-  z integer not null,
-  block smallint not null,
-  updated_at timestamptz not null default now(),
-  unique (world, dim, x, y, z)
-);
-alter table public.blockcraft_blocks enable row level security;
-create policy blockcraft_read on public.blockcraft_blocks for select to anon using (true);
-create policy blockcraft_insert on public.blockcraft_blocks for insert to anon
-  with check (world = 'public' and y between 0 and 255);
-create policy blockcraft_update on public.blockcraft_blocks for update to anon
-  using (true) with check (world = 'public');
-grant select, insert, update on public.blockcraft_blocks to anon;
-```
+> **Aktualna architektura (od 4.28 / 4.45.1):** publiczny multiplayer i światy w chmurze **nie korzystają już z otwartych polityk RLS dla `anon`** ani z wycofanych pokoi lokalnych/WebRTC. Cały ruch przechodzi przez uwierzytelnioną Edge Function `supabase/functions/mconline-gateway/index.ts`, która sprawdza sesję konta (`mconline_identity`) i wykonuje chronione RPC (`SECURITY DEFINER`) po stronie serwera.
+>
+> Aby postawić czystą bazę w nowym projekcie Supabase lub lokalnym Postgresie, zastosuj kolejno:
+> 1. [`supabase/schema/baseline.sql`](supabase/schema/baseline.sql) — tabele bazowe i role,
+> 2. wszystkie migracje chronologicznie z katalogu [`supabase/migrations/`](supabase/migrations/) (aż po `202612150001_security_integrity_and_indexes.sql`),
+> 3. wdróż Edge Functions z [`supabase/functions/`](supabase/functions/).
 
 ### Bezpieczeństwo
 
-Wiadomości i wiersze z bazy są walidowane (zakresy współrzędnych i identyfikatorów, długość czatu, nazwy skracane do 20 znaków), a zapis do bazy jest ograniczony regułami RLS. Nie ma kont ani haseł – nazwa jest tylko etykietą.
+Wszystkie operacje online wymagają zweryfikowanej sesji konta na każdym żądaniu HTTP; klient nigdy nie otrzymuje `service_role` ani kluczy działek. Wiadomości, stosy przedmiotów, transfery skrzyń, współrzędne i identyfikatory są walidowane zarówno po stronie klienta, jak i w transakcjach SQL (CAS, fencing sesji, ograniczenie rozmiarów i ilości przedmiotów). Komendy administracyjne (`/gamemode`, `/give`, `/tp`, `/summon`, `/enchant`, `/xp`, `/heal`, `/time`, `/weather`) są zablokowane na publicznym serwerze survival.
 
 ## 🚀 Uruchomienie lokalne
 
-Wymagany **Node.js 20+**.
+Wymagany **Node.js 22+**.
 
 ```bash
 npm install      # instalacja zależności
@@ -943,10 +933,11 @@ npm run dev      # serwer developerski -> http://localhost:5173
 npm run build    # produkcyjny build do katalogu dist/
 npm run preview  # podgląd produkcyjnego builda
 npm run typecheck
+npm test         # pełny zestaw testów (silnik, UI, SQL PGlite, audyty)
 ```
 
-Build jest **pojedynczym plikiem `dist/index.html`** (JavaScript, CSS i font są wbudowane w HTML). Pozostałe pliki to lokalne tło `dist/menu-bg.jpg`, informacje o prawach `dist/Minecraft-NOTICE.txt` i historyczna licencja `dist/OFL-Pixelify-Sans.txt` oraz techniczny znacznik `dist/.nojekyll` dla GitHub Pages.
-Dzięki temu grę można otworzyć nawet bezpośrednio z dysku (`file://`) albo wrzucić na dowolny hosting statyczny – po zbudowaniu nie są potrzebne Google Fonts ani inne zewnętrzne zasoby.
+Build jest **pojedynczym plikiem `dist/index.html`** (JavaScript, CSS i osadzona czcionka bitmapowa są wbudowane w HTML). Pozostałe pliki to lokalne tło `dist/menu-bg.jpg`, informacje o prawach `dist/Minecraft-NOTICE.txt`, panel testowy `dist/testy/` oraz techniczny znacznik `dist/.nojekyll` dla GitHub Pages.
+Dzięki temu tryb jednoosobowy można otworzyć bezpośrednio z dysku (`file://`) albo na dowolnym hostingu statycznym – po zbudowaniu nie są potrzebne zewnętrzne fonty ani CDN.
 
 ---
 

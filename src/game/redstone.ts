@@ -1,4 +1,4 @@
-import { B, isFire, isRedstoneSource } from './blocks';
+import { B, doorFacing, doorHinge, doorPair, isDoor, isDoorOpen, isDoorTop, isFire, isRedstoneSource, isRedstoneWire, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor } from './blocks';
 import { CH } from './constants';
 
 export type WorldLike = {
@@ -8,68 +8,289 @@ export type WorldLike = {
   peekBlock(x: number, y: number, z: number): number;
 };
 
+export interface RedstoneHooks {
+  /** Optional map of `"x,y,z"` -> facing `[dx,dy,dz]` for directional pistons (default `[0, 1, 0]` up). */
+  pistonDirs?: Map<string, [number, number, number]>;
+  /** Called when redstone power ignites a TNT block. */
+  onIgniteTnt?: (x: number, y: number, z: number) => void;
+  /** Called whenever a piston or redstone mechanism modifies a block so net/chunks refresh. */
+  onBlockUpdate?: (x: number, y: number, z: number, id: number) => void;
+}
+
 const DIRS: [number, number, number][] = [
   [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1],
 ];
 
-function isPowered(world: WorldLike, x: number, y: number, z: number): boolean {
-  for (const [dx, dy, dz] of DIRS) {
-    const nid = world.getBlock(x + dx, y + dy, z + dz);
-    if (isRedstoneSource(nid)) return true;
-    // redstone block powers adjacent
-    if (nid === B.REDSTONE_BLOCK) return true;
-    // powered rail etc not yet
-  }
-  return false;
+const HORIZ: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+const IMMOVABLE = new Set<number>([
+  B.BEDROCK, B.OBSIDIAN, B.CRYING_OBSIDIAN, B.PISTON_HEAD,
+  B.CHEST, B.LOOT_CHEST, B.FURNACE, B.FURNACE_ON, B.ENCHANT, B.ANVIL,
+  B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.END_PORTAL, B.NETHER_PORTAL,
+]);
+
+function canMove(id: number): boolean {
+  return id !== B.AIR && !IMMOVABLE.has(id);
 }
 
-export function tickRedstone(world: WorldLike, changed: Set<string>) {
-  // For each changed block, check neighbors for lamp/piston/torch updates
-  const toCheck = new Set<string>();
-  for (const key of changed) {
-    const [x, y, z] = key.split(',').map(Number);
-    for (const [dx, dy, dz] of DIRS) {
-      toCheck.add(`${x + dx},${y + dy},${z + dz}`);
-    }
-    toCheck.add(key);
-  }
-  for (const key of toCheck) {
-    const [x, y, z] = key.split(',').map(Number);
-    const id = world.getBlock(x, y, z);
-    if (id === B.REDSTONE_LAMP) {
-      if (isPowered(world, x, y, z)) {
-        world.setBlock(x, y, z, B.REDSTONE_LAMP_ON);
-      }
-    } else if (id === B.REDSTONE_LAMP_ON) {
-      if (!isPowered(world, x, y, z)) {
-        world.setBlock(x, y, z, B.REDSTONE_LAMP);
-      }
-    } else if (id === B.REDSTONE_TORCH) {
-      // torch turns off if block it is attached to is powered (simplified: if block below is powered)
-      const below = world.getBlock(x, y - 1, z);
-      if (isPowered(world, x, y - 1, z) || isRedstoneSource(below) || below === B.REDSTONE_BLOCK) {
-        world.setBlock(x, y, z, B.REDSTONE_TORCH_OFF);
-      }
-    } else if (id === B.REDSTONE_TORCH_OFF) {
-      const below = world.getBlock(x, y - 1, z);
-      if (!isPowered(world, x, y - 1, z) && !isRedstoneSource(below) && below !== B.REDSTONE_BLOCK) {
-        world.setBlock(x, y, z, B.REDSTONE_TORCH);
-      }
-    } else if (id === B.PISTON || id === B.STICKY_PISTON) {
-      if (isPowered(world, x, y, z)) {
-        // extend if air in front (assume north for now, but we can use facing later)
-        // For simplicity, push block in +Z direction
-        // We will handle directional pistons via block metadata in future; for now extend forward
-        // Check if already extended
-        const front = world.getBlock(x, y, z + 1);
-        const head = world.getBlock(x, y, z + 1);
-        if (head !== B.PISTON_HEAD && front === B.AIR) {
-          // we need to know piston facing – we store facing via separate logic? For now assume facing +Z
-          // Actually we will handle piston facing in engine placement
+/**
+ * Computes redstone signal strength (0–15) for every connected wire cell around `seeds`.
+ * Supports full Java-style 15-block decay and 1-block slope traversal.
+ */
+export function computeRedstoneSignal(
+  world: WorldLike,
+  seeds: Iterable<string>,
+): Map<string, number> {
+  const wires = new Set<string>();
+  const scanQueue: [number, number, number][] = [];
+
+  for (const key of seeds) {
+    const [sx, sy, sz] = key.split(',').map(Number);
+    for (let dx = -1; dx <= 1; dx++) {
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dz = -1; dz <= 1; dz++) {
+          const x = sx + dx, y = sy + dy, z = sz + dz;
+          const id = world.peekBlock(x, y, z);
+          if (isRedstoneWire(id)) {
+            const k = `${x},${y},${z}`;
+            if (!wires.has(k)) {
+              wires.add(k);
+              scanQueue.push([x, y, z]);
+            }
+          }
         }
       }
     }
   }
+
+  // Discover connected wire network (capped to keep tick bounded)
+  let head = 0;
+  while (head < scanQueue.length && wires.size < 256) {
+    const [x, y, z] = scanQueue[head++];
+    for (const [dx, dz] of HORIZ) {
+      for (const dy of [0, 1, -1]) {
+        const nx = x + dx, ny = y + dy, nz = z + dz;
+        const k = `${nx},${ny},${nz}`;
+        if (!wires.has(k) && isRedstoneWire(world.peekBlock(nx, ny, nz))) {
+          wires.add(k);
+          scanQueue.push([nx, ny, nz]);
+        }
+      }
+    }
+  }
+
+  const power = new Map<string, number>();
+  const propQueue: [number, number, number, number][] = [];
+
+  // Seed power 15 on every wire touching a direct redstone source
+  for (const k of wires) {
+    const [x, y, z] = k.split(',').map(Number);
+    let direct = 0;
+    for (const [dx, dy, dz] of DIRS) {
+      const nid = world.peekBlock(x + dx, y + dy, z + dz);
+      if (isRedstoneSource(nid)) { direct = 15; break; }
+    }
+    if (direct > 0) {
+      power.set(k, direct);
+      propQueue.push([x, y, z, direct]);
+    } else {
+      power.set(k, 0);
+    }
+  }
+
+  // BFS decay (15 → 1) along connected wire network
+  let pHead = 0;
+  while (pHead < propQueue.length) {
+    const [x, y, z, lvl] = propQueue[pHead++];
+    if (lvl <= 1) continue;
+    const nextLvl = lvl - 1;
+    for (const [dx, dz] of HORIZ) {
+      for (const dy of [0, 1, -1]) {
+        const nx = x + dx, ny = y + dy, nz = z + dz;
+        const nk = `${nx},${ny},${nz}`;
+        if (!wires.has(nk)) continue;
+        if ((power.get(nk) ?? 0) < nextLvl) {
+          power.set(nk, nextLvl);
+          propQueue.push([nx, ny, nz, nextLvl]);
+        }
+      }
+    }
+  }
+
+  return power;
+}
+
+export function isBlockPowered(world: WorldLike, x: number, y: number, z: number): boolean {
+  for (const [dx, dy, dz] of DIRS) {
+    const nid = world.peekBlock(x + dx, y + dy, z + dz);
+    if (isRedstoneSource(nid) || nid === B.REDSTONE_WIRE_ON) return true;
+  }
+  return false;
+}
+
+/** True when a powered rail is energized directly or via an adjacent chain of up to 8 powered rails. */
+export function isPoweredRailActive(world: WorldLike, x: number, y: number, z: number): boolean {
+  const isPRail = (id: number) => id === B.POWERED_RAIL || id === B.POWERED_RAIL_EW;
+  if (!isPRail(world.peekBlock(x, y, z))) return false;
+  if (isBlockPowered(world, x, y, z)) return true;
+  const visited = new Set<string>([`${x},${y},${z}`]);
+  const q: [number, number, number, number][] = [[x, y, z, 0]];
+  let h = 0;
+  while (h < q.length) {
+    const [cx, cy, cz, dist] = q[h++];
+    if (dist >= 8) continue;
+    for (const [dx, dz] of HORIZ) {
+      for (const dy of [0, 1, -1]) {
+        const nx = cx + dx, ny = cy + dy, nz = cz + dz;
+        const nk = `${nx},${ny},${nz}`;
+        if (visited.has(nk)) continue;
+        if (!isPRail(world.peekBlock(nx, ny, nz))) continue;
+        visited.add(nk);
+        if (isBlockPowered(world, nx, ny, nz)) return true;
+        q.push([nx, ny, nz, dist + 1]);
+      }
+    }
+  }
+  return false;
+}
+
+function setAndNotify(world: WorldLike, x: number, y: number, z: number, id: number, hooks?: RedstoneHooks) {
+  if (world.canEdit && !world.canEdit(x, z)) return;
+  world.setBlock(x, y, z, id);
+  hooks?.onBlockUpdate?.(x, y, z, id);
+}
+
+function extendPiston(world: WorldLike, x: number, y: number, z: number, dir: [number, number, number], hooks?: RedstoneHooks) {
+  const [dx, dy, dz] = dir;
+  const hx = x + dx, hy = y + dy, hz = z + dz;
+  if (hy < 1 || hy >= CH - 1) return;
+  if (world.peekBlock(hx, hy, hz) === B.PISTON_HEAD) return; // already extended
+  // Collect up to 12 movable blocks ahead
+  const chain: { x: number; y: number; z: number; id: number }[] = [];
+  for (let i = 1; i <= 12; i++) {
+    const cx = x + dx * i, cy = y + dy * i, cz = z + dz * i;
+    if (cy < 1 || cy >= CH - 1) return;
+    const cid = world.peekBlock(cx, cy, cz);
+    if (cid === B.AIR) break;
+    if (!canMove(cid)) return;
+    if (world.canEdit && !world.canEdit(cx, cz)) return;
+    chain.push({ x: cx, y: cy, z: cz, id: cid });
+    if (i === 12) {
+      // 13th cell must be air
+      const endId = world.peekBlock(x + dx * 13, y + dy * 13, z + dz * 13);
+      if (endId !== B.AIR) return;
+    }
+  }
+  // Shift blocks from farthest to nearest
+  for (let i = chain.length - 1; i >= 0; i--) {
+    const cell = chain[i];
+    setAndNotify(world, cell.x + dx, cell.y + dy, cell.z + dz, cell.id, hooks);
+  }
+  setAndNotify(world, hx, hy, hz, B.PISTON_HEAD, hooks);
+}
+
+function retractPiston(world: WorldLike, x: number, y: number, z: number, dir: [number, number, number], sticky: boolean, hooks?: RedstoneHooks) {
+  const [dx, dy, dz] = dir;
+  const hx = x + dx, hy = y + dy, hz = z + dz;
+  if (world.peekBlock(hx, hy, hz) !== B.PISTON_HEAD) return;
+  setAndNotify(world, hx, hy, hz, B.AIR, hooks);
+  if (sticky) {
+    const px = x + dx * 2, py = y + dy * 2, pz = z + dz * 2;
+    const pullId = world.peekBlock(px, py, pz);
+    if (canMove(pullId) && (!world.canEdit || world.canEdit(px, pz))) {
+      setAndNotify(world, hx, hy, hz, pullId, hooks);
+      setAndNotify(world, px, py, pz, B.AIR, hooks);
+    }
+  }
+}
+
+export function tickRedstone(world: WorldLike, changed: Set<string>, hooks?: RedstoneHooks) {
+  // 1. Propagate 0..15 redstone wire signal first
+  const wirePower = computeRedstoneSignal(world, changed);
+  const toCheck = new Set<string>();
+
+  for (const [k, lvl] of wirePower) {
+    const [x, y, z] = k.split(',').map(Number);
+    const cur = world.peekBlock(x, y, z);
+    const next = lvl > 0 ? B.REDSTONE_WIRE_ON : B.REDSTONE_WIRE;
+    if (cur !== next) setAndNotify(world, x, y, z, next, hooks);
+    toCheck.add(k);
+    for (const [dx, dy, dz] of DIRS) toCheck.add(`${x + dx},${y + dy},${z + dz}`);
+  }
+
+  for (const key of changed) {
+    const [x, y, z] = key.split(',').map(Number);
+    for (const [dx, dy, dz] of DIRS) toCheck.add(`${x + dx},${y + dy},${z + dz}`);
+    toCheck.add(key);
+  }
+
+  // 2. Update redstone lamps, torches (NOT gates), doors/trapdoors, TNT, and pistons
+  for (const key of toCheck) {
+    const [x, y, z] = key.split(',').map(Number);
+    const id = world.getBlock(x, y, z);
+    if (id === B.REDSTONE_LAMP) {
+      if (isBlockPowered(world, x, y, z)) setAndNotify(world, x, y, z, B.REDSTONE_LAMP_ON, hooks);
+    } else if (id === B.REDSTONE_LAMP_ON) {
+      if (!isBlockPowered(world, x, y, z)) setAndNotify(world, x, y, z, B.REDSTONE_LAMP, hooks);
+    } else if (id === B.REDSTONE_TORCH) {
+      const below = world.getBlock(x, y - 1, z);
+      if (isBlockPowered(world, x, y - 1, z) || isRedstoneSource(below)) {
+        setAndNotify(world, x, y, z, B.REDSTONE_TORCH_OFF, hooks);
+      }
+    } else if (id === B.REDSTONE_TORCH_OFF) {
+      const below = world.getBlock(x, y - 1, z);
+      if (!isBlockPowered(world, x, y - 1, z) && !isRedstoneSource(below)) {
+        setAndNotify(world, x, y, z, B.REDSTONE_TORCH, hooks);
+      }
+    } else if (id === B.PISTON || id === B.STICKY_PISTON) {
+      const dir: [number, number, number] = hooks?.pistonDirs?.get(key) ?? [0, 1, 0];
+      if (isBlockPowered(world, x, y, z)) extendPiston(world, x, y, z, dir, hooks);
+      else retractPiston(world, x, y, z, dir, id === B.STICKY_PISTON, hooks);
+    } else if (id === B.TNT && hooks?.onIgniteTnt) {
+      if (isBlockPowered(world, x, y, z)) hooks.onIgniteTnt(x, y, z);
+    } else if (isDoor(id)) {
+      const powered = isBlockPowered(world, x, y, z) || isBlockPowered(world, x, y - 1, z) || isBlockPowered(world, x, y + 1, z);
+      if (powered !== isDoorOpen(id)) {
+        const flipDoor = (did: number) => doorPair(doorFacing(did), powered, isDoorTop(did), doorHinge(did));
+        setAndNotify(world, x, y, z, flipDoor(id), hooks);
+        // Sync paired upper/lower door half
+        const up = world.peekBlock(x, y + 1, z);
+        if (isDoor(up) && isDoorOpen(up) !== powered) setAndNotify(world, x, y + 1, z, flipDoor(up), hooks);
+        const dn = world.peekBlock(x, y - 1, z);
+        if (isDoor(dn) && isDoorOpen(dn) !== powered) setAndNotify(world, x, y - 1, z, flipDoor(dn), hooks);
+      }
+    } else if (isTrap(id)) {
+      const powered = isBlockPowered(world, x, y, z);
+      if (powered !== isTrapOpen(id)) setAndNotify(world, x, y, z, trapIdFor(trapFacing(id), isTrapTop(id), powered), hooks);
+    }
+  }
+}
+
+/**
+ * Checks if `(x, y, z)` belongs to a completed 12-frame ring of `B.END_PORTAL_FRAME_EYE`
+ * surrounding a 3×3 interior and ignites all 9 `B.END_PORTAL` cells.
+ */
+export function tryActivateEndPortal(world: WorldLike, x: number, y: number, z: number): boolean {
+  // Test candidate 3×3 interior origins `(ox, y, oz)` near `(x, y, z)`.
+  for (let ox = x - 4; ox <= x + 1; ox++) {
+    for (let oz = z - 4; oz <= z + 1; oz++) {
+      let allFilled = true;
+      for (let i = 0; i < 3 && allFilled; i++) {
+        if (world.peekBlock(ox + i, y, oz - 1) !== B.END_PORTAL_FRAME_EYE) allFilled = false;
+        if (world.peekBlock(ox + i, y, oz + 3) !== B.END_PORTAL_FRAME_EYE) allFilled = false;
+        if (world.peekBlock(ox - 1, y, oz + i) !== B.END_PORTAL_FRAME_EYE) allFilled = false;
+        if (world.peekBlock(ox + 3, y, oz + i) !== B.END_PORTAL_FRAME_EYE) allFilled = false;
+      }
+      if (!allFilled) continue;
+      for (let dx = 0; dx < 3; dx++) {
+        for (let dz = 0; dz < 3; dz++) {
+          world.setBlock(ox + dx, y, oz + dz, B.END_PORTAL);
+        }
+      }
+      return true;
+    }
+  }
+  return false;
 }
 
 export function toggleLever(world: WorldLike, x: number, y: number, z: number): boolean {

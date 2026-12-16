@@ -1,6 +1,10 @@
-import { isDoor, RENDER } from "./blocks";
+import { B, isCarpet, isDoor, isPressurePlate, isRedstoneWire, RENDER } from "./blocks";
 /** [x0,z0,x1,z1,y0,y1], shared by hand/drop geometry and GUI projection. */
 export function itemBox(id: number): number[] | null {
+  if (isCarpet(id) || isPressurePlate(id) || isRedstoneWire(id)) return [1 / 16, 1 / 16, 15 / 16, 15 / 16, 0, 1 / 16];
+  if (id === B.OAK_SIGN) return [1 / 16, 6.5 / 16, 15 / 16, 9.5 / 16, 0, 1];
+  if (id === B.END_PORTAL_FRAME || id === B.END_PORTAL_FRAME_EYE) return [0, 0, 1, 1, 0, 13 / 16];
+  if (id === B.DRAGON_EGG) return [2 / 16, 2 / 16, 14 / 16, 14 / 16, 0, 1];
   const r = RENDER[id];
   return r === 16
     ? [0, 7 / 16, 1, 9 / 16, 0, 1]

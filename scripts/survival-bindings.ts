@@ -172,9 +172,72 @@ for (const [native, project] of [
   ])
     names[native + "_" + kind] = I[(project + "_" + short) as keyof typeof I];
 names.shears = I.SHEARS;
-for (const color of ["WHITE", "RED", "BLUE", "GREEN", "YELLOW", "BLACK"])
+for (const color of ["WHITE", "RED", "BLUE", "GREEN", "YELLOW", "BLACK", "ORANGE", "MAGENTA", "LIGHT_BLUE", "LIME", "PINK", "GRAY", "CYAN", "PURPLE", "BROWN"])
   names[color.toLowerCase() + "_concrete"] =
     B[("CONCRETE_" + color) as keyof typeof B];
+// 4.46: Expanded building blocks (519–572) bound to exact Java 26.3 block IDs.
+Object.assign(names, {
+  spruce_log: B.SPRUCE_LOG,
+  spruce_planks: B.SPRUCE_PLANKS,
+  birch_planks: B.BIRCH_PLANKS,
+  dark_oak_log: B.DARK_OAK_LOG,
+  dark_oak_planks: B.DARK_OAK_PLANKS,
+  cherry_log: B.CHERRY_LOG,
+  cherry_planks: B.CHERRY_PLANKS,
+  cherry_leaves: B.CHERRY_LEAVES,
+  bamboo_planks: B.BAMBOO_PLANKS,
+  crimson_planks: B.CRIMSON_PLANKS,
+  warped_planks: B.WARPED_PLANKS,
+  deepslate: B.DEEPSLATE,
+  cobbled_deepslate: B.COBBLED_DEEPSLATE,
+  deepslate_bricks: B.DEEPSLATE_BRICKS,
+  deepslate_tiles: B.DEEPSLATE_TILES,
+  polished_andesite: B.POLISHED_ANDESITE,
+  polished_diorite: B.POLISHED_DIORITE,
+  polished_granite: B.POLISHED_GRANITE,
+  polished_blackstone_bricks: B.POLISHED_BLACKSTONE_BRICKS,
+  mud_bricks: B.MUD_BRICKS,
+  prismarine: B.PRISMARINE,
+  prismarine_bricks: B.PRISMARINE_BRICKS,
+  sea_lantern: B.SEA_LANTERN,
+  cut_copper: B.CUT_COPPER,
+  exposed_copper: B.EXPOSED_COPPER,
+  oxidized_copper: B.OXIDIZED_COPPER,
+  copper_block: B.COPPER_BLOCK,
+  copper_ingot: I.COPPER,
+  red_dye: I.RED_DYE,
+  yellow_dye: I.YELLOW_DYE,
+  green_dye: I.GREEN_DYE,
+  blue_dye: I.BLUE_DYE,
+  black_dye: I.BLACK_DYE,
+  chiseled_stone_bricks: B.CHISELED_STONE_BRICKS,
+  cracked_stone_bricks: B.CRACKED_STONE_BRICKS,
+  smooth_stone: B.SMOOTH_STONE,
+  white_stained_glass: B.WHITE_STAINED_GLASS,
+  blue_stained_glass: B.BLUE_STAINED_GLASS,
+  red_stained_glass: B.RED_STAINED_GLASS,
+  yellow_stained_glass: B.YELLOW_STAINED_GLASS,
+  lime_stained_glass: B.LIME_STAINED_GLASS,
+  purple_stained_glass: B.PURPLE_STAINED_GLASS,
+  soul_lantern: B.SOUL_LANTERN,
+  barrel: B.BARREL,
+  moss_block: B.MOSS_BLOCK,
+  calcite: B.CALCITE,
+  tuff: B.TUFF,
+  white_carpet: B.WHITE_CARPET,
+  red_carpet: B.RED_CARPET,
+  blue_carpet: B.BLUE_CARPET,
+  green_carpet: B.GREEN_CARPET,
+  yellow_carpet: B.YELLOW_CARPET,
+  // 4.48: Placeable signs, pressure plates, Eye of Ender, Saddle & The End
+  oak_sign: B.OAK_SIGN,
+  oak_pressure_plate: B.OAK_PRESSURE_PLATE,
+  stone_pressure_plate: B.STONE_PRESSURE_PLATE,
+  ender_eye: I.EYE_OF_ENDER,
+  saddle: I.SADDLE,
+  end_portal_frame: B.END_PORTAL_FRAME,
+  dragon_egg: B.DRAGON_EGG,
+});
 for (const [prefix, native] of [
   ["OAK", "oak"],
   ["COBBLE", "cobblestone"],
@@ -224,12 +287,25 @@ for (const def of BLOCKS.filter(Boolean)) {
                     ? B.LEVER
                     : id === B.REDSTONE_TORCH_OFF
                       ? B.REDSTONE_TORCH
-                      : id >= B.CROP0 && id <= B.CROP3
-                        ? B.CROP0
-                        : id >= B.WATER_FLOW_1 && id <= B.WATER_FALL
-                          ? B.WATER
-                          : buildingItem(railBase(id));
-  nativeBlocks[id] = canonical === B.CROP0 ? "wheat" : reverse[canonical];
+                      : id === B.OAK_PRESSURE_PLATE_ON
+                        ? B.OAK_PRESSURE_PLATE
+                        : id === B.STONE_PRESSURE_PLATE_ON
+                          ? B.STONE_PRESSURE_PLATE
+                          : id === B.END_PORTAL_FRAME_EYE
+                            ? B.END_PORTAL_FRAME
+                            : id >= B.CROP0 && id <= B.CROP3
+                              ? B.CROP0
+                              : id >= B.WATER_FLOW_1 && id <= B.WATER_FALL
+                                ? B.WATER
+                                : buildingItem(railBase(id));
+  nativeBlocks[id] =
+    id === B.REDSTONE_WIRE || id === B.REDSTONE_WIRE_ON
+      ? "redstone_wire"
+      : id === B.END_PORTAL
+        ? "end_portal"
+        : canonical === B.CROP0
+          ? "wheat"
+          : reverse[canonical];
   if (!nativeBlocks[id])
     throw Error("Missing explicit native block binding " + id);
 }

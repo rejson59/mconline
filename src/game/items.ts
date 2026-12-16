@@ -119,6 +119,7 @@ export const I = {
   GOLD_PICK:600, GOLD_AXE:601, GOLD_SHOVEL:602, GOLD_SWORD:603, GOLD_HOE:604,
   IRON_NUGGET:605, GOLD_NUGGET:606, COPPER:607, AMETHYST:608, BRICK_ITEM:609, CLAY_BALL:610,
   RED_DYE:611, YELLOW_DYE:612, GREEN_DYE:613, BLUE_DYE:614, BLACK_DYE:615,
+  EYE_OF_ENDER: 616, SADDLE: 617,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass';
@@ -233,6 +234,8 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.SLIME_BALL, name: 'Kula szlamu', keys: ['slime', 'kula_szlamu', 'slime_ball'], kind: 'material', color: '#7ac47a' },
   { id: I.NETHER_BRICK_ITEM, name: 'Netherowa cegła', keys: ['nether_brick', 'netherowa_cegla'], kind: 'material', color: '#4a1a1a' },
   { id: I.ENDER_PEARL, name: 'Perła Endu', keys: ['perla_endu', 'ender_pearl', 'perla'], kind: 'material', color: '#3a8a7a' },
+  { id: I.EYE_OF_ENDER, name: 'Oko Kresu', keys: ['oko_kresu', 'oko_endu', 'eye_of_ender', 'ender_eye'], kind: 'material', color: '#46d89c' },
+  { id: I.SADDLE, name: 'Siodło', keys: ['siodlo', 'siodło', 'saddle'], kind: 'material', color: '#8a4a24', stack: 1 },
   { id: I.BLAZE_ROD, name: 'Płomienna różdżka', keys: ['blaze_rod', 'plomienna_rozdzka'], kind: 'material', color: '#e8a020' },
   { id: I.GHAST_TEAR, name: 'Łza Ghasta', keys: ['ghast_tear', 'lza_ghasta'], kind: 'material', color: '#f0f0f0' },
   { id: I.MAGMA_CREAM, name: 'Magmowy krem', keys: ['magma_cream', 'magmowy_krem'], kind: 'material', color: '#c85a2a' },
@@ -563,6 +566,7 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
   if (blockId === B.DIAMOND_ORE) return tier >= 3 ? [{ id: I.DIAMOND, count: oreDropMultiplier(fortune) }] : [];
   if (blockId === B.EMERALD_ORE) return tier >= 3 ? [{ id: I.EMERALD, count: oreDropMultiplier(fortune) }] : [];
   if (blockId === B.LAPIS_ORE) return tier >= 2 ? [{ id: I.LAPIS, count: (4 + Math.floor(Math.random() * 6)) * oreDropMultiplier(fortune) }] : [];
+  if (blockId === B.REDSTONE_WIRE || blockId === B.REDSTONE_WIRE_ON) return [{ id: I.REDSTONE, count: 1 }];
   if (blockId === B.REDSTONE_ORE) return tier >= 2 ? [{ id: I.REDSTONE, count: 4 + Math.floor(Math.random() * 2) + uniformDropBonus(fortune) }] : [];
   if (blockId === B.QUARTZ_ORE) return tier >= 1 ? [{ id: I.QUARTZ, count: oreDropMultiplier(fortune) }] : [];
   if (blockId === B.GLOWSTONE) return [{ id: I.GLOWSTONE_DUST, count: Math.min(4, 2 + Math.floor(Math.random() * 3) + uniformDropBonus(fortune)) }];

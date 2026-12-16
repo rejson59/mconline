@@ -29,10 +29,10 @@ export interface RemoteSample extends RemoteState {
 /** Opóźnienie bufora: 10 Hz w pokoju, 4 Hz na serwerze publicznym. */
 export const REMOTE_DELAY_LOCAL = 0.12;
 /**
- * Serwer publiczny wysyła 4 pozycje na sekundę (250 ms), więc bufor musi
- * pomieścić cały odstęp plus zapas na jitter transmisji – stąd 320 ms.
+ * Serwer publiczny wysyła 6 pozycji na sekundę (~166 ms), więc bufor 220 ms
+ * mieści odstęp plus zapas na jitter przy znacznie mniejszym opóźnieniu.
  */
-export const REMOTE_DELAY_PUBLIC = 0.32;
+export const REMOTE_DELAY_PUBLIC = 0.22;
 /** Po tym czasie bez nowych pakietów przestajemy zgadywać ruch. */
 export const REMOTE_EXTRAPOLATE_MAX = 0.25;
 /** Skok dłuższy niż tyle bloków to teleportacja, a nie chód. */

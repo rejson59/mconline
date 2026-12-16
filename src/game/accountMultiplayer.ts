@@ -1,7 +1,7 @@
 /** Supabase-shaped adapter for the existing game protocol. No public Realtime
  * channel: inbox, roster, blocks, inventory, drops and plots all require a
  * server-verified account on EVERY HTTP call. No capability leaves the gateway. */
-import type { SupabaseClient } from '@supabase/supabase-js';
+import type { OnlineClient } from './online';
 import { currentAccountTransport, type MultiplayerDelivery } from './accountWorlds';
 import { acquireTabLease, type TabLease } from './multiplayerLease';
 type RecordData = Record<string, unknown>;
@@ -85,7 +85,7 @@ async function establishAccountServer(authority: Authority, world: 'public' | 'c
     };
     environment.lifecycle?.addEventListener('pagehide', pagehide);
     options.signal?.addEventListener('abort', cancelled, { once: true });
-    return { pid: joined.pid, name: joined.username, client: client as unknown as SupabaseClient, release };
+    return { pid: joined.pid, name: joined.username, client: client as unknown as OnlineClient, release };
   } catch (error) {
     // A timeout may hide a committed join. Clean up the SAME generation even
     // when there was no response; a delayed cleanup cannot remove a newer join.
@@ -116,6 +116,8 @@ class AccountChannel {
   private timer?: ReturnType<typeof setTimeout>;
   private subscribed = false;
   private failures = 0;
+  onRevisions?: (rev: { blockRev: number; plotRev: string; dropRev: string }) => void;
+  onPing?: (ms: number) => void;
   constructor(private request: (op: string, args?: unknown) => Promise<any>, private cursor: number) {}
   on(kind: string, _filter: unknown, callback: (value?: any) => void) { this.listeners.push({ kind, callback }); return this; }
   subscribe(callback: (status: string) => void) { this.status = callback; void this.poll(); return this; }
@@ -133,9 +135,12 @@ class AccountChannel {
   close() { this.stopped = true; clearTimeout(this.timer); }
   private async poll() {
     const batch = this.messages.slice(0, 40);
+    const started = performance.now();
     try {
       const data = await this.request('poll', { since: this.cursor, presence: this.presence, messages: batch });
       if (this.stopped) return;
+      const elapsed = performance.now() - started;
+      this.onPing?.(Math.round(elapsed));
       const acknowledged = new Set(batch.map(m => m._mid));
       this.messages = this.messages.filter(m => !acknowledged.has(m._mid));
       this.cursor = data.cursor; this.roster = data.presence;
@@ -143,14 +148,27 @@ class AccountChannel {
       if (!this.subscribed) { this.subscribed = true; this.status?.('SUBSCRIBED'); }
       for (const listener of this.listeners) if (listener.kind === 'presence') listener.callback();
       for (const message of data.messages) for (const listener of this.listeners) if (listener.kind === 'broadcast') listener.callback({ payload: message.payload });
+      if (typeof data.block_rev === 'number') {
+        this.onRevisions?.({
+          blockRev: data.block_rev,
+          plotRev: typeof data.plot_rev === 'string' ? data.plot_rev : '',
+          dropRev: typeof data.drop_rev === 'string' ? data.drop_rev : '',
+        });
+      }
     } catch {
       if (this.stopped) return;
       this.failures++;
-      // Invalidate the official game connection rather than silently letting
-      // an expired/disconnected account keep playing an unshared world.
+      // Allow brief network hiccups to recover gracefully before terminating
+      // the session, while still invalidating expired/disconnected accounts.
       this.subscribed = false; this.status?.('CHANNEL_ERROR');
-      if (this.failures >= 3) { this.close(); this.status?.('CLOSED'); return; }
+      if (this.failures >= 5) { this.close(); this.status?.('CLOSED'); return; }
     }
-    if (!this.stopped) this.timer = setTimeout(() => void this.poll(), this.failures ? 1500 : 250);
+    if (!this.stopped) {
+      const hidden = typeof document !== 'undefined' && document.hidden;
+      const elapsed = performance.now() - started;
+      const target = this.failures ? Math.min(1500, this.failures * 500) : hidden ? 1000 : 150;
+      const delay = this.failures ? target : Math.max(25, target - elapsed);
+      this.timer = setTimeout(() => void this.poll(), delay);
+    }
   }
 }
