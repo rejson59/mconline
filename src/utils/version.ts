@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.45.1';
-export const GAME_RELEASE_NAME = 'Postacie w świetle świata';
+export const GAME_VERSION = '4.50.0';
+export const GAME_RELEASE_NAME = 'Bloki użytkowe, redstone i żywa farma';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,7 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  { title: '4.50.0: bloki użytkowe, redstone, żywa farma i trwałe tabliczki', text: 'Kompletna przebudowa ikon i tekstur bloków użytkowych (pochodnia, łóżko 3D, drzwi, drabina, tabliczka, kowadło, Jajo Smoka, Skrzynia Kresu, płoty, ognisko, latarnie, dzwon, statyw alchemiczny, Oko Kresu, siodło i wiadro mleka) oraz ukrycie zduplikowanych skrzyń z Creative. Naprawiono zatrzaskiwanie ręcznie otwartych drzwi i włazów (redstone działa na zboczu narastającym/opadającym). Beczka, Dozownik, Skrzynia Kresu, Blok Dźwiękowy (25 tonów), Obserwator, Tarcza, Blok Szlamu, tory detekcyjne i Jajo Smoka działają w pełni. Dodano rozmnażanie zwierząt z małymi mobami, strzyżenie owiec nożycami, dojenie krów, /dzialka tp oraz serwerowy zapis napisów na tabliczkach.' },
   { title: '4.45.1: wspólny backend kont i gry', text: 'Dane serwerów, skrzyń i graczy przeniesiono do rejson-widgets, gdzie działają już konta i zapisy światów. Bez resetowania lokalnych zapisów. Stary projekt został usunięty; zachowano prywatną kopię eksportu.' },
   { title: '4.45: postacie ciemnieją w zamkniętych jaskiniach', text: 'Gracze i moby korzystają z danych światła terenu, zamiast globalnego oświetlenia ignorującego ściany. Dotyczy skórek, pancerzy i wyposażenia w obu rękach; pochodnie trzymane i postawione respektują osłonę. Zmiany skórki, oswajanie wilka i strzyżenie owcy zachowują oświetlenie. Bez resetów zapisów. Pełna zgodność natywnej mapy światła i pomiary na fizycznym telefonie pozostają otwarte.' },
   { title: '4.44: światło trzymanej pochodni zatrzymuje się na ścianie', text: 'Światło na terenie rozchodzi się dostępnymi komórkami zamiast przenikać przez pełne nieprzezroczyste ściany. Dotyczy obu rąk i czterech najbliższych innych graczy. Reaguje na wykopane przejścia, zmiany bloków i rozładowanie chunków. Bez resetu zapisów. Oświetlenie modeli graczy i mobów w jaskiniach pozostaje kolejnym etapem.' },

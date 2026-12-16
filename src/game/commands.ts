@@ -42,7 +42,7 @@ export const COMMAND_CATEGORIES: { id: CommandCategory; label: string; icon: str
  */
 export const COMMANDS: CommandInfo[] = [
   { name: 'kopie', aliases: ['backups'], usage: 'kopie', description: 'Pobiera zachowane kopie rozbieżnego postępu. Nie zmienia ekwipunku.', example: '/kopie', category: 'pomoc', keywords: ['zapis', 'odzyskiwanie', 'ekwipunek'] },
-  { name: 'dzialka', aliases: ['działka', 'plot'], usage: 'dzialka <menu|info|lista|zajmij|nazwa|dodaj|usun|zwolnij>', description: 'Chronione działki (lub klawisz P dla GUI): zajmowanie, nazwy działek i uprawnienia dla innych graczy.', example: '/dzialka menu', category: 'świat', keywords: ['ochrona', 'teren', 'claim', 'trust', 'uprawnienia', 'nazwa', 'gui'] },
+  { name: 'dzialka', aliases: ['działka', 'plot'], usage: 'dzialka <menu|tp|info|lista|zajmij|nazwa|dodaj|usun|zwolnij>', description: 'Chronione działki (lub klawisz P dla GUI): zajmowanie, teleportacja, nazwy działek i uprawnienia dla innych graczy.', example: '/dzialka tp', category: 'świat', keywords: ['ochrona', 'teren', 'claim', 'trust', 'uprawnienia', 'nazwa', 'gui', 'tp', 'teleport'] },
   {
     name: 'gamemode',
     aliases: ['gm'],
@@ -311,6 +311,7 @@ export interface ArgSuggestion {
 
 const PLOT_SUBS: readonly [string, string][] = [
   ['menu', 'otwórz menu GUI działek (klawisz P)'],
+  ['tp', 'teleportuj się na działkę (/dzialka tp [nazwa/nick])'],
   ['zajmij', 'zajmij działkę pod sobą (opcjonalnie z nazwą)'],
   ['nazwa', 'nadaj lub zmień nazwę swojej działki'],
   ['dodaj', 'daj uprawnienia innemu graczowi (/dzialka dodaj <nick>)'],

@@ -107,6 +107,9 @@ export function gateway(worldURL: string, serviceKey: string, request: typeof fe
           q.set('order', `${order}.${args.ascending === false ? 'desc' : 'asc'}`);
           q.set('offset', String(Math.max(0, Math.min(400000, Math.trunc(Number(args.offset) || 0)))));
           q.set('limit', String(Math.max(1, Math.min(5000, Math.trunc(Number(args.limit) || 1000)))));
+        } else if (args.table === 'blockcraft_signs') {
+          q.set('select', 'dim,x,y,z,lines');
+          q.set('limit', '2000');
         } else throw new Error('Niedozwolona tabela.');
         data = await db(`${args.table}?${q}`);
       } else if (b.op === 'rpc') {
@@ -125,6 +128,10 @@ export function gateway(worldURL: string, serviceKey: string, request: typeof fe
           const drop = a.p_drop == null ? null : isPlainObject(a.p_drop) ? { ...a.p_drop, owner: member.pid } : undefined;
           if (drop === undefined) return response({ error: 'Nieprawidłowy obiekt dropu.' }, 400);
           data = await rpc('blockcraft_drop_op', { p_world: b.world, p_actor: member.pid, p_op: a.p_op, p_drop: drop, p_uid: a.p_uid ?? null, p_dim: a.p_dim ?? null });
+        } else if (args.name === 'mconline_sign_set') {
+          const dim = a.p_dim === 'n' || a.p_dim === 'e' ? a.p_dim : 'o';
+          const lines = a.p_lines === null ? null : Array.isArray(a.p_lines) ? a.p_lines.slice(0, 4).map((l: unknown) => String(l ?? '').slice(0, 20)) : null;
+          data = await rpc('mconline_sign_set', { p_world: b.world, p_dim: dim, p_x: Math.trunc(Number(a.p_x) || 0), p_y: Math.trunc(Number(a.p_y) || 0), p_z: Math.trunc(Number(a.p_z) || 0), p_lines: lines });
         } else throw new Error('Niedozwolona operacja serwera.');
       } else throw new Error('Nieznana operacja.');
       return response({ data });

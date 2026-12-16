@@ -282,6 +282,8 @@ for(const [out,dye] of dyes)for(const wool of wools)if(wool!==out)RECIPES.push({
 RECIPES.push({out:{id:B.CLAY,count:1},inputs:[{id:I.CLAY_BALL,count:4}],table:false,pattern:['CC','CC'],key:{C:I.CLAY_BALL}});
 
 RECIPES.push({out:{id:I.DIAMOND,count:9},inputs:[{id:B.DIAMOND_BLOCK,count:1}],table:false});
+RECIPES.push({out:{id:B.ENDER_CHEST,count:1},inputs:[{id:B.OBSIDIAN,count:8},{id:I.EYE_OF_ENDER,count:1}],table:true,pattern:['OOO','OEO','OOO'],key:{O:B.OBSIDIAN,E:I.EYE_OF_ENDER}});
+RECIPES.push({out:{id:B.BARREL,count:1},inputs:[{id:B.PLANKS,count:6},{id:B.OAK_SLAB,count:2}],table:true,pattern:['PSP','P P','PSP'],key:{P:B.PLANKS,S:B.OAK_SLAB}});
 
 // Explicit native coal alternatives: do not substitute charcoal in invented dye/ore shortcuts.
 for (const r of RECIPES.filter(r => r.out.id === B.TORCH || r.out.id === B.CAMPFIRE)) {

@@ -237,6 +237,9 @@ Object.assign(names, {
   saddle: I.SADDLE,
   end_portal_frame: B.END_PORTAL_FRAME,
   dragon_egg: B.DRAGON_EGG,
+  // 4.50: Ender Chest & Milk Bucket
+  ender_chest: B.ENDER_CHEST,
+  milk_bucket: I.MILK_BUCKET,
 });
 for (const [prefix, native] of [
   ["OAK", "oak"],
@@ -293,7 +296,9 @@ for (const def of BLOCKS.filter(Boolean)) {
                           ? B.STONE_PRESSURE_PLATE
                           : id === B.END_PORTAL_FRAME_EYE
                             ? B.END_PORTAL_FRAME
-                            : id >= B.CROP0 && id <= B.CROP3
+                            : id === B.OBSERVER_ON
+                              ? B.OBSERVER
+                              : id >= B.CROP0 && id <= B.CROP3
                               ? B.CROP0
                               : id >= B.WATER_FLOW_1 && id <= B.WATER_FALL
                                 ? B.WATER

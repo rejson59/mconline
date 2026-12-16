@@ -40,7 +40,7 @@ import { explorationLootKind } from './explorationLoot';
 import * as THREE from 'three';
 import { World, CS, CH, SEA, plantTree, chestLidGeometry, closedChestGeometry, buildingBlockGeometry, type Biome, type Chunk } from './world';
 import { hardwareHint, shouldRestoreTouch, type HardwareKind, type InputKind } from '../utils/input';
-import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isPressurePlate, isPressurePlateOn, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
+import { B, BLOCKS, isFurnace, furnaceFacing, furnaceIdFor, furnaceFacingForYaw, furnaceCapCorner, IS_SOLID, RENDER, collisionBoxesAt, selectionBoxesAt, isFence, tileFor, isDoor, isDoorOpen, isDoorTop, isLadder, isTrap, isTrapOpen, isTrapTop, trapFacing, trapIdFor, doorFacing, doorHinge, doorPair, facingFromNormal, isStairs, stairsId, buildingItem, isSlab, isSlabTop, slabBase, slabDouble, isSlabDouble, isPiston, isPressurePlate, isPressurePlateOn, isBed, isBedHead, bedFacing, bedPart, isChestBlock, isStorageBlock, isLootChest, chestFacing, chestIdFor, chestFacingTowards, chestLeftDir } from './blocks';
 import { tickRedstone, toggleLever as rsToggleLever, pressButton as rsPressButton, tryLightPortalAt, isPoweredRailActive, tryActivateEndPortal } from './redstone';
 import { biteDelay, cookedOf, isFishStack, rollCatch, BITE_WINDOW, PATIENCE } from './fishing';
 import { anvilKey, anvilResult, cleanItemName, emptyAnvil, type AnvilResult, type AnvilState } from './anvil';
@@ -692,7 +692,7 @@ function makeCanvasTex(size: number, draw: (ctx: CanvasRenderingContext2D) => vo
 
 const FACING = ['Północ (-Z)', 'Zachód (-X)', 'Południe (+Z)', 'Wschód (+X)'];
 
-const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT]);
+const USE_ITEMS: ReadonlySet<number> = new Set([I.BONE, I.BUCKET, I.WATER_BUCKET, I.LAVA_BUCKET, I.MILK_BUCKET, I.SHEARS, I.BOTTLE, I.FLINT_STEEL, I.SEEDS, I.BOW, I.FISHING_ROD, I.SPYGLASS, I.ENDER_PEARL, I.EYE_OF_ENDER, I.REDSTONE, I.SADDLE, I.RAW_FISH, I.RAW_SALMON, I.APPLE, I.WHEAT]);
 // Stateful ranged/zoom actions use the main hand; F always transfers them.
 const MAIN_HAND_USE_ITEMS: ReadonlySet<number> = new Set([I.BOW, I.FISHING_ROD, I.SPYGLASS]);
 
@@ -1063,6 +1063,15 @@ export class Game {
   private customSigns: CustomSignSystem | null = null;
   editingSign: { x: number; y: number; z: number; d: 'o' | 'n' | 'e'; lines: SignLines } | null = null;
   private pistonDirs = new Map<string, [number, number, number]>();
+  private dispenserDirs = new Map<string, [number, number, number]>();
+  private observerDirs = new Map<string, [number, number, number]>();
+  private observerPulseTimers = new Map<string, number>();
+  private targetPulseTimers = new Map<string, number>();
+  private activeDetectorRails = new Set<string>();
+  private activeRedstoneSources = new Set<string>();
+  private notePitches = new Map<string, number>();
+  private enderChest: ChestState = emptyChest(0, -1, 0);
+  private enderChestOpen = false;
   private activePlates = new Set<string>();
   private ridingMob: Mob | null = null;
   private horseJumpCharge = 0;
@@ -1386,6 +1395,12 @@ export class Game {
     // 3D custom wooden sign text plaques.
     this.customSigns = new CustomSignSystem();
     this.scene.add(this.customSigns.group);
+    if (opts.net?.loadSigns) {
+      void opts.net.loadSigns().then((rows) => {
+        if (this.disposed || !this.customSigns) return;
+        for (const row of rows) this.customSigns.set(row.d, row.x, row.y, row.z, row.lines);
+      }).catch(() => {});
+    }
 
     // hand
     this.handMat = new THREE.MeshBasicMaterial({ map: tex, vertexColors: true, depthTest: true, depthWrite: true, alphaTest: 0.3, side: THREE.FrontSide });
@@ -3158,6 +3173,10 @@ export class Game {
     // Tylko przy realnym wyjściu ze skrzyni – inaczej każde inne okno
     // powtarzałoby trzaśnięcie wiekiem.
     if (prev === 'chest' && s !== 'chest' && this.chestPos) {
+      if (this.enderChestOpen) {
+        this.saveEnderChest();
+        this.enderChestOpen = false;
+      }
       Sfx.playChest(false, this.chestPos.x + 0.5, this.chestPos.y + 0.5, this.chestPos.z + 0.5);
       this.chestPos = null;
     }
@@ -3214,6 +3233,7 @@ export class Game {
     this.enchantPos = null;
     // `setUI` gra trzaśnięcie wiekiem skrzyni (prev === 'chest') i samo
     // zeruje `chestPos`; zerujemy go też tutaj, gdy okno było inne.
+    this.enderChestOpen = false;
     this.setUI('playing');
     this.chestPos = null;
     this.emitHud();
@@ -3414,8 +3434,52 @@ export class Game {
     return lootChest(this.world.seed, x, y, z, kind);
   }
 
+  private enderChestStorageKey(): string {
+    const scope = this.net?.public ? `pub:${this.net.city ? 'city' : 'main'}` : `world:${this.world.seed}`;
+    return `mconline-enderchest:${scope}`;
+  }
+
+  private loadEnderChest(): ChestState {
+    try {
+      const raw = localStorage.getItem(this.enderChestStorageKey());
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          this.enderChest.slots = cleanStacks(parsed, 27);
+        }
+      }
+    } catch { /* ignore storage errors */ }
+    while (this.enderChest.slots.length < 27) this.enderChest.slots.push(null);
+    return this.enderChest;
+  }
+
+  private saveEnderChest() {
+    try {
+      localStorage.setItem(this.enderChestStorageKey(), JSON.stringify(this.enderChest.slots.slice(0, 27)));
+    } catch { /* ignore storage errors */ }
+  }
+
+  openEnderChest(x: number, y: number, z: number) {
+    this.loadEnderChest();
+    this.enderChestOpen = true;
+    this.chestPos = { x, y, z };
+    Sfx.playChest(true, x + 0.5, y + 0.5, z + 0.5);
+    this.spawnParticles(x + 0.5, y + 0.9, z + 0.5, B.ENDER_CHEST, 8, 0.35);
+    this.setUI('chest');
+  }
+
+  currentChestTitle(): string {
+    if (this.enderChestOpen) return 'Skrzynia Kresu';
+    if (!this.chestPos) return 'Skrzynia';
+    const id = this.world.peekBlock(this.chestPos.x, this.chestPos.y, this.chestPos.z);
+    if (id === B.BARREL) return 'Beczka';
+    if (id === B.DISPENSER) return 'Dozownik';
+    return 'Skrzynia';
+  }
+
   openChest(x: number, y: number, z: number) {
     if (this.sharedBusy) return;
+    this.enderChestOpen = false;
     if (this.net?.sharedContainers) { void this.loadSharedChest({ x, y, z, d: this.isInNether ? 'n' : 'o' }); return; }
     if (!this.canModify(x, z)) { this.message('Ten pojemnik jest na chronionej działce.'); return; }
     const key = this.cKey(x, y, z);
@@ -3473,6 +3537,7 @@ export class Game {
     finally { this.sharedBusy = false; if(!this.sharedDisposed)this.emitHud(); }
   }
   private sharedContainerAction(action: () => void): boolean {
+    if (this.enderChestOpen) return false;
     if (this.sharedExecuting) return false;
     if (this.sharedBusy||this.mobContainerBackup) return true;
     if (this.ui !== 'chest' || !this.net?.sharedContainers) return false;
@@ -3533,6 +3598,7 @@ export class Game {
   }
 
   currentChest(): ChestState | null {
+    if (this.enderChestOpen) return this.enderChest;
     if (!this.chestPos || !this.canModify(this.chestPos.x, this.chestPos.z)) return null;
     return this.chests.get(this.cKey(this.chestPos.x, this.chestPos.y, this.chestPos.z)) ?? null;
   }
@@ -3679,6 +3745,7 @@ export class Game {
     const c = this.currentChest();
     if (!c || i < 0 || i >= c.slots.length) return;
     this.transfer(() => c.slots[i], (s) => { c.slots[i] = s; }, right);
+    if (this.enderChestOpen) this.saveEnderChest();
     if (this.inventory.cursor) this.notePickup(this.inventory.cursor.id);
   }
 
@@ -4571,12 +4638,192 @@ export class Game {
     }
   }
 
-  private playNoteBlock(x: number, y: number, z: number) {
+  private playNoteBlock(x: number, y: number, z: number, tune = true) {
+    const key = `${x},${y},${z}`;
+    let pitch = this.notePitches.get(key) ?? 0;
+    if (tune) {
+      pitch = (pitch + 1) % 25;
+      this.notePitches.set(key, pitch);
+      this.swingT = 0;
+    }
     const below = this.world.getBlock(x, y - 1, z);
-    const pitch = (x + z) % 24;
     Sfx.playNote(pitch, below);
-    this.spawnParticles(x + 0.5, y + 1, z + 0.5, B.NOTE_BLOCK, 4, 0.2);
+    this.spawnParticles(x + 0.5, y + 1.05, z + 0.5, B.NOTE_BLOCK, 5, 0.25);
+    if (tune) {
+      const notes = ['F#3', 'G3', 'G#3', 'A3', 'A#3', 'B3', 'C4', 'C#4', 'D4', 'D#4', 'E4', 'F4', 'F#4', 'G4', 'G#4', 'A4', 'A#4', 'B4', 'C5', 'C#5', 'D5', 'D#5', 'E5', 'F5', 'F#5'];
+      this.message(`Blok dźwiękowy: ton ${notes[pitch]} (${pitch}/24)`);
+    }
+  }
+
+  private teleportDragonEgg(x: number, y: number, z: number) {
+    if (!this.canModify(x, z)) return;
+    for (let attempt = 0; attempt < 48; attempt++) {
+      const nx = x + Math.floor((Math.random() - 0.5) * 15);
+      const ny = Math.max(2, Math.min(CH - 3, y + Math.floor((Math.random() - 0.5) * 7)));
+      const nz = z + Math.floor((Math.random() - 0.5) * 15);
+      if (nx === x && ny === y && nz === z) continue;
+      if (this.world.peekBlock(nx, ny, nz) === B.AIR && this.canModify(nx, nz)) {
+        this.world.setBlock(x, y, z, B.AIR);
+        this.world.setBlock(nx, ny, nz, B.DRAGON_EGG);
+        this.onBlockChanged(x, y, z);
+        this.onBlockChanged(nx, ny, nz);
+        this.spawnParticles(x + 0.5, y + 0.5, z + 0.5, B.ENDER_CHEST, 12, 0.45);
+        this.spawnParticles(nx + 0.5, ny + 0.5, nz + 0.5, B.ENDER_CHEST, 12, 0.45);
+        Sfx.playPop();
+        this.swingT = 0;
+        return;
+      }
+    }
+  }
+
+  private triggerDispenser(x: number, y: number, z: number) {
+    const key = `${x},${y},${z}`;
+    const [dx, dy, dz] = this.dispenserDirs.get(key) ?? [0, 0, 1];
+    const fx = x + dx, fy = y + dy, fz = z + dz;
+    const chest = this.chests.get(this.cKey(x, y, z));
+    const idx = chest ? chest.slots.findIndex((s) => s && s.count > 0) : -1;
+    if (!chest || idx < 0) {
+      Sfx.playPlace('stone', x + 0.5, y + 0.5, z + 0.5);
+      this.spawnParticles(fx + 0.5, fy + 0.5, fz + 0.5, B.STONE, 4, 0.15);
+      return;
+    }
+    const stack = chest.slots[idx]!;
+    const takeOne = () => {
+      stack.count--;
+      if (stack.count <= 0) chest.slots[idx] = null;
+    };
+    if (stack.id === I.ARROW) {
+      takeOne();
+      const origin = new THREE.Vector3(x + 0.5 + dx * 0.7, y + 0.5 + dy * 0.7, z + 0.5 + dz * 0.7);
+      const dir = new THREE.Vector3(dx, dy + 0.08, dz).normalize();
+      this.spawnArrow(origin, dir, 24, null, 5);
+      Sfx.playBow();
+    } else if (stack.id === B.TNT) {
+      if (!this.net?.city && !this.world.city && this.world.peekBlock(fx, fy, fz) === B.AIR && this.canModify(fx, fz)) {
+        takeOne();
+        this.world.setBlock(fx, fy, fz, B.TNT);
+        this.igniteTNT(fx, fy, fz, 3.5, 'player');
+      }
+    } else if (stack.id === I.WATER_BUCKET || stack.id === I.LAVA_BUCKET) {
+      const target = this.world.peekBlock(fx, fy, fz);
+      if ((target === B.AIR || isFire(target)) && this.canModify(fx, fz)) {
+        const fluid = stack.id === I.WATER_BUCKET ? B.WATER : B.LAVA;
+        chest.slots[idx] = { id: I.BUCKET, count: 1 };
+        this.world.setBlock(fx, fy, fz, fluid);
+        this.onBlockChanged(fx, fy, fz);
+        Sfx.playSplash();
+      }
+    } else if (stack.id === I.BUCKET) {
+      const target = this.world.peekBlock(fx, fy, fz);
+      if ((target === B.WATER || target === B.LAVA) && this.canModify(fx, fz)) {
+        chest.slots[idx] = { id: target === B.WATER ? I.WATER_BUCKET : I.LAVA_BUCKET, count: 1 };
+        this.world.setBlock(fx, fy, fz, B.AIR);
+        this.onBlockChanged(fx, fy, fz);
+        Sfx.playSplash();
+      }
+    } else {
+      takeOne();
+      this.spawnDrop(stack.id, 1, x + 0.5 + dx * 0.7, y + 0.5 + dy * 0.7, z + 0.5 + dz * 0.7, stack.dur, dx * 4.5, Math.max(1.5, dy * 4.5 + 1.5), dz * 4.5, stack.ench, stack.name);
+      Sfx.playPop();
+    }
+    this.spawnParticles(fx + 0.5, fy + 0.5, fz + 0.5, B.COBBLE, 4, 0.2);
+  }
+
+  private triggerTargetBlock(x: number, y: number, z: number) {
+    const key = `${x},${y},${z}`;
+    this.targetPulseTimers.set(key, 1.0);
+    this.activeRedstoneSources.add(key);
+    this.onBlockChanged(x, y, z);
+    Sfx.playBell();
+    this.spawnParticles(x + 0.5, y + 0.5, z + 0.5, B.TARGET, 8, 0.3);
+    this.unlock('redstone');
+  }
+
+  private drinkMilk(s: Stack) {
+    if (s.id !== I.MILK_BUCKET) return;
+    this.effects.clear();
+    if (this.mode === 'survival') {
+      this.setSelectedStack({ id: I.BUCKET, count: 1 });
+    }
+    Sfx.playEat();
+    this.message('Wypito mleko — wszystkie efekty mikstur zostały usunięte.');
+    this.updateHand();
+    this.emitHud();
     this.swingT = 0;
+  }
+
+  private tryBreedAnimal(mob: Mob, held: Stack): boolean {
+    const valid =
+      ((mob.type === 'cow' || mob.type === 'sheep') && held.id === I.WHEAT) ||
+      (mob.type === 'pig' && (held.id === I.APPLE || held.id === I.WHEAT)) ||
+      (mob.type === 'chicken' && held.id === I.SEEDS);
+    if (!valid || !mob.enterLove()) return false;
+    if (this.mode === 'survival') this.consumeSelected();
+    Sfx.playEat();
+    this.spawnParticles(mob.body.pos.x, mob.body.pos.y + mob.body.h + 0.2, mob.body.pos.z, B.WOOL_RED, 6, 0.35);
+    // Find a partner of the same species in love mode within 7 blocks
+    const partner = this.mobs.find((other) =>
+      other !== mob && !other.dead && other.type === mob.type && other.loveTimer > 0 &&
+      other.body.pos.distanceTo(mob.body.pos) < 7
+    );
+    if (partner) {
+      mob.loveTimer = 0;
+      partner.loveTimer = 0;
+      mob.breedCooldown = 60;
+      partner.breedCooldown = 60;
+      const mx = (mob.body.pos.x + partner.body.pos.x) * 0.5;
+      const my = Math.max(mob.body.pos.y, partner.body.pos.y) + 0.1;
+      const mz = (mob.body.pos.z + partner.body.pos.z) * 0.5;
+      const baby = new Mob(mob.type, mx, my, mz, 0, mob.variant, mob.woolColor);
+      baby.setBaby(true, 120);
+      this.mobs.push(baby);
+      this.scene.add(baby.group);
+      this.gainXp(3);
+      Sfx.playLevelUp();
+      this.spawnParticles(mx, my + 0.8, mz, B.WOOL_RED, 12, 0.5);
+      this.message('Narodziło się młode zwierzę! (+3 PD)');
+    } else {
+      this.message('Nakarmiono zwierzę — nakarm drugie tego samego gatunku, aby je rozmnożyć.');
+    }
+    this.swingT = 0;
+    return true;
+  }
+
+  teleportToPlot(query: string): boolean {
+    if (!this.net?.public || !this.net.allPlots) {
+      this.message('Działki są dostępne na serwerze publicznym.');
+      return false;
+    }
+    if (this.isInNether || this.isInEnd) {
+      this.message('Teleportacja na działki działa w świecie głównym.');
+      return false;
+    }
+    const q = query.trim().toLowerCase();
+    const list = this.net.allPlots();
+    const found = list.find((p) => {
+      const title = (p.title ?? '').toLowerCase();
+      const owner = p.name.toLowerCase();
+      return !q ? owner === (this.net?.name?.toLowerCase() ?? '') : (title === q || title.includes(q) || owner === q || owner.includes(q) || `${p.cx},${p.cz}` === q);
+    });
+    if (!found) {
+      this.message(q ? `Nie znaleziono działki „${query}”.` : 'Nie masz jeszcze żadnej działki lub podaj jej nazwę/właściciela.');
+      return false;
+    }
+    const isCity = !!this.net.city;
+    const sx = isCity ? cityPlotStart(found.cx) : found.cx * PLOT_SIZE;
+    const sz = isCity ? cityPlotStart(found.cz) : found.cz * PLOT_SIZE;
+    const size = isCity ? 32 : PLOT_SIZE;
+    const midX = sx + Math.floor(size / 2);
+    const midZ = sz + Math.floor(size / 2);
+    const cy = isCity ? 65 : Math.max(2, this.world.heightAt(midX, midZ) + 1.1);
+    this.body.pos.set(midX + 0.5, cy, midZ + 0.5);
+    this.body.vel.set(0, 0, 0);
+    this.fallStart = cy;
+    this.setUI('playing');
+    Sfx.playPortal();
+    this.message(`Teleportowano na działkę „${plotDisplayTitle(found)}” (${midX}, ${Math.floor(cy)}, ${midZ}).`);
+    this.emitHud();
+    return true;
   }
 
   private enterPortal() {
@@ -4779,9 +5026,23 @@ export class Game {
 
   private onBlockChanged(x: number, y: number, z: number) {
     this.redstoneDirty.add(`${x},${y},${z}`);
-    // also add neighbors
+    // also add neighbors and trigger any Observer watching (x, y, z)
     for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as [number, number, number][]) {
-      this.redstoneDirty.add(`${x + dx},${y + dy},${z + dz}`);
+      const nx = x + dx, ny = y + dy, nz = z + dz;
+      const nKey = `${nx},${ny},${nz}`;
+      this.redstoneDirty.add(nKey);
+      if (this.world.peekBlock(nx, ny, nz) === B.OBSERVER && !this.observerPulseTimers.has(nKey)) {
+        const dir = this.observerDirs.get(nKey);
+        const watchesThis = !dir || (nx + dir[0] === x && ny + dir[1] === y && nz + dir[2] === z);
+        if (watchesThis) {
+          this.world.setBlock(nx, ny, nz, B.OBSERVER_ON);
+          this.observerPulseTimers.set(nKey, 0.16);
+          this.redstoneDirty.add(nKey);
+          for (const [odx, ody, odz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as [number, number, number][]) {
+            this.redstoneDirty.add(`${nx + odx},${ny + ody},${nz + odz}`);
+          }
+        }
+      }
     }
   }
 
@@ -4954,10 +5215,14 @@ export class Game {
           this.setUI('plots');
           return;
         }
+        if (op === 'tp' || op === 'teleport') {
+          this.teleportToPlot(args.slice(1).join(' '));
+          return;
+        }
         if (this.isInNether) { this.message('Działki są dostępne w świecie głównym.'); return; }
         const allowed = ['info', 'lista', 'zajmij', 'claim', 'zwolnij', 'release', 'nazwa', 'name', 'rename', 'dodaj', 'trust', 'uprawnienia', 'usun', 'usuń', 'untrust'];
         if (!allowed.includes(op)) {
-          this.message('/dzialka menu|info|lista|zajmij [nazwa]|nazwa <nazwa>|dodaj <nick>|usun <nick>|zwolnij (lub klawisz P)');
+          this.message('/dzialka menu|tp <nazwa>|info|lista|zajmij [nazwa]|nazwa <nazwa>|dodaj <nick>|usun <nick>|zwolnij (lub klawisz P)');
           return;
         }
         const arg = args.length > 1 ? args.slice(1).join(' ') : undefined;
@@ -6357,8 +6622,12 @@ export class Game {
         travel -= stepLen;
         prev = a.pos.clone();
         a.pos.addScaledVector(dir, stepLen);
-        const block = this.world.peekBlock(Math.floor(a.pos.x), Math.floor(a.pos.y), Math.floor(a.pos.z));
-        if (block !== B.AIR && RENDER[block] !== 2 && IS_SOLID[block]) { spent = true; break; }
+        const bx = Math.floor(a.pos.x), by = Math.floor(a.pos.y), bz = Math.floor(a.pos.z);
+        const block = this.world.peekBlock(bx, by, bz);
+        if (block !== B.AIR && RENDER[block] !== 2 && IS_SOLID[block]) {
+          if (block === B.TARGET) this.triggerTargetBlock(bx, by, bz);
+          spent = true; break;
+        }
         if (a.from || a.pvpOwner) {
           // 2.30: strzała szkieletu leci dalej, aż w coś trafi – tak jak
           // w wanilii rani też inne moby (wcześniej przelatywała przez golema
@@ -6585,7 +6854,9 @@ export class Game {
         return;
       }
       if (isTrap(t.id)) { this.toggleTrap(t.x, t.y, t.z, t.nx, t.nz); this.mouseRight = false; return; }
-      if (isChestBlock(t.id)) { this.openChest(t.x, t.y, t.z); return; }
+      if (t.id === B.ENDER_CHEST) { this.openEnderChest(t.x, t.y, t.z); return; }
+      if (isStorageBlock(t.id)) { this.openChest(t.x, t.y, t.z); return; }
+      if (t.id === B.DRAGON_EGG) { this.teleportDragonEgg(t.x, t.y, t.z); return; }
       if (t.id === B.CRAFTING) { this.openInventory(true); return; }
       if (isFurnace(t.id)) { this.openFurnace(t.x, t.y, t.z); return; }
       if (t.id === B.ENCHANT) { this.openEnchant(t.x, t.y, t.z); return; }
@@ -6639,10 +6910,41 @@ export class Game {
           this.swingT = 0;
           return;
         }
+        // Right-click Shears on Sheep (Java parity: shears without hurting!)
+        if (mt.mob.type === 'sheep' && held && ITEMS[held.id]?.tool === 'shears' && !mt.mob.sheared) {
+          if (this.sharedMobAction(mt.mob, () => this.tryUse())) return;
+          if (mt.mob.shear()) {
+            const n = 1 + Math.floor(Math.random() * 3);
+            this.spawnDrop(mt.mob.woolBlock, n, mt.mob.body.pos.x, mt.mob.body.pos.y + 0.6, mt.mob.body.pos.z, undefined, (Math.random() - 0.5) * 2, 2, (Math.random() - 0.5) * 2);
+            this.wearTool();
+            this.unlock('shear');
+            this.gainXp(1);
+            Sfx.playPlace('cloth');
+            this.message(n > 1 ? `Ostrzyżono owcę. ${n} wełny.` : 'Ostrzyżono owcę.');
+            this.swingT = 0;
+            return;
+          }
+        }
+        // Right-click empty Bucket on Cow -> Milk Bucket
+        if (mt.mob.type === 'cow' && held?.id === I.BUCKET) {
+          if (this.mode === 'survival' && !this.exchangeContainer(I.MILK_BUCKET)) {
+            this.message('Brak miejsca na wiadro mleka.'); return;
+          }
+          if (this.mode === 'creative') this.setSelectedStack({ id: I.MILK_BUCKET, count: 1 });
+          Sfx.playSplash();
+          this.message('Wydojono krowę — otrzymano wiadro mleka.');
+          this.updateHand();
+          this.emitHud();
+          this.swingT = 0;
+          return;
+        }
+        // Right-click breed food on Cow / Sheep / Pig / Chicken
+        if (held && this.tryBreedAnimal(mt.mob, held)) return;
       }
     }
     const s = this.selectedStack();
     if (!s) return;
+    if (s.id === I.MILK_BUCKET) { this.drinkMilk(s); return; }
     // 2.4: fiolka nad wodą staje się fiolką z wodą (źródło wody zostaje).
     if (s.id === I.BOTTLE && t && isWater(t.id)) {
       if (this.mode === 'survival' && !this.exchangeContainer(I.WATER_BOTTLE)) {
@@ -6890,14 +7192,16 @@ export class Game {
     const finalId = placeId ?? id;
     if (!this.canPlaceBuilding(finalId,px,py,pz)) return;
     this.world.setBlock(px, py, pz, finalId);
-    if (finalId === B.PISTON || finalId === B.STICKY_PISTON) {
-      // Piston pushes toward the player (vertical up/down when looking steeply, else horizontal)
+    if (finalId === B.PISTON || finalId === B.STICKY_PISTON || finalId === B.DISPENSER || finalId === B.OBSERVER) {
+      // Directional redstone blocks face toward the player (vertical up/down when looking steeply, else horizontal)
       const dir = this.lookDir();
       let pDir: [number, number, number];
       if (Math.abs(dir.y) > 0.65) pDir = [0, dir.y < 0 ? 1 : -1, 0];
       else if (Math.abs(dir.x) > Math.abs(dir.z)) pDir = [dir.x > 0 ? -1 : 1, 0, 0];
       else pDir = [0, 0, dir.z > 0 ? -1 : 1];
-      this.pistonDirs.set(`${px},${py},${pz}`, pDir);
+      if (finalId === B.PISTON || finalId === B.STICKY_PISTON) this.pistonDirs.set(`${px},${py},${pz}`, pDir);
+      else if (finalId === B.DISPENSER) this.dispenserDirs.set(`${px},${py},${pz}`, pDir);
+      else if (finalId === B.OBSERVER) this.observerDirs.set(`${px},${py},${pz}`, pDir);
     }
     // 2.25: sypki blok postawiony w powietrzu od razu zaczyna spadać.
     this.fallGravity(px, py, pz);
@@ -7174,11 +7478,20 @@ export class Game {
       if (this.world.getBlock(x + dx, y + dy, z + dz) === B.LAVA) fill = B.LAVA;
     }
     if (isFurnace(id)) this.spillFurnace(x, y, z);
-    if (isChestBlock(id)) this.spillChest(x, y, z);
+    if (isStorageBlock(id)) this.spillChest(x, y, z);
     if (id === B.ANVIL) this.spillAnvil(x, y, z);
     if (id === B.BREWING) this.spillBrewing(x, y, z);
-    if (id === B.OAK_SIGN) this.customSigns?.remove(this.isInEnd ? 'e' : this.isInNether ? 'n' : 'o', x, y, z);
-    if (isPiston(id)) this.pistonDirs.delete(`${x},${y},${z}`);
+    if (id === B.OAK_SIGN) {
+      const sd: 'o' | 'n' | 'e' = this.isInEnd ? 'e' : this.isInNether ? 'n' : 'o';
+      this.customSigns?.remove(sd, x, y, z);
+      this.net?.deleteSign?.(x, y, z, sd);
+    }
+    const bKey = `${x},${y},${z}`;
+    if (isPiston(id)) this.pistonDirs.delete(bKey);
+    if (id === B.DISPENSER) this.dispenserDirs.delete(bKey);
+    if (id === B.OBSERVER || id === B.OBSERVER_ON) { this.observerDirs.delete(bKey); this.observerPulseTimers.delete(bKey); }
+    if (id === B.NOTE_BLOCK) this.notePitches.delete(bKey);
+    if (id === B.TARGET) { this.targetPulseTimers.delete(bKey); this.activeRedstoneSources.delete(bKey); }
     this.world.setBlock(x, y, z, fill);
     if (isDoor(id)) {
       const face = doorFacing(id);
@@ -7698,7 +8011,11 @@ export class Game {
     const mid = this.blockAt(b.pos, 0.8);
     const inWater = isWater(feet) || isWater(mid);
     const inLava = feet === B.LAVA || mid === B.LAVA;
-    const onLadder = isLadder(feet) || isLadder(mid) || isLadder(this.blockAt(b.pos, 1.4));
+    const climbableTrap = (yOff: number) => {
+      const bid = this.blockAt(b.pos, yOff);
+      return isTrap(bid) && isTrapOpen(bid) && isLadder(this.blockAt(b.pos, yOff - 1));
+    };
+    const onLadder = isLadder(feet) || isLadder(mid) || isLadder(this.blockAt(b.pos, 1.4)) || climbableTrap(0.1) || climbableTrap(0.8);
     const eyeBlock = this.blockAt(b.pos, this.eyeHeight);
     const eyeInWater = isWater(eyeBlock);
 
@@ -7852,7 +8169,7 @@ export class Game {
     // 2.3: 2.0 pisało `wasGround === false`, co nigdy nie zachodzi – blok szlamu
     // nie odbijał przy lądowaniu. Reguła żyje teraz w physics.slimeBounce().
     const bounce = sneaking ? null : slimeBounce(wasGround, b.onGround, impactVelocity);
-    if (under === B.SLIME_BLOCK && bounce !== null && this.mode !== 'creative') {
+    if (under === B.SLIME_BLOCK && bounce !== null) {
       b.vel.y = bounce;
       this.fallStart = b.pos.y;
       Sfx.playSlime();
@@ -9692,12 +10009,65 @@ export class Game {
         this.activePlates.delete(key);
       }
     }
+    // Observer pulse timers (0.16s pulse then reset B.OBSERVER_ON -> B.OBSERVER)
+    for (const [k, rem] of [...this.observerPulseTimers]) {
+      const next = rem - dt;
+      if (next <= 0) {
+        this.observerPulseTimers.delete(k);
+        const [ox, oy, oz] = k.split(',').map(Number);
+        if (this.world.peekBlock(ox, oy, oz) === B.OBSERVER_ON) {
+          this.world.setBlock(ox, oy, oz, B.OBSERVER);
+          this.redstoneDirty.add(k);
+          for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]] as [number, number, number][]) {
+            this.redstoneDirty.add(`${ox + dx},${oy + dy},${oz + dz}`);
+          }
+        }
+      } else {
+        this.observerPulseTimers.set(k, next);
+      }
+    }
+    // Target Block arrow-hit pulse timers
+    for (const [k, rem] of [...this.targetPulseTimers]) {
+      const next = rem - dt;
+      if (next <= 0) {
+        this.targetPulseTimers.delete(k);
+        this.activeRedstoneSources.delete(k);
+        const [tx, ty, tz] = k.split(',').map(Number);
+        this.onBlockChanged(tx, ty, tz);
+      } else {
+        this.targetPulseTimers.set(k, next);
+      }
+    }
+    // Detector Rails: standing on a detector rail powers adjacent redstone
+    const curDetRails = new Set<string>();
+    const drx = Math.floor(this.body.pos.x), dry = Math.floor(this.body.pos.y + 0.05), drz = Math.floor(this.body.pos.z);
+    const drId = this.world.peekBlock(drx, dry, drz);
+    if (drId === B.DETECTOR_RAIL || drId === B.DETECTOR_RAIL_EW) {
+      const dk = `${drx},${dry},${drz}`;
+      curDetRails.add(dk);
+      if (!this.activeDetectorRails.has(dk)) {
+        this.activeDetectorRails.add(dk);
+        this.activeRedstoneSources.add(dk);
+        this.onBlockChanged(drx, dry, drz);
+      }
+    }
+    for (const dk of [...this.activeDetectorRails]) {
+      if (!curDetRails.has(dk)) {
+        this.activeDetectorRails.delete(dk);
+        this.activeRedstoneSources.delete(dk);
+        const [x, y, z] = dk.split(',').map(Number);
+        this.onBlockChanged(x, y, z);
+      }
+    }
     if (this.redstoneDirty.size > 0) {
       tickRedstone(this.world, this.redstoneDirty, {
         pistonDirs: this.pistonDirs,
+        activeSources: this.activeRedstoneSources,
         onIgniteTnt: (tx, ty, tz) => {
           if (!this.net?.city && !this.world.city) this.igniteTNT(tx, ty, tz, 4, 'player');
         },
+        onTriggerDispenser: (dx, dy, dz) => this.triggerDispenser(dx, dy, dz),
+        onTriggerNoteBlock: (nx, ny, nz) => this.playNoteBlock(nx, ny, nz, false),
       });
       this.redstoneDirty.clear();
     }

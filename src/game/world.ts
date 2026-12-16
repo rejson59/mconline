@@ -802,6 +802,12 @@ function specialBoxes(id: number): SpecialBox[] | null {
       { b: [5 / 16, 14 / 16, 5 / 16, 11 / 16, 16 / 16, 11 / 16], side: T.dragon_egg, top: T.dragon_egg, bottom: T.dragon_egg },
     ];
   }
+  if (id === B.ENDER_CHEST) {
+    return [
+      { b: [1 / 16, 0, 1 / 16, 15 / 16, 14 / 16, 15 / 16], side: T.ender_chest_side, top: T.ender_chest_top, bottom: T.ender_chest_top, tiles: [T.ender_chest_side, T.ender_chest_side, T.ender_chest_top, T.ender_chest_top, T.ender_chest_side, T.ender_chest_front] },
+      { b: [7 / 16, 7 / 16, 15 / 16, 9 / 16, 11 / 16, 1], side: T.ender_chest_front, top: T.ender_chest_front, bottom: T.ender_chest_front },
+    ];
+  }
   if (id === B.ANVIL) {
     // 2.21: dokładne waniliowe elementy kowadła (template_anvil.json) –
     // podstawa, zwężenie, korpus i blat, z UV każdej ściany z osobna.

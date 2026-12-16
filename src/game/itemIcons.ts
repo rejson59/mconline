@@ -1229,6 +1229,75 @@ const ART: Record<number, [Record<string, string>, string[]]> = {
       '...GGGGGGGGGG...',
       '....GGGGGGGG....',
     ]],
+
+  // -- Oko Kresu (616) ------------------------------------------------------
+  616: [
+    {
+      d: '#103430', e: '#1e6e5c', g: '#3ec896', L: '#8cf4c8', W: '#e4fff4', p: '#0a1418',
+    }, [
+      '................',
+      '................',
+      '.....dddddd.....',
+      '...ddeeeeeedd...',
+      '..deeggggggeed..',
+      '..degLggppgged..',
+      '.degLLgpppggeed.',
+      '.degWLgpppggeed.',
+      '.degLggpppggged.',
+      '.deggggppgggeed.',
+      '..degggggggeed..',
+      '..deeggggggeed..',
+      '...ddeeeeeedd...',
+      '.....dddddd.....',
+      '................',
+      '................',
+    ]],
+
+  // -- Siodło (617) ---------------------------------------------------------
+  617: [
+    {
+      d: '#4e2410', b: '#7c3c1c', L: '#a85a2c', h: '#c87840', s: '#8e96a0', S: '#cdd4dc',
+    }, [
+      '................',
+      '................',
+      '.....dddddd.....',
+      '....dbLLLLbd....',
+      '...dbLhhhhLbd...',
+      '..ddbLLbbLLbdd..',
+      '..dbLLbbbbLLbd..',
+      '..dbLbbbbbbLbd..',
+      '..ddbbbbbbbbdd..',
+      '...dbbd..dbbd...',
+      '...dbd....dbd...',
+      '...dsd....dsd...',
+      '...sSs....sSs...',
+      '....s......s....',
+      '................',
+      '................',
+    ]],
+
+  // -- Wiadro mleka (618) ---------------------------------------------------
+  618: [
+    {
+      d: '#4e525c', m: '#8e94a0', L: '#c8ced8', w: '#f0f4fa', W: '#ffffff', c: '#d8e0ea',
+    }, [
+      '................',
+      '................',
+      '....dddddddd....',
+      '...dLWWWWWWLd...',
+      '..dLwwwwwwwwLd..',
+      '..dmmccccccmmd..',
+      '..dmLmLLLLmLmd..',
+      '...dmLLLLLLmd...',
+      '...dmmLLLLmmd...',
+      '...dmmLLLLmmd...',
+      '....dmLLLLmd....',
+      '....dmmLLmmd....',
+      '....dmmmmmd.....',
+      '.....ddddd......',
+      '................',
+      '................',
+    ]],
 };
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */

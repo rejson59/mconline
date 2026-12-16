@@ -30,7 +30,7 @@ export default function ChestScreen({ game, icons, onChange }: { game: Game; ico
     <>
       <GuiWindow game={game} onChange={refresh}
         sprite={CHEST.sprite}
-        title={CHEST.title}
+        title={game.currentChestTitle?.() ?? CHEST.title}
         scale={scale}
         height={CHEST.height}
         onClose={() => game.closeInventory()}

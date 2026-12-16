@@ -134,6 +134,13 @@ export class Mob {
   saddled = false;
   /** True while the local player is riding this horse (skips wandering AI). */
   ridden = false;
+  /** True when born via animal breeding; grows into an adult after `babyTimer` reaches 0. */
+  isBaby = false;
+  babyTimer = 0;
+  /** Remaining seconds in love mode after being fed favorite food. */
+  loveTimer = 0;
+  /** Cooldown seconds before this animal can breed again. */
+  breedCooldown = 0;
   private saddleMesh: THREE.Object3D | null = null;
   bowDraw = 0;
   private bowRecoil = 0;
@@ -1274,6 +1281,21 @@ export class Mob {
     return true;
   }
 
+  /** Marks this animal as a baby (scaled down) or adult. */
+  setBaby(baby: boolean, growSeconds = 120): void {
+    this.isBaby = baby;
+    this.babyTimer = baby ? growSeconds : 0;
+    this.group.scale.setScalar(baby ? 0.55 : 1);
+  }
+
+  /** Puts a breedable farm animal into love mode if adult and off cooldown. */
+  enterLove(): boolean {
+    if (this.dead || this.isBaby || this.breedCooldown > 0) return false;
+    if (this.type !== 'cow' && this.type !== 'sheep' && this.type !== 'pig' && this.type !== 'chicken') return false;
+    this.loveTimer = 30;
+    return true;
+  }
+
   /**
    * 2.27: lekkie rozsuwanie mobów, jak waniliowe `pushEntities`.
    *
@@ -1566,6 +1588,13 @@ export class Mob {
         this.grazing = Math.max(0, this.grazing - dt / 2.2);
         this.walking = false;
       }
+    }
+
+    if (this.loveTimer > 0) this.loveTimer = Math.max(0, this.loveTimer - dt);
+    if (this.breedCooldown > 0) this.breedCooldown = Math.max(0, this.breedCooldown - dt);
+    if (this.isBaby && this.babyTimer > 0) {
+      this.babyTimer -= dt;
+      if (this.babyTimer <= 0) this.setBaby(false, 0);
     }
 
     if (!drawing) this.bowDraw = 0;

@@ -5,6 +5,7 @@ export function itemBox(id: number): number[] | null {
   if (id === B.OAK_SIGN) return [1 / 16, 6.5 / 16, 15 / 16, 9.5 / 16, 0, 1];
   if (id === B.END_PORTAL_FRAME || id === B.END_PORTAL_FRAME_EYE) return [0, 0, 1, 1, 0, 13 / 16];
   if (id === B.DRAGON_EGG) return [2 / 16, 2 / 16, 14 / 16, 14 / 16, 0, 1];
+  if (id === B.ENDER_CHEST) return [1 / 16, 1 / 16, 15 / 16, 15 / 16, 0, 14 / 16];
   const r = RENDER[id];
   return r === 16
     ? [0, 7 / 16, 1, 9 / 16, 0, 1]
