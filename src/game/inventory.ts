@@ -13,6 +13,10 @@ export interface Stack {
   ench?: Record<string, number>;
   /** Custom name given at the anvil (2.3). Absent = the default one. */
   name?: string;
+  /** 4.51: stored slots inside a Shulker Box item. */
+  shulker?: (Stack | null)[];
+  /** 4.51: whether a Crossbow is loaded with an arrow. */
+  charged?: boolean;
 }
 
 /** True when two stacks can merge (same id, metadata-compatible, identical custom names). */
@@ -21,14 +25,20 @@ export function mergeable(a: Stack, b: Stack): boolean {
     a.id === b.id &&
     a.dur === undefined && b.dur === undefined &&
     !a.ench && !b.ench &&
+    !a.shulker && !b.shulker &&
+    !a.charged && !b.charged &&
     a.name === b.name
   );
 }
 
 export const MAX_STACK = 64;
 
-function copyStack(stack: Stack): Stack {
-  return { ...stack, ...(stack.ench ? { ench: { ...stack.ench } } : {}) };
+export function copyStack(stack: Stack): Stack {
+  return {
+    ...stack,
+    ...(stack.ench ? { ench: { ...stack.ench } } : {}),
+    ...(stack.shulker ? { shulker: stack.shulker.map((s) => (s ? copyStack(s) : null)) } : {}),
+  };
 }
 
 function makeStack(id: number, count: number, dur?: number, ench?: Record<string, number>, name?: string): Stack {
@@ -284,6 +294,21 @@ RECIPES.push({out:{id:B.CLAY,count:1},inputs:[{id:I.CLAY_BALL,count:4}],table:fa
 RECIPES.push({out:{id:I.DIAMOND,count:9},inputs:[{id:B.DIAMOND_BLOCK,count:1}],table:false});
 RECIPES.push({out:{id:B.ENDER_CHEST,count:1},inputs:[{id:B.OBSIDIAN,count:8},{id:I.EYE_OF_ENDER,count:1}],table:true,pattern:['OOO','OEO','OOO'],key:{O:B.OBSIDIAN,E:I.EYE_OF_ENDER}});
 RECIPES.push({out:{id:B.BARREL,count:1},inputs:[{id:B.PLANKS,count:6},{id:B.OAK_SLAB,count:2}],table:true,pattern:['PSP','P P','PSP'],key:{P:B.PLANKS,S:B.OAK_SLAB}});
+// 4.51: Transport, Automation, Netherite, Workstations, Beacon, Shulker & Combat 2.0
+RECIPES.push({out:{id:I.MINECART,count:1},inputs:[{id:I.IRON,count:5}],table:true,pattern:['I I','III'],key:{I:I.IRON}});
+RECIPES.push({out:{id:I.FIREWORK_ROCKET,count:3},inputs:[{id:I.PAPER,count:1},{id:I.GUNPOWDER,count:1}],table:false});
+RECIPES.push({out:{id:B.HOPPER,count:1},inputs:[{id:I.IRON,count:5},{id:B.CHEST,count:1}],table:true,pattern:['I I','ICI',' I '],key:{I:I.IRON,C:B.CHEST}});
+RECIPES.push({out:{id:B.REPEATER,count:1},inputs:[{id:B.REDSTONE_TORCH,count:2},{id:I.REDSTONE,count:1},{id:B.STONE,count:3}],table:true,pattern:['TRT','SSS'],key:{T:B.REDSTONE_TORCH,R:I.REDSTONE,S:B.STONE}});
+RECIPES.push({out:{id:B.COMPARATOR,count:1},inputs:[{id:B.REDSTONE_TORCH,count:3},{id:I.QUARTZ,count:1},{id:B.STONE,count:3}],table:true,pattern:[' T ','TQT','SSS'],key:{T:B.REDSTONE_TORCH,Q:I.QUARTZ,S:B.STONE}});
+RECIPES.push({out:{id:I.NETHERITE_INGOT,count:1},inputs:[{id:I.NETHERITE_SCRAP,count:4},{id:I.GOLD,count:4}],table:true});
+RECIPES.push({out:{id:B.SMITHING_TABLE,count:1},inputs:[{id:I.IRON,count:2},{id:B.PLANKS,count:4}],table:true,pattern:['II','PP','PP'],key:{I:I.IRON,P:B.PLANKS}});
+RECIPES.push({out:{id:B.BEACON,count:1},inputs:[{id:B.GLASS,count:5},{id:I.DIAMOND,count:1},{id:B.OBSIDIAN,count:3}],table:true,pattern:['GGG','GDG','OOO'],key:{G:B.GLASS,D:I.DIAMOND,O:B.OBSIDIAN}});
+RECIPES.push({out:{id:B.BLAST_FURNACE,count:1},inputs:[{id:I.IRON,count:5},{id:B.FURNACE,count:1},{id:B.STONE,count:3}],table:true,pattern:['III','IFI','SSS'],key:{I:I.IRON,F:B.FURNACE,S:B.STONE}});
+RECIPES.push({out:{id:B.SMOKER,count:1},inputs:[{id:B.LOG,count:4},{id:B.FURNACE,count:1}],table:true,pattern:[' L ','LFL',' L '],key:{L:B.LOG,F:B.FURNACE}});
+RECIPES.push({out:{id:B.STONECUTTER,count:1},inputs:[{id:I.IRON,count:1},{id:B.STONE,count:3}],table:true,pattern:[' I ','SSS'],key:{I:I.IRON,S:B.STONE}});
+RECIPES.push({out:{id:B.SHULKER_BOX,count:1},inputs:[{id:B.CHEST,count:1},{id:I.ENDER_PEARL,count:2}],table:true,pattern:['E','C','E'],key:{E:I.ENDER_PEARL,C:B.CHEST}});
+RECIPES.push({out:{id:B.JUKEBOX,count:1},inputs:[{id:B.PLANKS,count:8},{id:I.DIAMOND,count:1}],table:true,pattern:['PPP','PDP','PPP'],key:{P:B.PLANKS,D:I.DIAMOND}});
+RECIPES.push({out:{id:I.CROSSBOW,count:1},inputs:[{id:I.STICK,count:3},{id:I.IRON,count:1},{id:I.STRING,count:2}],table:true,pattern:['SIS','T T',' S '],key:{S:I.STICK,I:I.IRON,T:I.STRING}});
 
 // Explicit native coal alternatives: do not substitute charcoal in invented dye/ore shortcuts.
 for (const r of RECIPES.filter(r => r.out.id === B.TORCH || r.out.id === B.CAMPFIRE)) {

@@ -10,7 +10,7 @@ import { B, BLOCKS } from './blocks';
 import { SOUND_CATEGORIES, DEFAULT_SOUND_LEVELS, type SoundCategory, type SoundLevels } from '../utils/soundSettings';
 export type { SoundCategory, SoundLevels } from '../utils/soundSettings';
 type Kind = 'stone' | 'wood' | 'grass' | 'sand' | 'glass' | 'cloth' | 'slime' | 'metal';
-export type MobVoiceKey = 'pig' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'zombie' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid';
+export type MobVoiceKey = 'pig' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'zombie' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'blaze' | 'wither_skeleton';
 export interface Listener { x: number; y: number; z: number; yaw: number }
 export interface Placed { gain: number; pan: number; dull: number }
 let listener: Listener = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -142,8 +142,8 @@ export function playWind() {}
 export function playBird() {}
 export function playSplash() { sample('entity.generic.splash', 'players', .7); }
 export function playHurt() { sample('entity.player.hurt', 'players'); }
-const hostile = new Set<MobVoiceKey>(['creeper','spider','skeleton','zombie','enderman','slime','ghast']);
-const mobName = (type: MobVoiceKey) => type === 'golem' ? 'iron_golem' : type;
+const hostile = new Set<MobVoiceKey>(['creeper','spider','skeleton','zombie','enderman','slime','ghast','blaze','wither_skeleton']);
+const mobName = (type: MobVoiceKey) => type === 'golem' ? 'iron_golem' : type === 'wither_skeleton' ? 'skeleton' : type === 'blaze' ? 'ghast' : type;
 export function playMob(type: MobVoiceKey, kind: 'idle' | 'hurt' | 'death' = 'idle', x?: number, y?: number, z?: number) {
   // Creepers are silent at rest: never replace missing ambient events with invented voices.
   sample(`entity.${mobName(type)}.${kind === 'idle' ? 'ambient' : kind}`, hostile.has(type) ? 'hostile' : 'neutral', 1, .94 + Math.random() * .12, position(x,y,z));
@@ -186,6 +186,7 @@ export function setRain(on: boolean) {
 export function stopWorldAudio() {
   worldEpoch++;
   setRain(false);
+  stopJukebox();
   for (const node of musicNodes) { try { node.stop(); } catch { /* ended */ } }
   musicNodes.clear();
   for (const source of active) { try { source.stop(); } catch { /* ended */ } }
@@ -229,3 +230,63 @@ export function unlockAudio() {
 }
 
 export function playBrew(x:number,y:number,z:number) { sample('block.brewing_stand.brew', 'blocks', 1, 1, position(x,y,z)); }
+
+// 4.51: Polyphonic WebAudio Jukebox synthesizer (3 custom chiptune discs — Cat, Blocks, Pigstep)
+let jukeboxTimer: ReturnType<typeof setInterval> | null = null;
+const jukeboxNodes = new Set<OscillatorNode>();
+export function stopJukebox() {
+  if (jukeboxTimer !== null) { clearInterval(jukeboxTimer); jukeboxTimer = null; }
+  for (const n of jukeboxNodes) { try { n.stop(); } catch { /* already ended */ } }
+  jukeboxNodes.clear();
+}
+export function playJukeboxTrack(trackIndex: 0 | 1 | 2) {
+  stopJukebox();
+  const c = ensure();
+  const bus = buses.get('records');
+  if (!c || !bus || !volume) return;
+  const melodies: { tempoMs: number; wave: OscillatorType; notes: number[]; bass: number[] }[] = [
+    // 0: Cat — bright playful major pentatonic bounce
+    { tempoMs: 220, wave: 'triangle', notes: [523.25, 659.25, 783.99, 659.25, 880, 783.99, 659.25, 587.33, 523.25, 587.33, 659.25, 783.99, 1046.5, 880, 783.99, 659.25], bass: [130.81, 196, 174.61, 196] },
+    // 1: Blocks — warm retro square groove
+    { tempoMs: 200, wave: 'square', notes: [440, 0, 523.25, 587.33, 659.25, 587.33, 523.25, 440, 392, 440, 523.25, 0, 587.33, 523.25, 440, 392], bass: [110, 130.81, 146.83, 98] },
+    // 2: Pigstep — punchy Nether minor synth funk
+    { tempoMs: 175, wave: 'sawtooth', notes: [392, 466.16, 523.25, 0, 587.33, 523.25, 466.16, 392, 349.23, 392, 466.16, 587.33, 698.46, 587.33, 523.25, 466.16], bass: [98, 98, 116.54, 130.81] },
+  ];
+  const m = melodies[trackIndex] ?? melodies[0];
+  let step = 0;
+  const playStep = () => {
+    const ctx = ensure();
+    const out = buses.get('records');
+    if (!ctx || !out || !volume) { stopJukebox(); return; }
+    const freq = m.notes[step % m.notes.length];
+    const now = ctx.currentTime;
+    const dur = (m.tempoMs / 1000) * 0.85;
+    if (freq > 0) {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = m.wave; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(0.08, now + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      o.connect(g).connect(out);
+      o.onended = () => { jukeboxNodes.delete(o); o.disconnect(); g.disconnect(); };
+      jukeboxNodes.add(o);
+      o.start(now); o.stop(now + dur + 0.02);
+    }
+    if (step % 4 === 0) {
+      const bf = m.bass[Math.floor(step / 4) % m.bass.length];
+      const bo = ctx.createOscillator(), bg = ctx.createGain();
+      bo.type = 'triangle'; bo.frequency.value = bf;
+      bg.gain.setValueAtTime(0.0001, now);
+      bg.gain.exponentialRampToValueAtTime(0.1, now + 0.02);
+      bg.gain.exponentialRampToValueAtTime(0.0001, now + dur * 3.2);
+      bo.connect(bg).connect(out);
+      bo.onended = () => { jukeboxNodes.delete(bo); bo.disconnect(); bg.disconnect(); };
+      jukeboxNodes.add(bo);
+      bo.start(now); bo.stop(now + dur * 3.3);
+    }
+    step++;
+    if (step >= 64) stopJukebox();
+  };
+  playStep();
+  jukeboxTimer = setInterval(playStep, m.tempoMs);
+}

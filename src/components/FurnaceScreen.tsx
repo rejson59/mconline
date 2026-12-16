@@ -37,9 +37,11 @@ export default function FurnaceScreen({ game, icons, onChange }: { game: Game; i
   const litH = Math.round(FURNACE.lit.h * burn);
   const cookW = Math.round(FURNACE.burn.w * cook);
 
+  const title = f.kind === 'blast' ? 'Piec hutniczy' : f.kind === 'smoker' ? 'Wędzarka' : FURNACE.title;
+
   return (
     <>
-      <GuiWindow game={game} onChange={refresh} sprite={FURNACE.sprite} title={FURNACE.title} scale={scale} onClose={() => game.closeInventory()}>
+      <GuiWindow game={game} onChange={refresh} sprite={FURNACE.sprite} title={title} scale={scale} onClose={() => game.closeInventory()}>
         <GuiSlot slotArea="furnace" slotIndex={0}
           x={FURNACE.input.x}
           y={FURNACE.input.y}

@@ -38,10 +38,10 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'blaze' | 'wither_skeleton';
 
 export function isHostileMob(type: MobType): boolean {
-  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast';
+  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton';
 }
 
 /** Mieszkańcy i golemy nie znikają tak szybko, gdy gracz odejdzie od osady. */
@@ -255,6 +255,7 @@ export class Mob {
       skeleton: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8],
+      blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
     };
     const [w, h] = dims[type] ?? [0.9, 0.9];
     this.body = { pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), w, h, onGround: false, hitWall: false };
@@ -274,7 +275,8 @@ export class Mob {
                               : type === 'ghast' ? 10
                                 : type === 'horse' ? 26
                                   : type === 'cat' ? 10
-                                    : type === 'squid' ? 10 : 10;
+                                    : type === 'blaze' || type === 'wither_skeleton' ? 20
+                                      : type === 'squid' ? 10 : 10;
     this.profession = type === 'villager' ? professionFor(profession) : 0;
     if (type === 'villager') this.trade = createVillagerState(this.profession, 0);
     this.build();
@@ -965,6 +967,53 @@ export class Mob {
         const ang = (i / 8) * Math.PI * 2;
         this.addLeg(Math.cos(ang) * 0.2, 0.42, Math.sin(ang) * 0.2, 0.1, 0.46, 0.1, 0x162c54, this.legs);
       }
+    } else if (this.type === 'blaze') {
+      // Glowing golden Blaze head + spinning fiery Blaze Rods + dark smoke core
+      const head = new THREE.Group();
+      head.position.set(0, 1.45, 0);
+      const hm = box(0.5, 0.5, 0.5, 0xf2a61e, sharedMats);
+      const eyeL = box(0.12, 0.08, 0.03, 0xfff8a0, sharedMats); eyeL.position.set(-0.12, 0.04, 0.26);
+      const eyeR = box(0.12, 0.08, 0.03, 0xfff8a0, sharedMats); eyeR.position.set(0.12, 0.04, 0.26);
+      const brow = box(0.46, 0.08, 0.03, 0x8a3a0e, sharedMats); brow.position.set(0, 0.12, 0.26);
+      head.add(hm, eyeL, eyeR, brow);
+      g.add(head);
+      this.head = head;
+      this.meshes.push(hm, eyeL, eyeR, brow);
+      // 8 orbiting fiery rods stored in legs array for continuous spin animation
+      for (let i = 0; i < 8; i++) {
+        const tier = i < 4 ? 0 : 1;
+        const ang = ((i % 4) / 4) * Math.PI * 2;
+        const rad = tier === 0 ? 0.5 : 0.34;
+        const rodY = tier === 0 ? 1.15 : 0.65;
+        this.addLeg(Math.cos(ang) * rad, rodY, Math.sin(ang) * rad, 0.1, 0.48, 0.1, tier === 0 ? 0xffcc28 : 0xff8c18, this.legs);
+      }
+    } else if (this.type === 'wither_skeleton') {
+      // Tall 2.4-block charcoal Wither Skeleton wielding a dark stone broadsword
+      const bone = 0x26262a, dark = 0x16161a, eye = 0x9e9ea8;
+      const head = new THREE.Group();
+      head.position.set(0, 2.02, 0);
+      const hm = box(0.56, 0.56, 0.56, bone, sharedMats);
+      const eL = box(0.12, 0.09, 0.03, eye, sharedMats); eL.position.set(-0.14, 0.02, 0.29);
+      const eR = box(0.12, 0.09, 0.03, eye, sharedMats); eR.position.set(0.14, 0.02, 0.29);
+      const jaw = box(0.28, 0.08, 0.03, dark, sharedMats); jaw.position.set(0, -0.14, 0.29);
+      head.add(hm, eL, eR, jaw);
+      g.add(head);
+      this.head = head;
+      this.meshes.push(hm, eL, eR, jaw);
+      const torso = box(0.52, 0.84, 0.26, bone, sharedMats);
+      torso.position.set(0, 1.32, 0);
+      g.add(torso);
+      this.meshes.push(torso);
+      this.addLeg(-0.15, 0.9, 0, 0.14, 0.9, 0.14, bone, this.legs);
+      this.addLeg(0.15, 0.9, 0, 0.14, 0.9, 0.14, bone, this.legs);
+      this.addLeg(-0.36, 1.72, 0, 0.13, 0.84, 0.13, bone, this.arms);
+      this.addLeg(0.36, 1.72, 0, 0.13, 0.84, 0.13, bone, this.arms);
+      // Stone broadsword held in right arm
+      const sword = box(0.08, 0.92, 0.14, 0x76767e, sharedMats);
+      sword.position.set(0, -0.78, 0.34);
+      sword.rotation.x = Math.PI * 0.36;
+      this.arms[1]?.add(sword);
+      this.meshes.push(sword);
     }
     g.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
@@ -1478,10 +1527,10 @@ export class Mob {
       }
     }
 
-    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : 1.2;
+    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : 1.2;
     const dx = player.x - b.pos.x, dz = player.z - b.pos.z;
     const dist = Math.hypot(dx, dz);
-    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast';
+    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton';
 
     if (this.fuse > 0) {
       // Keep sensing during the fuse. A solid wall or a retreat must allow
@@ -1499,14 +1548,14 @@ export class Mob {
         this.deathTime = 0;
         this.group.scale.setScalar(1);
       }
-    } else if (hostile && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' ? 18 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' ? 24 : 8) && !peaceful) {
+    } else if (hostile && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
       this.yaw = Math.atan2(dx, dz);
-      if (this.type === 'skeleton' || this.type === 'ghast') {
+      if (this.type === 'skeleton' || this.type === 'ghast' || this.type === 'blaze') {
         // ranged: keep its distance and shoot when it has a clear line
-        const tooClose = dist < (this.type === 'ghast' ? 10 : 5.5);
+        const tooClose = dist < (this.type === 'ghast' ? 10 : this.type === 'blaze' ? 6 : 5.5);
         this.walking = dist > (this.type === 'ghast' ? 18 : 12) || tooClose;
         if (tooClose) this.yaw = Math.atan2(-dx, -dz);
-        if (dist < (this.type === 'ghast' ? 28 : 16) && this.attackCooldown <= 0 && this.hasLineOfSight(world, player.x, player.y + 0.9, player.z)) {
+        if (dist < (this.type === 'ghast' ? 28 : 18) && this.attackCooldown <= 0 && this.hasLineOfSight(world, player.x, player.y + 0.9, player.z)) {
           if (this.type === 'skeleton') {
             drawing = true;
             this.walking = false;
@@ -1519,7 +1568,7 @@ export class Mob {
               onShoot(this);
             }
           } else {
-            this.attackCooldown = 3 + Math.random() * 1.5;
+            this.attackCooldown = this.type === 'blaze' ? 2.2 + Math.random() : 3 + Math.random() * 1.5;
             onShoot(this);
           }
         }
@@ -1529,9 +1578,9 @@ export class Mob {
           this.attackCooldown = 1;
           onAttack(3, this);
         }
-        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime') && dist < 1.6 && Math.abs(player.y - b.pos.y) < 2.2 && this.attackCooldown <= 0) {
+        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton') && dist < 1.8 && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
           this.attackCooldown = this.type === 'enderman' ? 0.8 : 1;
-          onAttack(this.type === 'enderman' ? 6 : this.type === 'slime' ? 2 : 3, this);
+          onAttack(this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : 3, this);
           if (this.type === 'enderman' && Math.random() < 0.3) {
             // Reject an obstructed/unloaded destination, not the collision world.
             const before = b.pos.clone();
@@ -1561,10 +1610,22 @@ export class Mob {
       if (this.type === 'slime' && this.body.onGround && this.walking) {
         this.body.vel.y = 5 + Math.random() * 2;
       }
-      // ghast floating
-      if (this.type === 'ghast') {
+      // ghast & blaze floating
+      if (this.type === 'ghast' || this.type === 'blaze') {
         this.body.vel.y += (Math.sin(performance.now() * 0.001 + this.home.x) * 0.5 - this.body.vel.y) * dt * 2;
       }
+    }
+    if (this.type === 'blaze') {
+      // Continuously spin the 8 fiery Blaze Rods around the mob
+      const t = performance.now() * 0.004;
+      for (let i = 0; i < this.legs.length; i++) {
+        const tier = i < 4 ? 0 : 1;
+        const ang = ((i % 4) / 4) * Math.PI * 2 + (tier === 0 ? t : -t * 1.4);
+        const rad = tier === 0 ? 0.5 : 0.34;
+        this.legs[i].position.x = Math.cos(ang) * rad;
+        this.legs[i].position.z = Math.sin(ang) * rad;
+      }
+      if (!this.body.onGround) this.body.vel.y = Math.max(-0.8, this.body.vel.y);
     }
     // 2.21.1: owca co kilkanaście sekund opuszcza głowę i skubie trawę.
     // Ostrzyżona owca po wypasie odrasta – klocek trawy zamienia się w ziemię,

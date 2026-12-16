@@ -132,6 +132,10 @@ export function gateway(worldURL: string, serviceKey: string, request: typeof fe
           const dim = a.p_dim === 'n' || a.p_dim === 'e' ? a.p_dim : 'o';
           const lines = a.p_lines === null ? null : Array.isArray(a.p_lines) ? a.p_lines.slice(0, 4).map((l: unknown) => String(l ?? '').slice(0, 20)) : null;
           data = await rpc('mconline_sign_set', { p_world: b.world, p_dim: dim, p_x: Math.trunc(Number(a.p_x) || 0), p_y: Math.trunc(Number(a.p_y) || 0), p_z: Math.trunc(Number(a.p_z) || 0), p_lines: lines });
+        } else if (args.name === 'mconline_ender_chest') {
+          const op = a.p_op === 'set' ? 'set' : 'get';
+          const slots = op === 'set' && Array.isArray(a.p_slots) ? a.p_slots.slice(0, 27) : null;
+          data = await rpc('mconline_ender_chest', { p_account: identity.id, p_op: op, p_slots: slots });
         } else throw new Error('Niedozwolona operacja serwera.');
       } else throw new Error('Nieznana operacja.');
       return response({ data });

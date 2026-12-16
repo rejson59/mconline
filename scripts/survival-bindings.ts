@@ -162,6 +162,7 @@ for (const [native, project] of [
   ["iron", "IRON"],
   ["golden", "GOLD"],
   ["diamond", "DIAMOND"],
+  ["netherite", "NETHERITE"],
 ])
   for (const [kind, short] of [
     ["pickaxe", "PICK"],
@@ -240,6 +241,30 @@ Object.assign(names, {
   // 4.50: Ender Chest & Milk Bucket
   ender_chest: B.ENDER_CHEST,
   milk_bucket: I.MILK_BUCKET,
+  // 4.51: Transport, Redstone 2.0, Netherite/Beacon, Workstations, Combat 2.0 & Music
+  hopper: B.HOPPER,
+  repeater: B.REPEATER,
+  comparator: B.COMPARATOR,
+  ancient_debris: B.ANCIENT_DEBRIS,
+  smithing_table: B.SMITHING_TABLE,
+  beacon: B.BEACON,
+  blast_furnace: B.BLAST_FURNACE,
+  smoker: B.SMOKER,
+  stonecutter: B.STONECUTTER,
+  shulker_box: B.SHULKER_BOX,
+  jukebox: B.JUKEBOX,
+  minecart: I.MINECART,
+  elytra: I.ELYTRA,
+  firework_rocket: I.FIREWORK_ROCKET,
+  snowball: I.SNOWBALL,
+  egg: I.EGG,
+  netherite_scrap: I.NETHERITE_SCRAP,
+  netherite_ingot: I.NETHERITE_INGOT,
+  crossbow: I.CROSSBOW,
+  trident: I.TRIDENT,
+  music_disc_cat: I.MUSIC_DISC_CAT,
+  music_disc_blocks: I.MUSIC_DISC_STAL,
+  music_disc_pigstep: I.MUSIC_DISC_PIGSTEP,
 });
 for (const [prefix, native] of [
   ["OAK", "oak"],
@@ -298,7 +323,11 @@ for (const def of BLOCKS.filter(Boolean)) {
                             ? B.END_PORTAL_FRAME
                             : id === B.OBSERVER_ON
                               ? B.OBSERVER
-                              : id >= B.CROP0 && id <= B.CROP3
+                              : id === B.REPEATER_ON
+                                ? B.REPEATER
+                                : id === B.COMPARATOR_ON
+                                  ? B.COMPARATOR
+                                  : id >= B.CROP0 && id <= B.CROP3
                               ? B.CROP0
                               : id >= B.WATER_FLOW_1 && id <= B.WATER_FALL
                                 ? B.WATER

@@ -120,9 +120,16 @@ export const I = {
   IRON_NUGGET:605, GOLD_NUGGET:606, COPPER:607, AMETHYST:608, BRICK_ITEM:609, CLAY_BALL:610,
   RED_DYE:611, YELLOW_DYE:612, GREEN_DYE:613, BLUE_DYE:614, BLACK_DYE:615,
   EYE_OF_ENDER: 616, SADDLE: 617, MILK_BUCKET: 618,
+  // 4.51: Transport, Throwables, Netherite, Combat 2.0 & Music Discs
+  MINECART: 619, ELYTRA: 620, FIREWORK_ROCKET: 621, SNOWBALL: 622, EGG: 623,
+  NETHERITE_SCRAP: 624, NETHERITE_INGOT: 625,
+  NETHERITE_PICK: 626, NETHERITE_AXE: 627, NETHERITE_SHOVEL: 628, NETHERITE_SWORD: 629, NETHERITE_HOE: 630,
+  NETHERITE_HELM: 631, NETHERITE_CHEST: 632, NETHERITE_LEGS: 633, NETHERITE_BOOTS: 634,
+  CROSSBOW: 635, TRIDENT: 636,
+  MUSIC_DISC_CAT: 637, MUSIC_DISC_STAL: 638, MUSIC_DISC_PIGSTEP: 639,
 } as const;
 
-export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass';
+export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident';
 
 /** 2.4: effect a potion applies when drunk ('none' = base awkward brew). */
 export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption';
@@ -134,7 +141,7 @@ export interface ItemDef {
   keys: string[];
   kind: 'material' | 'tool' | 'food' | 'bucket' | 'armor' | 'potion';
   tool?: ToolKind;
-  tier?: 1 | 2 | 3 | 4;
+  tier?: 1 | 2 | 3 | 4 | 5;
   material?: 'gold';
   miningSpeed?: number;
   durability?: number;
@@ -151,15 +158,15 @@ export interface ItemDef {
   stack?: number;
 }
 
-/** 2.21: trwałość 1:1 z wanilią – drewno 59, kamień 131, żelazo 250, diament 1561. */
-const DUR = [0, 59, 131, 250, 1561];
+/** 2.21: trwałość 1:1 z wanilią – drewno 59, kamień 131, żelazo 250, diament 1561, netheryt 2031. */
+const DUR = [0, 59, 131, 250, 1561, 2031];
 
 function tool(
   id: number,
   name: string,
   keys: string[],
   kind: ToolKind,
-  tier: 1 | 2 | 3 | 4,
+  tier: 1 | 2 | 3 | 4 | 5,
   color: string
 ): ItemDef {
   return { id, name, keys, kind: 'tool', tool: kind, tier, durability: DUR[tier], color };
@@ -297,6 +304,11 @@ const ARMOR_TIERS: {
     points: [3, 8, 6, 3], durability: [363, 528, 495, 429], toughness: 2,
     names: ['Diamentowy kaptur', 'Diamentowy napierśnik', 'Diamentowe nogawice', 'Diamentowe buty'],
   },
+  {
+    prefix: 'netherytowy', keys: ['netherytowy', 'netherite'], color: '#4d4449',
+    points: [3, 8, 6, 3], durability: [407, 592, 555, 481], toughness: 3,
+    names: ['Netherytowy hełm', 'Netherytowy napierśnik', 'Netherytowe nogawice', 'Netherytowe buty'],
+  },
 ];
 
 const SLOT_KEYS = [
@@ -309,7 +321,7 @@ const SLOT_ORDER: (0 | 1 | 2 | 3)[] = [0, 1, 2, 3];
 
 const armorItems: ItemDef[] = [];
 ARMOR_TIERS.forEach((tier, ti) => {
-  const baseId = [I.LEATHER_HELMET, I.IRON_HELMET, I.GOLD_HELMET, I.DIAMOND_HELMET][ti];
+  const baseId = [I.LEATHER_HELMET, I.IRON_HELMET, I.GOLD_HELMET, I.DIAMOND_HELMET, I.NETHERITE_HELM][ti];
   SLOT_ORDER.forEach((slot, si) => {
     const id = baseId + si;
     const en = SLOT_KEYS[si][1];
@@ -328,10 +340,27 @@ for(const [id,name,alias,kind] of [
   [I.GOLD_PICK,'Złoty kilof','golden_pickaxe','pick'],[I.GOLD_AXE,'Złota siekiera','golden_axe','axe'],
   [I.GOLD_SHOVEL,'Złota łopata','golden_shovel','shovel'],[I.GOLD_SWORD,'Złoty miecz','golden_sword','sword'],[I.GOLD_HOE,'Złota motyka','golden_hoe','hoe'],
 ] as const) ITEM_LIST.push({...tool(id,name,[alias,name.toLocaleLowerCase('pl').replace(/ /g,'_')],kind,1,'#f6d34a'),material:'gold',miningSpeed:12,durability:32});
+for(const [id,name,alias,kind] of [
+  [I.NETHERITE_PICK,'Netherytowy kilof','netherite_pickaxe','pick'],[I.NETHERITE_AXE,'Netherytowa siekiera','netherite_axe','axe'],
+  [I.NETHERITE_SHOVEL,'Netherytowa łopata','netherite_shovel','shovel'],[I.NETHERITE_SWORD,'Netherytowy miecz','netherite_sword','sword'],[I.NETHERITE_HOE,'Netherytowa motyka','netherite_hoe','hoe'],
+] as const) ITEM_LIST.push(tool(id,name,[alias,name.toLocaleLowerCase('pl').replace(/ /g,'_')],kind,5,'#4d4449'));
 for(const [id,name,alias] of [
   [I.IRON_NUGGET,'Bryłka żelaza','iron_nugget'],[I.GOLD_NUGGET,'Bryłka złota','gold_nugget'],[I.COPPER,'Sztabka miedzi','copper_ingot'],[I.AMETHYST,'Odłamek ametystu','amethyst_shard'],
   [I.BRICK_ITEM,'Cegła','brick'],[I.CLAY_BALL,'Kulka gliny','clay_ball'],[I.RED_DYE,'Czerwony barwnik','red_dye'],[I.YELLOW_DYE,'Żółty barwnik','yellow_dye'],[I.GREEN_DYE,'Zielony barwnik','green_dye'],[I.BLUE_DYE,'Niebieski barwnik','blue_dye'],[I.BLACK_DYE,'Czarny barwnik','black_dye'],
-] as const) ITEM_LIST.push({id,name,keys:[alias,name.toLocaleLowerCase('pl').replace(/ /g,'_')],kind:'material',color:'#cfb389'});
+  [I.NETHERITE_SCRAP,'Odłamek netherytu','netherite_scrap'],[I.NETHERITE_INGOT,'Sztabka netherytu','netherite_ingot'],
+] as const) ITEM_LIST.push({id,name,keys:[alias,name.toLocaleLowerCase('pl').replace(/ /g,'_')],kind:'material',color:id===I.NETHERITE_SCRAP||id===I.NETHERITE_INGOT?'#4d4449':'#cfb389'});
+ITEM_LIST.push(
+  { id: I.MINECART, name: 'Wagonik', keys: ['wagonik', 'minecart'], kind: 'material', stack: 1, color: '#9a9ea4' },
+  { id: I.ELYTRA, name: 'Elytry', keys: ['elytry', 'elytra'], kind: 'armor', durability: 432, armor: { slot: 1, points: 0, toughness: 0 }, color: '#8a8698' },
+  { id: I.FIREWORK_ROCKET, name: 'Fajerwerk', keys: ['fajerwerk', 'firework', 'firework_rocket'], kind: 'material', stack: 64, color: '#e64234' },
+  { id: I.SNOWBALL, name: 'Śnieżka', keys: ['sniezka', 'snowball'], kind: 'material', stack: 16, color: '#eef7ff' },
+  { id: I.EGG, name: 'Jajko', keys: ['jajko', 'egg'], kind: 'material', stack: 16, color: '#e8d7b2' },
+  { id: I.CROSSBOW, name: 'Kusza', keys: ['kusza', 'crossbow'], kind: 'tool', tool: 'crossbow', durability: 465, stack: 1, color: '#8a6238' },
+  { id: I.TRIDENT, name: 'Trójząb', keys: ['trojzab', 'trident'], kind: 'tool', tool: 'trident', durability: 250, stack: 1, color: '#3eb8a8' },
+  { id: I.MUSIC_DISC_CAT, name: 'Płyta: Cat', keys: ['plyta_cat', 'music_disc_cat', 'cat'], kind: 'material', stack: 1, color: '#45d05a' },
+  { id: I.MUSIC_DISC_STAL, name: 'Płyta: Blocks', keys: ['plyta_blocks', 'music_disc_blocks', 'blocks'], kind: 'material', stack: 1, color: '#e6683a' },
+  { id: I.MUSIC_DISC_PIGSTEP, name: 'Płyta: Pigstep', keys: ['plyta_pigstep', 'music_disc_pigstep', 'pigstep'], kind: 'material', stack: 1, color: '#e0a630' },
+);
 ITEM_LIST.push(...armorItems);
 
 export const ITEMS: (ItemDef | undefined)[] = [];
@@ -377,6 +406,7 @@ export function displayName(id: number): string {
 }
 
 export function stackLimit(id: number): number {
+  if (id === B.SHULKER_BOX) return 1;
   const it = ITEMS[id];
   if (!it) return 64;
   if (it.stack) return it.stack;
@@ -429,9 +459,9 @@ export function pickTier(toolId: number): number {
   return tool?.tool === 'pick' ? tool.tier ?? 1 : 0;
 }
 
-/** Required pick tier: 0 = no pick requirement. 1 wood, 2 stone, 3 iron, 4 diamond. */
+/** Required pick tier: 0 = no pick requirement. 1 wood, 2 stone, 3 iron, 4 diamond, 5 netherite. */
 export function requiredPickTier(blockId: number): number {
-  if (blockId === B.OBSIDIAN || blockId === B.CRYING_OBSIDIAN) return 4;
+  if (blockId === B.OBSIDIAN || blockId === B.CRYING_OBSIDIAN || blockId === B.ANCIENT_DEBRIS) return 4;
   // 2.21: wanilia – diament i szmaragd wymagają żelaza, złoto też,
   // czerwony kamień żelaza, a kwarc wystarczy drewniany kilof.
   if (blockId === B.DIAMOND_ORE || blockId === B.EMERALD_ORE) return 3;
@@ -504,13 +534,14 @@ export function miningDurabilityCost(blockId: number, toolId: number): number {
 export function attackDamage(toolId: number, sprinting: boolean, sharp = 0): number {
   const tool = ITEMS[toolId];
   const tier = tool?.tier ?? 1;
-  // 2.21: obrażenia 1:1 z wanilią – pięść 1, miecze 4–7, topory 7–9,
-  // kilofy 2–5, łopaty 2,5–5,5, motyki i pozostałe narzędzia 1.
+  // 2.21/4.51: obrażenia 1:1 z wanilią – pięść 1, miecze 4–8, topory 7–10,
+  // kilofy 2–6, łopaty 2,5–6,5, trójząb 9, motyki i pozostałe narzędzia 1.
   let d = 1;
-  if (tool?.tool === 'sword') d = [0, 4, 5, 6, 7][tier];
-  else if (tool?.tool === 'axe') d = [0, 7, 9, 9, 9][tier];
-  else if (tool?.tool === 'pick') d = [0, 2, 3, 4, 5][tier];
-  else if (tool?.tool === 'shovel') d = [0, 2.5, 3.5, 4.5, 5.5][tier];
+  if (tool?.tool === 'sword') d = [0, 4, 5, 6, 7, 8][tier] ?? 4;
+  else if (tool?.tool === 'axe') d = [0, 7, 9, 9, 9, 10][tier] ?? 7;
+  else if (tool?.tool === 'pick') d = [0, 2, 3, 4, 5, 6][tier] ?? 2;
+  else if (tool?.tool === 'shovel') d = [0, 2.5, 3.5, 4.5, 5.5, 6.5][tier] ?? 2.5;
+  else if (tool?.tool === 'trident') d = 9;
   if (sharp > 0) d += sharp * 0.5 + 0.5;
   if (sprinting) d += 2;
   return d;
@@ -625,6 +656,8 @@ export function smeltResult(id: number): number | null {
     case B.GOLD_ORE:
     case I.RAW_GOLD:
       return I.GOLD;
+    case B.ANCIENT_DEBRIS:
+      return I.NETHERITE_SCRAP;
     case B.SAND:
       return B.GLASS;
     case B.COBBLE:
@@ -653,6 +686,34 @@ export function smeltResult(id: number): number | null {
       return I.COOKED_SALMON;
     default:
       return null;
+  }
+}
+
+export function isOreSmeltable(id: number): boolean {
+  return id === B.IRON_ORE || id === I.RAW_IRON || id === B.GOLD_ORE || id === I.RAW_GOLD || id === B.COAL_ORE || id === B.QUARTZ_ORE || id === B.ANCIENT_DEBRIS;
+}
+
+export function isFoodSmeltable(id: number): boolean {
+  return id === I.RAW_PORK || id === I.RAW_BEEF || id === I.RAW_CHICKEN || id === I.RAW_FISH || id === I.RAW_SALMON;
+}
+
+export function isMusicDisc(id: number): boolean {
+  return id === I.MUSIC_DISC_CAT || id === I.MUSIC_DISC_STAL || id === I.MUSIC_DISC_PIGSTEP;
+}
+
+/** Diamond tool/armor -> Netherite upgrade target at the Smithing Table. */
+export function netheriteUpgradeFor(id: number): number | null {
+  switch (id) {
+    case I.DIAMOND_PICK: return I.NETHERITE_PICK;
+    case I.DIAMOND_AXE: return I.NETHERITE_AXE;
+    case I.DIAMOND_SHOVEL: return I.NETHERITE_SHOVEL;
+    case I.DIAMOND_SWORD: return I.NETHERITE_SWORD;
+    case I.DIAMOND_HOE: return I.NETHERITE_HOE;
+    case I.DIAMOND_HELMET: return I.NETHERITE_HELM;
+    case I.DIAMOND_CHEST: return I.NETHERITE_CHEST;
+    case I.DIAMOND_LEGS: return I.NETHERITE_LEGS;
+    case I.DIAMOND_BOOTS: return I.NETHERITE_BOOTS;
+    default: return null;
   }
 }
 

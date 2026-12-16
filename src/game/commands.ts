@@ -43,6 +43,7 @@ export const COMMAND_CATEGORIES: { id: CommandCategory; label: string; icon: str
 export const COMMANDS: CommandInfo[] = [
   { name: 'kopie', aliases: ['backups'], usage: 'kopie', description: 'Pobiera zachowane kopie rozbieżnego postępu. Nie zmienia ekwipunku.', example: '/kopie', category: 'pomoc', keywords: ['zapis', 'odzyskiwanie', 'ekwipunek'] },
   { name: 'dzialka', aliases: ['działka', 'plot'], usage: 'dzialka <menu|tp|info|lista|zajmij|nazwa|dodaj|usun|zwolnij>', description: 'Chronione działki (lub klawisz P dla GUI): zajmowanie, teleportacja, nazwy działek i uprawnienia dla innych graczy.', example: '/dzialka tp', category: 'świat', keywords: ['ochrona', 'teren', 'claim', 'trust', 'uprawnienia', 'nazwa', 'gui', 'tp', 'teleport'] },
+  { name: 'handel', aliases: ['trade', 'wymiana'], usage: 'handel <nick|akceptuj|odrzuc|anuluj>', description: 'Bezpieczna wymiana przedmiotów z innym graczem online (trzymaj przedmiot w ręce).', example: '/handel Steve', category: 'gracz', keywords: ['trade', 'wymiana', 'sklep', 'p2p', 'gracz'] },
   {
     name: 'gamemode',
     aliases: ['gm'],
@@ -365,6 +366,15 @@ export function suggestCommandArgs(text: string, playerNames: readonly string[] 
   }
   if ((cmd.name === 'tpa' || cmd.name === 'tp' || cmd.name === 'msg') && argIdx === 1 && playerNames.length) {
     return matchList(playerNames.map((n) => [n, 'gracz online'] as [string, string]), cmd.name === 'msg');
+  }
+  if (cmd.name === 'handel' && argIdx === 1) {
+    const subs: [string, string][] = [
+      ['akceptuj', 'zaakceptuj otrzymaną ofertę wymiany'],
+      ['odrzuc', 'odrzuć otrzymaną ofertę wymiany'],
+      ['anuluj', 'anuluj wysłaną ofertę i odbierz przedmiot'],
+      ...playerNames.map((n) => [n, 'zaproponuj wymianę graczowi'] as [string, string]),
+    ];
+    return matchList(subs);
   }
   return [];
 }

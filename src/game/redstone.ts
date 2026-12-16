@@ -13,6 +13,8 @@ export interface RedstoneHooks {
   pistonDirs?: Map<string, [number, number, number]>;
   /** Dynamic redstone power sources (`"x,y,z"` keys for active Target Blocks, Detector Rails, etc.). */
   activeSources?: Set<string>;
+  /** Comparator hook: returns 0..15 fill level for a container block at `(x, y, z)`. */
+  getContainerFill?: (x: number, y: number, z: number) => number;
   /** Called when redstone power ignites a TNT block. */
   onIgniteTnt?: (x: number, y: number, z: number) => void;
   /** Called on rising redstone edge for a Dispenser. */
@@ -39,7 +41,8 @@ const HORIZ: [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 const IMMOVABLE = new Set<number>([
   B.BEDROCK, B.OBSIDIAN, B.CRYING_OBSIDIAN, B.PISTON_HEAD,
-  B.CHEST, B.LOOT_CHEST, B.ENDER_CHEST, B.FURNACE, B.FURNACE_ON, B.ENCHANT, B.ANVIL,
+  B.CHEST, B.LOOT_CHEST, B.ENDER_CHEST, B.SHULKER_BOX, B.FURNACE, B.FURNACE_ON, B.BLAST_FURNACE, B.SMOKER,
+  B.HOPPER, B.BEACON, B.JUKEBOX, B.ENCHANT, B.ANVIL,
   B.END_PORTAL_FRAME, B.END_PORTAL_FRAME_EYE, B.END_PORTAL, B.NETHER_PORTAL,
 ]);
 
@@ -264,6 +267,20 @@ export function tickRedstone(world: WorldLike, changed: Set<string>, hooks?: Red
       if (!isBlockPowered(world, x, y - 1, z, sources) && !isRedstoneSource(below)) {
         setAndNotify(world, x, y, z, B.REDSTONE_TORCH, hooks);
       }
+    } else if (id === B.REPEATER || id === B.REPEATER_ON) {
+      const powered = isBlockPowered(world, x, y, z, sources);
+      const next = powered ? B.REPEATER_ON : B.REPEATER;
+      if (id !== next) setAndNotify(world, x, y, z, next, hooks);
+    } else if (id === B.COMPARATOR || id === B.COMPARATOR_ON) {
+      let fill = 0;
+      if (hooks?.getContainerFill) {
+        for (const [dx, dz] of HORIZ) {
+          fill = Math.max(fill, hooks.getContainerFill(x + dx, y, z + dz));
+        }
+      }
+      const powered = fill > 0 || isBlockPowered(world, x, y, z, sources);
+      const next = powered ? B.COMPARATOR_ON : B.COMPARATOR;
+      if (id !== next) setAndNotify(world, x, y, z, next, hooks);
     } else if (id === B.PISTON || id === B.STICKY_PISTON) {
       const dir: [number, number, number] = hooks?.pistonDirs?.get(key) ?? [0, 1, 0];
       if (isBlockPowered(world, x, y, z, sources)) extendPiston(world, x, y, z, dir, hooks);
@@ -362,6 +379,27 @@ export function pressButton(world: WorldLike, x: number, y: number, z: number): 
     return true;
   }
   return false;
+}
+
+const BEACON_BASE_BLOCKS = new Set<number>([B.IRON_BLOCK, B.GOLD_BLOCK, B.DIAMOND_BLOCK, B.EMERALD_BLOCK]);
+
+/** Returns valid Beacon pyramid tier (0..4) underneath `(x, y, z)` when the beacon has clear sky. */
+export function beaconPyramidTier(world: WorldLike, x: number, y: number, z: number): number {
+  if (world.peekBlock(x, y, z) !== B.BEACON) return 0;
+  let tier = 0;
+  for (let level = 1; level <= 4; level++) {
+    const py = y - level;
+    if (py < 1) break;
+    let valid = true;
+    for (let dx = -level; dx <= level && valid; dx++) {
+      for (let dz = -level; dz <= level && valid; dz++) {
+        if (!BEACON_BASE_BLOCKS.has(world.peekBlock(x + dx, py, z + dz))) valid = false;
+      }
+    }
+    if (!valid) break;
+    tier = level;
+  }
+  return tier;
 }
 
 /** Compatibility helper for existing 4×5 clicked-frame callers. The item uses the exact adjacent ignition cell below. */

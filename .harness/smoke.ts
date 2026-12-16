@@ -3213,9 +3213,9 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 
 section('2.8/2.8.1: wersja wydania');
 {
-  // 4.50: bloki użytkowe, redstone, żywa farma i trwałe tabliczki.
-  check('release label is the current line', GAME_VERSION === '4.50.0', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Bloki użytkowe, redstone i żywa farma', GAME_RELEASE_NAME);
+  // 4.51: Transport, Redstone 2.0, Netherite/Beacon, Workstations, Combat 2.0 & Music.
+  check('release label is the current line', GAME_VERSION === '4.51.0', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Transport, Redstone 2.0, Netheryt i Muzyka', GAME_RELEASE_NAME);
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
   check('2.32 highlights mention potato performance', RELEASE_HIGHLIGHTS.some((h) => /ziemniak|ZOMBIES/i.test(h.title)));
@@ -10497,6 +10497,77 @@ section('4.49: Java parity roadmap (F1/F2/F3/F5, signs, thunder, redstone, mount
   // 5. /dzialka tp autocomplete
   const plotTpSugs = suggestCommandArgs('/dzialka t', []);
   check('/dzialka suggests tp subcommand', plotTpSugs.some((s) => s.label === 'tp'));
+}
+
+section('4.51: Transport, Redstone 2.0, Netheryt, Stacje robocze, Walka 2.0 i Muzyka');
+{
+  const { isStorageBlock, isFurnaceBlock, isRedstoneSource } = await import('../src/game/blocks');
+  const { tickRedstone, beaconPyramidTier, isPoweredRailActive } = await import('../src/game/redstone');
+  const { smeltResult, attackDamage, stackLimit, isMusicDisc, netheriteUpgradeFor } = await import('../src/game/items');
+  const { emptyFurnace, tickFurnace, furnaceSmeltFor } = await import('../src/game/furnace');
+  const { stonecutterOptionsFor, smithingPreview } = await import('../src/game/stonecutter');
+  const { spawnMinecart, stepMinecart } = await import('../src/game/minecart');
+  const { Mob, isHostileMob } = await import('../src/game/mobs');
+  const { suggestCommandArgs } = await import('../src/game/commands');
+  const { armorSlotOf } = await import('../src/game/armor');
+
+  // 1. Transport & Mobility: Minecart stepping on Powered Rail, Elytra chest slot, Firework/Snowball/Egg
+  const rw = new World(451, true, false);
+  const ry = FLAT_H + 1;
+  for (let rz = 2; rz <= 6; rz++) rw.setBlock(4, ry, rz, B.POWERED_RAIL);
+  rw.setBlock(5, ry, 4, B.REDSTONE_BLOCK);
+  const cart = spawnMinecart(4.5, ry + 0.06, 4.5);
+  cart.ridden = true;
+  stepMinecart(cart, rw, 0.25, 1, 0);
+  check('minecart accelerates on powered rail', Math.hypot(cart.vx, cart.vz) > 1);
+  eq('elytra fits chestplate armor slot (1)', armorSlotOf(I.ELYTRA), 1);
+  check('mobility items registered (minecart, elytra, firework, snowball, egg)',
+    Boolean(ITEMS[I.MINECART] && ITEMS[I.ELYTRA] && ITEMS[I.FIREWORK_ROCKET] && ITEMS[I.SNOWBALL] && ITEMS[I.EGG]));
+
+  // 2. Redstone 2.0: Hopper storage, Repeater & Comparator state transitions
+  check('hopper & shulker box are registered storage containers', isStorageBlock(B.HOPPER) && isStorageBlock(B.SHULKER_BOX));
+  check('active repeater & comparator emit redstone power', isRedstoneSource(B.REPEATER_ON) && isRedstoneSource(B.COMPARATOR_ON));
+  rw.setBlock(10, 20, 10, B.REPEATER);
+  rw.setBlock(11, 20, 10, B.REDSTONE_BLOCK);
+  tickRedstone(rw, new Set(['10,20,10', '11,20,10']));
+  eq('repeater activates when powered', rw.peekBlock(10, 20, 10), B.REPEATER_ON);
+  rw.setBlock(14, 20, 10, B.COMPARATOR);
+  rw.setBlock(15, 20, 10, B.CHEST);
+  tickRedstone(rw, new Set(['14,20,10', '15,20,10']), { getContainerFill: (cx, cy, cz) => (cx === 15 && cy === 20 && cz === 10 ? 0.5 : 0) });
+  eq('comparator activates next to non-empty container', rw.peekBlock(14, 20, 10), B.COMPARATOR_ON);
+
+  // 3. Nether Expansion & Endgame: Ancient Debris -> Netherite Scrap -> Smithing Table + Beacon Pyramid + Blaze & Wither Skeleton
+  eq('ancient debris smelts into netherite scrap', smeltResult(B.ANCIENT_DEBRIS), I.NETHERITE_SCRAP);
+  eq('diamond pickaxe upgrades to netherite pickaxe', netheriteUpgradeFor(I.DIAMOND_PICK), I.NETHERITE_PICK);
+  const upgraded = smithingPreview({ id: I.DIAMOND_SWORD, count: 1, ench: { sharpness: 4 }, name: 'Excalibur' }, { id: I.NETHERITE_INGOT, count: 1 });
+  check('smithing table preserves enchantments and custom name on netherite upgrade',
+    upgraded?.id === I.NETHERITE_SWORD && upgraded.ench?.sharpness === 4 && upgraded.name === 'Excalibur');
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) rw.setBlock(20 + dx, 20, 20 + dz, B.IRON_BLOCK);
+  rw.setBlock(20, 21, 20, B.BEACON);
+  eq('3x3 iron pyramid activates tier-1 beacon', beaconPyramidTier(rw, 20, 21, 20), 1);
+  const blaze = new Mob('blaze', 0, 70, 0);
+  const ws = new Mob('wither_skeleton', 0, 70, 0);
+  check('blaze and wither skeleton instantiate as hostile mobs with 20 HP',
+    isHostileMob('blaze') && isHostileMob('wither_skeleton') && blaze.health === 20 && ws.health === 20);
+
+  // 4. Workstations & SMP QoL: Blast Furnace, Smoker, Stonecutter, Shulker Box, /handel
+  check('blast furnace & smoker recognized by isFurnaceBlock', isFurnaceBlock(B.BLAST_FURNACE) && isFurnaceBlock(B.SMOKER));
+  eq('blast furnace accepts ore and rejects food', furnaceSmeltFor(B.IRON_ORE, 'blast') === I.IRON && furnaceSmeltFor(I.RAW_BEEF, 'blast') === null, true);
+  eq('smoker accepts food and rejects ore', furnaceSmeltFor(I.RAW_BEEF, 'smoker') === I.COOKED_BEEF && furnaceSmeltFor(B.IRON_ORE, 'smoker') === null, true);
+  const bf = emptyFurnace(0, 0, 0, 'blast');
+  bf.input = { id: B.IRON_ORE, count: 1 };
+  bf.fuel = { id: I.COAL, count: 1 };
+  tickFurnace(bf, 5.1);
+  eq('blast furnace finishes smelting in ~5s (2x speed)', bf.output?.id, I.IRON);
+  check('stonecutter offers slab & stair cuts for stone', stonecutterOptionsFor(B.STONE).length >= 3);
+  eq('shulker box stack limit is 1', stackLimit(B.SHULKER_BOX), 1);
+  const tradeSugs = suggestCommandArgs('/handel a', ['Alex']);
+  check('/handel suggests akceptuj and online players', tradeSugs.some((s) => s.label === 'akceptuj') && tradeSugs.some((s) => s.label === 'Alex'));
+
+  // 5. Combat 2.0 & Music: Crossbow, Trident, Jukebox & 3 Music Discs
+  check('crossbow & trident registered with authentic damage', ITEMS[I.CROSSBOW]?.tool === 'crossbow' && attackDamage(I.TRIDENT) === 9);
+  check('all 3 music discs identified by isMusicDisc',
+    isMusicDisc(I.MUSIC_DISC_CAT) && isMusicDisc(I.MUSIC_DISC_STAL) && isMusicDisc(I.MUSIC_DISC_PIGSTEP) && !isMusicDisc(I.APPLE));
 }
 
 // =================================================================== report

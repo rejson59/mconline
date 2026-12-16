@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.50.0';
-export const GAME_RELEASE_NAME = 'Bloki użytkowe, redstone i żywa farma';
+export const GAME_VERSION = '4.51.0';
+export const GAME_RELEASE_NAME = 'Transport, Redstone 2.0, Netheryt i Muzyka';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
