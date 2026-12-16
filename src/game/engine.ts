@@ -73,7 +73,7 @@ const HELD_LIGHT_ITEMS: ReadonlySet<number> = new Set<number>([
 ]);
 
 /** Mobs that attack the player – used for the night/cave spawn cap. */
-const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton']);
+const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton', 'pillager', 'ravager']);
 import { Inventory, RECIPES, mergeable, copyStack, type Stack } from './inventory';
 import { arraySlots, quickMove, swapSlots, collectStacks, distributeCursor, slotLimit, type StackSlot, type SlotArea, type SlotAction } from './inventoryNavigation';
 import { COMMANDS, commandByName, searchCommands } from './commands';
@@ -134,7 +134,8 @@ import {
   type TradeOffer,
   type VillagerState,
 } from './trading';
-import { villageSpawnSpots } from './village';
+import { villageSpawnSpots, type Village } from './village';
+import { raidWaves, raidWaveComp, ringPoint, wavePoints } from './raid';
 import { isVillageMob } from './mobs';
 import { PlotSignSystem } from './plotSigns';
 import { PLOT_SIZE, plotDisplayTitle, plotHasMember } from './plots';
@@ -394,6 +395,8 @@ const EFFECT_META: Record<Exclude<PotionEffectId, 'none'>, { icon: string; name:
   absorption: { icon: '♥', name: 'Absorpcja' },
   wither: { icon: '☠', name: 'Zaraza' },
   hunger: { icon: '🍖', name: 'Głód' },
+  bad_omen: { icon: '👹', name: 'Zły Omen' },
+  hero: { icon: '🏆', name: 'Bohater Wioski' },
 };
 
 /** Polskie nazwy mobów – używane w podpowiedzi pod celownikiem. */
@@ -418,6 +421,8 @@ export const MOB_NAMES: Record<MobType, string> = {
   dolphin: 'Delfin',
   blaze: 'Płomyk',
   wither_skeleton: 'Witherowy szkielet',
+  pillager: 'Najeźdźca',
+  ravager: 'Ravager',
 };
 
 /** A sand/gravel block tumbling down until it lands. */
@@ -1099,6 +1104,19 @@ export class Game {
   /** 4.52.1: łódki – jak wagoniki, ale pływają i sterują wiosłami (W/S + A/D). */
   private boats: BoatEntity[] = [];
   private ridingBoat: BoatEntity | null = null;
+  /** 4.52.2: patrole i oblężenia wioski (1.14 – Najeźdźcy). */
+  private patrolTimer = 45;
+  private patrol: Mob[] = [];
+  private raid: {
+    key: string;
+    x: number;
+    z: number;
+    radius: number;
+    wave: number;
+    total: number;
+    alive: Mob[];
+    timer: number;
+  } | null = null;
   private gliding = false;
   private glideSpaceWasDown = false;
   private thrownProjectiles: ThrownProjectile[] = [];
@@ -5489,12 +5507,14 @@ export class Game {
           cat: 'cat', kot: 'cat',
           squid: 'squid', kalamarnica: 'squid', kałamarnica: 'squid',
           dolphin: 'dolphin', delfin: 'dolphin',
+          pillager: 'pillager', najeźdzca: 'pillager', najezdzca: 'pillager',
+          ravager: 'ravager',
           blaze: 'blaze', plomyk: 'blaze', 'płomyk': 'blaze',
           wither_skeleton: 'wither_skeleton', wither: 'wither_skeleton', mroczny_szkielet: 'wither_skeleton',
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast, blaze, wither_skeleton');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast, blaze, wither_skeleton');
           break;
         }
         const d = this.lookDir();
@@ -6267,6 +6287,124 @@ export class Game {
     this.spawnDrop(I.BOAT, 1, boat.x, boat.y + 0.4, boat.z);
     Sfx.playBreak('wood', boat.x + 0.5, boat.y + 0.5, boat.z + 0.5);
     this.swingT = 0;
+  }
+
+  // ---------------------------------------------------------------- raids (4.52.2)
+  /** Co klatkę: trwa oblężenie, odliczany patrol albo Zły Omen wchodzący do wioski. */
+  private updateRaids(dt: number) {
+    if (this.ui === 'dead') {
+      if (this.raid) this.endRaid('Oblężenie przerwane – padłeś w obronie wioski.');
+      return;
+    }
+    if (this.raid) {
+      this.tickRaid(dt);
+      return;
+    }
+    this.patrolTimer -= dt;
+    if (this.patrolTimer <= 0) {
+      this.patrolTimer = 90 + Math.random() * 90;
+      this.trySpawnPatrol();
+    }
+    // Zły Omen: wejście do wioski zużywa efekt i uruchamia oblężenie.
+    if (this.effects.has('bad_omen') && !this.isInNether && !this.isInEnd) {
+      const v = this.world.villageAt(Math.floor(this.body.pos.x), Math.floor(this.body.pos.z));
+      if (v) this.startRaid(v);
+    }
+  }
+
+  /** Poziom Złego Omenu (I–V) wyznacza liczbę fal oblężenia (3–5). */
+  private startRaid(v: Village) {
+    const amplifier = this.effectLevels.get('bad_omen') ?? 0;
+    this.effects.delete('bad_omen');
+    this.effectLevels.delete('bad_omen');
+    this.effectHidden.delete('bad_omen');
+    const total = raidWaves(amplifier);
+    this.raid = { key: v.key, x: v.x, z: v.z, radius: v.radius, wave: 0, total, alive: [], timer: 0 };
+    this.spawnRaidWave();
+    this.emitHud();
+  }
+
+  /** Jedna fala: najeźdźcy z kuszą, od drugiej fali też ravager, kapitan na końcu. */
+  private spawnRaidWave() {
+    const raid = this.raid;
+    if (!raid) return;
+    raid.wave++;
+    const comp = raidWaveComp(raid.wave, raid.total);
+    const points = wavePoints(raid.x, raid.z, comp.pillagers + comp.ravagers, raid.radius + 8);
+    let captainPlaced = false;
+    let spawned = 0;
+    for (let i = 0; i < points.length; i++) {
+      const pt = points[i];
+      if (!this.world.hasChunk(Math.floor(pt.x / CS), Math.floor(pt.z / CS))) continue;
+      const info = this.world.surface(Math.floor(pt.x), Math.floor(pt.z));
+      if (info.h < SEA) continue; // wyłącznie suchy ląd (h < SEA = pod wodą)
+      const isRavager = i >= comp.pillagers;
+      const m = this.spawnMob(isRavager ? 'ravager' : 'pillager', pt.x + 0.5, info.h + 1, pt.z + 0.5);
+      if (!m) continue;
+      if (!isRavager && comp.captain && !captainPlaced) {
+        m.installCaptainBanner();
+        captainPlaced = true;
+      }
+      raid.alive.push(m);
+      spawned++;
+    }
+    if (!spawned) {
+      // Chunki wioski jeszcze się ładują – powtórz tę samą falę za chwilę.
+      raid.wave--;
+      raid.timer = 3;
+      return;
+    }
+    this.message(`Najeźdźcy atakują wioskę! Fala ${raid.wave}/${raid.total}.`);
+  }
+
+  private tickRaid(dt: number) {
+    const raid = this.raid;
+    if (!raid) return;
+    raid.alive = raid.alive.filter((m) => !m.dead && this.mobs.includes(m));
+    if (raid.alive.length > 0) {
+      raid.timer = 7;
+      return;
+    }
+    if (raid.wave >= raid.total) {
+      // Jak w Java: zwycięstwo daje Bohatera Wioski na 5 minut.
+      this.applyEffect('hero', 300, 0);
+      this.endRaid('Obrona wioski! Bohater Wioski – mieszkańcy cię pamiętają.');
+      return;
+    }
+    raid.timer -= dt;
+    if (raid.timer <= 0) {
+      raid.timer = 7;
+      this.spawnRaidWave();
+    }
+  }
+
+  private endRaid(msg: string) {
+    this.raid = null;
+    this.message(msg);
+  }
+
+  /** Patrol: grupa najeźdźców z kapitanem przy najbliższej wiosce (bez zapowiedzi). */
+  private trySpawnPatrol() {
+    if (this.raid || this.isInNether || this.isInEnd || this.net?.city) return;
+    this.patrol = this.patrol.filter((m) => !m.dead && this.mobs.includes(m));
+    if (this.patrol.length > 0) return;
+    const near = this.world.nearestVillage(this.body.pos.x, this.body.pos.z, 2);
+    if (!near || near.dist > 260) return;
+    const pt = ringPoint(near.village.x, near.village.z, 45, 70);
+    if (!this.world.hasChunk(Math.floor(pt.x / CS), Math.floor(pt.z / CS))) return;
+    const info = this.world.surface(Math.floor(pt.x), Math.floor(pt.z));
+    if (info.h < SEA) return; // wyłącznie suchy ląd
+    const extra = 3 + Math.floor(Math.random() * 2);
+    let captain = false;
+    for (let i = 0; i <= extra; i++) {
+      const m = this.spawnMob('pillager', pt.x + (Math.random() - 0.5) * 5, info.h + 1, pt.z + (Math.random() - 0.5) * 5);
+      if (!m) continue;
+      this.patrol.push(m);
+      if (!captain) {
+        m.installCaptainBanner();
+        captain = true;
+      }
+    }
   }
 
   private useFireworkRocket() {
@@ -8809,6 +8947,7 @@ export class Game {
       this.updateAnvils(dt);
       this.updateBrewings(dt);
       this.updateEffects(dt);
+      this.updateRaids(dt);
       this.updateFishing(dt);
       this.updateRedstone(dt);
       this.updateEndAndEyes(dt);
@@ -10638,6 +10777,14 @@ export class Game {
     } else if (m.type === 'dolphin') {
       // 4.52.1: jak w Java – 0–1 surowa ryba (75% szans na jedną).
       if (Math.random() < 0.75) this.spawnDrop(I.RAW_FISH, 1, x, y, z);
+    } else if (m.type === 'pillager') {
+      // 4.52.2: strzały (0–2), kusza (8,5%) i chorągiewka kapitana.
+      const arrows = Math.floor(Math.random() * 3);
+      for (let i = 0; i < arrows; i++) this.spawnDrop(I.ARROW, 1, x, y, z);
+      if (Math.random() < 0.085) this.spawnDrop(I.CROSSBOW, 1, x, y, z);
+      if (m.captain) this.spawnDrop(I.OMINOUS_BANNER, 1, x, y, z);
+    } else if (m.type === 'ravager') {
+      // Ravager poza XP nic nie zostawia (jak w Java).
     } else if (m.type === 'villager') {
       this.message('Mieszkańcy nie zostawiają po sobie niczego. Golem zapamięta ten cios.');
     }

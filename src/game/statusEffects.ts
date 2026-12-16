@@ -1,10 +1,14 @@
 /** Timed rescue/status data, in Java's 20 Hz ticks. No wall-clock/offline decay. */
-export type TimedEffect = 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger';
+export type TimedEffect = 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero';
 export interface SavedEffect { id: TimedEffect; ticks: number; amplifier: number; hidden?: SavedEffect }
 export interface StatusSnapshot { effects: SavedEffect[]; absorption: number }
-const IDS = new Set<string>(['fire','speed','night','strength','regen','absorption','wither','hunger']);
+const IDS = new Set<string>(['fire','speed','night','strength','regen','absorption','wither','hunger','bad_omen','hero']);
 export function isTimedEffect(id: string): id is TimedEffect { return IDS.has(id); }
-export function maxAmplifier(id: string): number { return id === 'regen' || id === 'absorption' || id === 'wither' ? 1 : 0; }
+export function maxAmplifier(id: string): number {
+  // Zły Omen ma poziomy I–V (jak w Java), reszta bezpiecznych limitów jak dotychczas.
+  if (id === 'bad_omen') return 4;
+  return id === 'regen' || id === 'absorption' || id === 'wither' ? 1 : 0;
+}
 export function cleanStatus(raw: unknown): StatusSnapshot {
   const out: StatusSnapshot = { effects: [], absorption: 0 };
   if (!raw || typeof raw !== 'object') return out;
@@ -65,7 +69,7 @@ export function advanceEffect(effect: SavedEffect, elapsed: number): { effect?: 
 }
 
 /** Reverse natural ordering of positive, nonambient finite Java effects. */
-const EFFECT_COLORS: Record<string, number> = { strength: 16762624, fire: 16750848, regen: 13458603, night: 12779366, speed: 3402751, absorption: 2445989, wither: 3484199, hunger: 5797459 };
+const EFFECT_COLORS: Record<string, number> = { strength: 16762624, fire: 16750848, regen: 13458603, night: 12779366, speed: 3402751, absorption: 2445989, wither: 3484199, hunger: 5797459, bad_omen: 4985434, hero: 15911756 };
 export function compareEffectIcons(a: { id: string; left: number }, b: { id: string; left: number }): number {
   const at = Math.round(a.left * 20), bt = Math.round(b.left * 20);
   return ((at <= 32147 || bt <= 32147) ? bt - at : 0) || (EFFECT_COLORS[b.id] ?? 0) - (EFFECT_COLORS[a.id] ?? 0);

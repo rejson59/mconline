@@ -104,6 +104,8 @@ import { decodePng } from '../src/game/art/miniPng';
 import { MOB_MODELS, boxFaces, buildMobModel, mobSkinTexture, mobModelCount } from '../src/game/mobModels';
 import { MOB_SKINS, GUI_SPRITES } from '../src/game/art/vanillaArt.generated';
 import { guiSprite, hasGuiSprite, heartSprite, foodSprite, armorSprite, airSprite, guiSpriteCount, GUI_SPRITE_NAMES } from '../src/game/art/uiSprites';
+import { isTimedEffect, maxAmplifier } from '../src/game/statusEffects';
+import { raidWaves, raidWaveComp, ringPoint, wavePoints } from '../src/game/raid';
 import { spriteTexture } from '../src/game/art/spriteTex';
 import { installPackTheme } from '../src/utils/packTheme';
 import { BLOCK_ATLAS_PNG, ITEM_ATLAS_PNG, ITEM_TILE, OFFICIAL_TILES, MOB_PALETTES, PLAYER_SKIN_PNG } from '../src/game/art/vanillaArt.generated';
@@ -3215,8 +3217,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.52.0: Walka i obrona – zaklęcia bojowe, ogień, Zaraza i dropy.
-  check('release label is the current line', GAME_VERSION === '4.52.1', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Ocean i łódki', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.2', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Najeźdźcy', GAME_RELEASE_NAME);
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
@@ -10914,6 +10916,118 @@ section('4.52.1: Ocean i łódki — wiosła, delfiny, Lojalność i morskie rui
       new Set(ruinBlocks.filter((b) => b.id !== B.AIR).map((b) => b.y)).size >= 4);
     eq('ocean ruin loot resolves to the ocean table', explorationLootKind(deepCtx, ruinBlocks.find((b) => isLootChest(b.id))!.x, ruinBlocks.find((b) => isLootChest(b.id))!.y, ruinBlocks.find((b) => isLootChest(b.id))!.z), 'ocean');
   }
+}
+
+// =================================================================== 4.52.2
+section('4.52.2: Najeźdźcy — patrol, Zły Omen, oblężenia i chorągiewki');
+{
+  // -- Efekty: Zły Omen (I–V) i Bohater Wioski.
+  check('bad omen and hero are timed effects', isTimedEffect('bad_omen') && isTimedEffect('hero'));
+  eq('bad omen reaches level V', maxAmplifier('bad_omen'), 4);
+  eq('hero stays at one level', maxAmplifier('hero'), 0);
+  check('effect icons ship with the pack', !!guiSprite('effect_bad_omen') && !!guiSprite('effect_hero') && !!guiSprite('effect_wither') && !!guiSprite('effect_hunger'));
+
+  // -- Najeźdźca i ravager.
+  eq('illagers have Polish names', MOB_NAMES.pillager, 'Najeźdźca');
+  eq('ravager keeps its vanilla name', MOB_NAMES.ravager, 'Ravager');
+  check('illagers count as hostile mobs', isHostileMob('pillager') && isHostileMob('ravager'));
+  const pillager = new Mob('pillager', 6.5, 70, 6.5);
+  eq('pillager has 24 HP like Java', pillager.health, 24);
+  check('pillager builds the crossbow rig', !!pillager.arms && pillager.arms.length === 2);
+  const ravager = new Mob('ravager', 8.5, 70, 8.5);
+  eq('ravager has 100 HP', ravager.health, 100);
+  check('ravager builds the horned model', ravager.legs.length === 4 && ravager.group.children.length > 0);
+  const captain = new Mob('pillager', 10.5, 70, 10.5);
+  const captainChildren = captain.group.children.length;
+  captain.installCaptainBanner();
+  check('captain banner mounts on the back', captain.captain === true && captain.group.children.length === captainChildren + 3);
+
+  // -- Chorągiewka i łupy najeźdźcy.
+  eq('ominous banner item is registered', ITEMS[I.OMINOUS_BANNER]?.name, 'Chorągiewka Najeźdźcy');
+  const looter = Object.create(Game.prototype) as Record<string, any>;
+  const bannerDrops: number[] = [];
+  looter.spawnDrop = (id: number) => { bannerDrops.push(id); };
+  looter.orbs = [] as unknown[];            // mobXp → dropXpOrbs → spawnOrb trzyma kule XP tutaj
+  looter.scene = { add() {}, remove() {} }; // kule XP lądują w scenie
+  (Game.prototype as any).mobLoot.call(looter, captain);
+  check('captain drops the ominous banner', bannerDrops.includes(I.OMINOUS_BANNER));
+
+  // -- Czysta logika oblężeń.
+  eq('raid starts at three waves', raidWaves(0), 3);
+  eq('omen level V means five waves', raidWaves(4), 5);
+  eq('first wave is three pillagers', JSON.stringify(raidWaveComp(1, 3)), JSON.stringify({ pillagers: 3, ravagers: 0, captain: false }));
+  eq('second wave brings the ravager', raidWaveComp(2, 3).ravagers, 1);
+  check('only the last wave carries a captain', raidWaveComp(3, 3).captain && !raidWaveComp(2, 3).captain);
+  for (let i = 0; i < 40; i++) {
+    const p = ringPoint(100, -60, 45, 70, () => i / 40);
+    const d = Math.hypot(p.x - 100, p.z + 60);
+    if (d < 45 || d > 70) check('patrol spawn stays in the ring', false);
+  }
+  check('patrol spawn stays in the ring', true);
+  const waveSpawn = wavePoints(100, -60, 5, 40, () => 0.5);
+  eq('wave spawns one point per raider', waveSpawn.length, 5);
+  check('wave points spread around the village', waveSpawn.every((p) => Math.hypot(p.x - 100, p.z + 60) >= 30));
+
+  // -- Pełny cykl oblężenia na stubzie: Omen → fale → Bohater Wioski.
+  const msgs: string[] = [];
+  const applied: string[] = [];
+  const raidHost = Object.create(Game.prototype) as Record<string, any>;
+  const spawned: Array<Record<string, unknown>> = []; // tickRaid filtruje przez mobs.includes
+  const stubMob = () => {
+    const m = {
+      type: 'pillager', dead: false, captain: false,
+      installCaptainBanner() { (this as { captain: boolean }).captain = true; },
+    };
+    spawned.push(m as unknown as Record<string, unknown>);
+    return m;
+  };
+  Object.assign(raidHost, {
+    ui: 'playing',
+    body: { pos: new THREE.Vector3(10, 70, 10) },
+    isInNether: false, isInEnd: false, net: null,
+    effects: new Map([['bad_omen', 60000]]),
+    effectLevels: new Map([['bad_omen', 0]]), // Omen I → 3 fale
+    effectHidden: new Map<string, boolean>(),
+    mobs: spawned,
+    patrol: [] as unknown[],
+    patrolTimer: 9999,
+    emitHud: () => {},
+    message: (m: string) => { msgs.push(m); },
+    applyEffect: (id: string) => { applied.push(id); },
+    world: {
+      villageAt: () => ({ key: 'v', x: 10, z: 10, radius: 30 }),
+      hasChunk: () => true,
+      surface: () => ({ h: 70, biome: 'Równiny' }), // suchy ląd (h ≥ SEA=62)
+      nearestVillage: () => ({ village: { x: 10, z: 10 }, dist: 100 }),
+    },
+    spawnMob: () => stubMob(),
+  });
+  const tickRaid = (n: number) => { for (let i = 0; i < n; i++) (Game.prototype as any).tickRaid.call(raidHost, 1); };
+  const wipeWave = () => { for (const m of raidHost.raid.alive as Array<{ dead: boolean }>) m.dead = true; };
+
+  (Game.prototype as any).updateRaids.call(raidHost, 0.016);
+  check('entering a village with bad omen starts the raid', !!raidHost.raid && raidHost.raid.total === 3 && raidHost.raid.wave === 1);
+  check('the omen is consumed by the raid', !raidHost.effects.has('bad_omen'));
+  check('first wave spawns raiders', raidHost.raid.alive.length > 0);
+  wipeWave(); tickRaid(8);
+  check('second wave follows the first', raidHost.raid.wave === 2);
+  wipeWave(); tickRaid(8);
+  eq('third wave is the last', raidHost.raid.wave, 3);
+  wipeWave(); tickRaid(8);
+  check('clearing the last wave wins the raid', raidHost.raid === null && applied.includes('hero'));
+  check('victory announces the hero bonus', msgs.some((m) => m.includes('Bohater Wioski')));
+
+  // Poziom V Omenu (4) = pięć fal.
+  raidHost.effects.set('bad_omen', 1);
+  raidHost.effectLevels.set('bad_omen', 4);
+  raidHost.world.villageAt = () => ({ key: 'v2', x: 40, z: 40, radius: 30 });
+  (Game.prototype as any).updateRaids.call(raidHost, 0.016);
+  eq('omen level V scales the raid to five waves', raidHost.raid.total, 5);
+  raidHost.raid = null;
+
+  // -- Patrol przy wiosce z kapitanem.
+  (Game.prototype as any).trySpawnPatrol.call(raidHost);
+  check('patrol spawns pillagers with a captain', raidHost.patrol.length >= 4 && (raidHost.patrol[0] as { captain: boolean }).captain === true);
 }
 
 // =================================================================== report

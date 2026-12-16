@@ -127,7 +127,7 @@ export const I = {
   NETHERITE_HELM: 631, NETHERITE_CHEST: 632, NETHERITE_LEGS: 633, NETHERITE_BOOTS: 634,
   CROSSBOW: 635, TRIDENT: 636,
   MUSIC_DISC_CAT: 637, MUSIC_DISC_STAL: 638, MUSIC_DISC_PIGSTEP: 639,
-  ROTTEN_FLESH: 640, WITHER_SKELETON_SKULL: 641, BOAT: 642,
+  ROTTEN_FLESH: 640, WITHER_SKELETON_SKULL: 641, BOAT: 642, OMINOUS_BANNER: 643,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident';
@@ -135,7 +135,7 @@ export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 
 /** 2.4: effect a potion applies when drunk ('none' = base awkward brew).
  *  4.52: 'wither' (Zaraza – cios witherowego szkieleta) i 'hunger' (Głód –
  *  zgniłe mięso) nie mają własnych mikstur, ale żyją w tym samym systemie. */
-export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger';
+export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero';
 
 export interface ItemDef {
   id: number;
@@ -253,6 +253,7 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.MAGMA_CREAM, name: 'Magmowy krem', keys: ['magma_cream', 'magmowy_krem'], kind: 'material', color: '#c85a2a' },
   { id: I.WITHER_SKELETON_SKULL, name: 'Czaszka witherowego szkieletu', keys: ['czaszka_witherowa', 'wither_skeleton_skull'], kind: 'material', color: '#4a4a4a' },
   { id: I.BOAT, name: 'Łódka', keys: ['lodka', 'boat', 'oak_boat'], kind: 'material', stack: 1, color: '#9a6b3f' },
+  { id: I.OMINOUS_BANNER, name: 'Chorągiewka Najeźdźcy', keys: ['choragiewka_najezydcy', 'ominous_banner', 'choragiewka'], kind: 'material', stack: 1, color: '#c8ccd0' },
   { id: I.HONEYCOMB, name: 'Plaster miodu', keys: ['plaster_miodu', 'honeycomb'], kind: 'material', color: '#e8b040' },
   { id: I.NETHER_WART, name: 'Brodawka Netheru', keys: ['nether_wart', 'brodawka'], kind: 'material', color: '#8a2020' },
   { id: I.GLOWSTONE_DUST, name: 'Jasnogłazowy pył', keys: ['glowstone_dust', 'jasnoglazowy_pyl'], kind: 'material', color: '#e8c85a' },

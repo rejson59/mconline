@@ -38,10 +38,10 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager';
 
 export function isHostileMob(type: MobType): boolean {
-  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton';
+  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager';
 }
 
 /** 4.52: Blaze nie czuje ognia – ani podpalenia, ani płomiennej kuli. */
@@ -231,6 +231,8 @@ export class Mob {
    */
   jumpCooldown = 0;
   turnCooldown = 0;
+  /** 4.52.2: chorągiewka kapitana patrolu/oblężenia – drop przy śmierci. */
+  captain = false;
   private shoreTimer = 0;
   private shore: Shore | null = null;
   /** 2.27: kierunek ucieczki mieszkańca (stały, wygładzany sinusem). */
@@ -269,6 +271,7 @@ export class Mob {
       pig: [0.9, 0.9], cow: [0.9, 1.4], sheep: [0.9, 1.3], chicken: [0.4, 0.7],
       wolf: [0.6, 0.85], villager: [0.6, 1.95], zombie: [0.6, 1.95],
       skeleton: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
+      pillager: [0.6, 1.95], ravager: [1.9, 1.9],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
@@ -292,11 +295,14 @@ export class Mob {
                                 : type === 'horse' ? 26
                                   : type === 'cat' ? 10
                                     : type === 'blaze' || type === 'wither_skeleton' ? 20
-                                      : type === 'squid' ? 10 : 10;
+                                      : type === 'pillager' ? 24
+                                        : type === 'ravager' ? 100
+                                          : type === 'squid' ? 10 : 10;
     this.profession = type === 'villager' ? professionFor(profession) : 0;
     if (type === 'villager') this.trade = createVillagerState(this.profession, 0);
     this.build();
     if (type === 'skeleton') this.installBow();
+    if (type === 'pillager') this.installCrossbow();
   }
 
   /** Marks a wild wolf, horse, or cat as tamed. */
@@ -344,6 +350,38 @@ export class Mob {
     }
     const arrow = this.nockedArrow = mesh(0.025, 0.025, 0.65, 0xc6ac75);
     arrow.name = 'nocked-arrow'; arrow.visible = false; rig.add(arrow);
+  }
+
+  /** 4.52.2: chorągiewka kapitana na plecach (dokładana po spawnie, gdy `captain = true`). */
+  installCaptainBanner() {
+    if (this.captain || this.type !== 'pillager' || this.dead) return;
+    this.captain = true;
+    const mat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    const pole = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), new THREE.MeshLambertMaterial({ color: 0x4c3620 }));
+    pole.position.set(0, 1.5, -0.24);
+    const cloth = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.5, 0.05), mat);
+    cloth.position.set(0.2, 1.7, -0.24);
+    const mark = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 0.06), new THREE.MeshLambertMaterial({ color: 0x534a42 }));
+    mark.position.set(0.2, 1.7, -0.24);
+    this.group.add(pole, cloth, mark);
+    this.meshes.push(pole, cloth, mark);
+  }
+
+  /** 4.52.2: kusza najeźdźcy – sztywny korpus z ramionami, bez napiętej cięciwy. */
+  private installCrossbow() {
+    if (!this.arms[0]) return;
+    const rig = this.bowRig = new THREE.Group(); rig.name = 'pillager-crossbow';
+    rig.position.set(0, -0.55, 0);
+    this.arms[0].add(rig);
+    const mesh = (w: number, h: number, d: number, color: number) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color }));
+    const stock = mesh(0.06, 0.07, 0.5, 0x6b4a2f);
+    stock.position.z = 0.1; rig.add(stock);
+    for (const sign of [-1, 1]) {
+      const limb = mesh(0.05, 0.3, 0.05, 0x4c3620);
+      limb.position.set(0, sign * 0.14, 0.3); limb.rotation.x = sign * 0.5; rig.add(limb);
+    }
+    const arrow = this.nockedArrow = mesh(0.025, 0.025, 0.5, 0xc6ac75);
+    arrow.name = 'nocked-arrow'; arrow.visible = false; arrow.position.z = 0.12; rig.add(arrow);
   }
 
   /** Czy mob dostał model 1:1 z paczki (a nie stary, kolorowy). */
@@ -1011,6 +1049,87 @@ export class Mob {
       // Płetwy boczne w `legs` – animowane w pętli AI.
       this.addLeg(-0.3, 0.5, 0.15, 0.06, 0.1, 0.26, skin, this.legs);
       this.addLeg(0.3, 0.5, 0.15, 0.06, 0.1, 0.26, skin, this.legs);
+    } else if (this.type === 'pillager') {
+      // 4.52.2: najeźdźca – szarobury kaftan, nos illagera i kusza w ręce.
+      const skin = 0x9d9d9d;
+      const robe = 0x534a42;
+      const robeDk = 0x3f3833;
+      this.addLeg(-0.13, 0.36, 0, 0.2, 0.72, 0.2, robeDk, this.legs);
+      this.addLeg(0.13, 0.36, 0, 0.2, 0.72, 0.2, robeDk, this.legs);
+      const torso = box(0.56, 0.7, 0.34, robe, sharedMats);
+      torso.position.set(0, 1.08, 0);
+      g.add(torso);
+      this.meshes.push(torso);
+      const belt = box(0.58, 0.1, 0.36, 0x2e2a26, sharedMats);
+      belt.position.set(0, 0.8, 0);
+      g.add(belt);
+      this.meshes.push(belt);
+      const head = new THREE.Group();
+      head.position.set(0, 1.7, 0);
+      const hm = box(0.5, 0.5, 0.5, skin, sharedMats);
+      const nose = box(0.16, 0.22, 0.14, skin, sharedMats);
+      nose.position.set(0, -0.06, 0.3);
+      const brow = box(0.5, 0.1, 0.06, 0x3a3a3a, sharedMats);
+      brow.position.set(0, 0.14, 0.24);
+      head.add(hm, nose, brow);
+      this.meshes.push(hm, nose, brow);
+      for (const sx of [-0.13, 0.13]) {
+        const eye = box(0.1, 0.08, 0.04, 0xf2f2f2, sharedMats);
+        eye.position.set(sx, 0.04, 0.26);
+        head.add(eye);
+        this.meshes.push(eye);
+      }
+      g.add(head);
+      this.head = head;
+      const a1 = this.addLeg(-0.34, 1.34, 0.06, 0.16, 0.64, 0.16, robe, this.arms);
+      const a2 = this.addLeg(0.34, 1.34, 0.06, 0.16, 0.64, 0.16, robe, this.arms);
+      a1.rotation.x = -1.15;
+      a2.rotation.x = -1.15;
+    } else if (this.type === 'ravager') {
+      // 4.52.2: ravager – masywny byk najeźdźców z rogami i grzbietowym kłem.
+      const hide = 0x7a6752;
+      const hideDk = 0x5b4c3d;
+      const horn = 0xd8d2c0;
+      this.addLeg(-0.6, 0.42, 0.7, 0.34, 0.84, 0.34, hideDk, this.legs);
+      this.addLeg(0.6, 0.42, 0.7, 0.34, 0.84, 0.34, hideDk, this.legs);
+      this.addLeg(-0.6, 0.42, -0.7, 0.34, 0.84, 0.34, hideDk, this.legs);
+      this.addLeg(0.6, 0.42, -0.7, 0.34, 0.84, 0.34, hideDk, this.legs);
+      const body = box(1.5, 1.0, 2.0, hide, sharedMats);
+      body.position.set(0, 1.2, 0);
+      g.add(body);
+      this.meshes.push(body);
+      const hump = box(1.1, 0.4, 0.9, hideDk, sharedMats);
+      hump.position.set(0, 1.8, -0.3);
+      g.add(hump);
+      this.meshes.push(hump);
+      const head = new THREE.Group();
+      head.position.set(0, 1.5, 1.15);
+      const hm = box(0.9, 0.8, 0.7, hide, sharedMats);
+      const snout = box(0.6, 0.4, 0.3, hideDk, sharedMats);
+      snout.position.set(0, -0.18, 0.45);
+      head.add(hm, snout);
+      this.meshes.push(hm, snout);
+      for (const sx of [-1, 1]) {
+        const tusk = box(0.12, 0.3, 0.12, horn, sharedMats);
+        tusk.position.set(sx * 0.4, -0.1, 0.3);
+        tusk.rotation.z = sx * 0.5;
+        const hornSide = box(0.14, 0.34, 0.14, horn, sharedMats);
+        hornSide.position.set(sx * 0.5, 0.3, -0.1);
+        hornSide.rotation.z = sx * -0.7;
+        const eye = box(0.1, 0.1, 0.05, 0x14100c, sharedMats);
+        eye.position.set(sx * 0.24, 0.12, 0.36);
+        head.add(tusk, hornSide, eye);
+        this.meshes.push(tusk, hornSide, eye);
+      }
+      g.add(head);
+      this.head = head;
+      // Kłowy na grzbiecie – syłka „ravager charge” w sylwetce.
+      for (const sz of [-0.6, -0.1, 0.4]) {
+        const spine = box(0.1, 0.24, 0.14, horn, sharedMats);
+        spine.position.set(0, 1.78, sz);
+        g.add(spine);
+        this.meshes.push(spine);
+      }
     } else if (this.type === 'blaze') {
       // Glowing golden Blaze head + spinning fiery Blaze Rods + dark smoke core
       const head = new THREE.Group();
@@ -1622,10 +1741,10 @@ export class Mob {
       }
     }
 
-    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : 1.2;
+    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : 1.2;
     const dx = player.x - b.pos.x, dz = player.z - b.pos.z;
     const dist = Math.hypot(dx, dz);
-    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton';
+    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager';
 
     if (this.fuse > 0) {
       // Keep sensing during the fuse. A solid wall or a retreat must allow
@@ -1643,15 +1762,15 @@ export class Mob {
         this.deathTime = 0;
         this.group.scale.setScalar(1);
       }
-    } else if (hostile && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
+    } else if (hostile && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'pillager' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
       this.yaw = Math.atan2(dx, dz);
-      if (this.type === 'skeleton' || this.type === 'ghast' || this.type === 'blaze') {
+      if (this.type === 'skeleton' || this.type === 'pillager' || this.type === 'ghast' || this.type === 'blaze') {
         // ranged: keep its distance and shoot when it has a clear line
         const tooClose = dist < (this.type === 'ghast' ? 10 : this.type === 'blaze' ? 6 : 5.5);
         this.walking = dist > (this.type === 'ghast' ? 18 : 12) || tooClose;
         if (tooClose) this.yaw = Math.atan2(-dx, -dz);
         if (dist < (this.type === 'ghast' ? 28 : 18) && this.attackCooldown <= 0 && this.hasLineOfSight(world, player.x, player.y + 0.9, player.z)) {
-          if (this.type === 'skeleton') {
+          if (this.type === 'skeleton' || this.type === 'pillager') {
             drawing = true;
             this.walking = false;
             this.yaw = Math.atan2(dx, dz);
@@ -1659,7 +1778,7 @@ export class Mob {
             this.bowDraw = Math.min(1, this.bowDraw + dt / 0.8);
             if (this.bowDraw >= 1) {
               this.bowDraw = 0; this.bowRecoil = 0.22;
-              this.attackCooldown = 2 + Math.random() * 1.2;
+              this.attackCooldown = this.type === 'pillager' ? 2.5 + Math.random() * 1.5 : 2 + Math.random() * 1.2;
               onShoot(this);
             }
           } else {
@@ -1673,9 +1792,9 @@ export class Mob {
           this.attackCooldown = 1;
           onAttack(3, this);
         }
-        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton') && dist < 1.8 && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
-          this.attackCooldown = this.type === 'enderman' ? 0.8 : 1;
-          onAttack(this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : 3, this);
+        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton' || this.type === 'ravager') && dist < (this.type === 'ravager' ? 2.6 : 1.8) && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
+          this.attackCooldown = this.type === 'ravager' ? 1.6 : this.type === 'enderman' ? 0.8 : 1;
+          onAttack(this.type === 'ravager' ? 12 : this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : 3, this);
           if (this.type === 'enderman' && Math.random() < 0.3) {
             // Reject an obstructed/unloaded destination, not the collision world.
             const before = b.pos.clone();
