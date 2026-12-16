@@ -3213,8 +3213,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 
 section('2.8/2.8.1: wersja wydania');
 {
-  // 4.51: Transport, Redstone 2.0, Netherite/Beacon, Workstations, Combat 2.0 & Music.
-  check('release label is the current line', GAME_VERSION === '4.51.0', GAME_VERSION);
+  // 4.51.1: Transport, Redstone 2.0, Netherite/Beacon, Workstations, Combat 2.0 & Music.
+  check('release label is the current line', GAME_VERSION === '4.51.1', GAME_VERSION);
   check('release name is set', GAME_RELEASE_NAME === 'Transport, Redstone 2.0, Netheryt i Muzyka', GAME_RELEASE_NAME);
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
@@ -10568,6 +10568,79 @@ section('4.51: Transport, Redstone 2.0, Netheryt, Stacje robocze, Walka 2.0 i Mu
   check('crossbow & trident registered with authentic damage', ITEMS[I.CROSSBOW]?.tool === 'crossbow' && attackDamage(I.TRIDENT) === 9);
   check('all 3 music discs identified by isMusicDisc',
     isMusicDisc(I.MUSIC_DISC_CAT) && isMusicDisc(I.MUSIC_DISC_STAL) && isMusicDisc(I.MUSIC_DISC_PIGSTEP) && !isMusicDisc(I.APPLE));
+}
+
+section('4.51.1: polish silnika — LPM rozbija wagonik, detektor czyści się po zjeździe');
+{
+  const { spawnMinecart } = await import('../src/game/minecart');
+
+  // 1. LPM na celowniku wagonika rozbija go i upuszcza I.MINECART.
+  const g = Object.create(Game.prototype) as Record<string, any>;
+  const tc = spawnMinecart(8.5, 40.06, 8.5);
+  g.minecarts = [tc];
+  g.ridingCart = null;
+  const eye = { x: 8.5, y: 41.6, z: 11.5 };
+  g.eyePos = () => eye;
+  const vx = tc.x - eye.x, vy = tc.y + 0.45 - eye.y, vz = tc.z - eye.z;
+  const vlen = Math.hypot(vx, vy, vz);
+  g.aimDir = { x: vx / vlen, y: vy / vlen, z: vz / vlen };
+  const hit = (Game.prototype as any).findMinecartTarget.call(g, 4.2);
+  check('minecart in the crosshair is targeted for LMB', hit !== null && hit.index === 0, JSON.stringify(hit));
+  g.scene = { remove: () => {} };
+  const dropped: number[] = [];
+  g.spawnDrop = (id: number) => { dropped.push(id); };
+  g.swingT = 1;
+  (Game.prototype as any).breakMinecart.call(g, 0);
+  eq('a broken minecart leaves the world', g.minecarts.length, 0);
+  eq('breaking a minecart drops I.MINECART', dropped[0], I.MINECART);
+  const noHit = (Game.prototype as any).findMinecartTarget.call(g, 4.2);
+  eq('no cart remains to target', noHit, null);
+
+  // 2. Detector rail: wagonik wciska źródło, updateRedstone go nie kasuje,
+  //    a zjazd wagonika czyści activeDetectorRails + activeRedstoneSources.
+  const dw = new World(4511, true, false);
+  const dy = FLAT_H + 1;
+  dw.setBlock(12, dy, 12, B.DETECTOR_RAIL);
+  const key = `12,${dy},12`;
+  const dg = Object.create(Game.prototype) as Record<string, any>;
+  dg.world = dw;
+  dg.minecarts = [];
+  dg.ridingCart = null;
+  dg.activeDetectorRails = new Set<string>();
+  dg.cartDetectorRails = new Set<string>();
+  dg.activeRedstoneSources = new Set<string>();
+  dg.thrownProjectiles = [];
+  dg.hopperTickAcc = 0;
+  dg.chests = new Map();
+  dg.beaconTickAcc = 0;
+  dg.beaconBeams = null;
+  dg.isInNether = false;
+  dg.pendingTradeOut = null;
+  dg.body = { pos: { x: 0, y: dy + 1, z: 0 } };
+  const changed: string[] = [];
+  dg.onBlockChanged = (x: number, y: number, z: number) => { changed.push(`${x},${y},${z}`); };
+  const dc = spawnMinecart(12.5, dy + 0.06, 12.5);
+  dc.ridden = true;
+  dg.minecarts = [dc];
+  (Game.prototype as any).updateMobilityAndAutomation.call(dg, 0.05);
+  check('a cart pressing a detector rail powers it', dg.activeDetectorRails.has(key) && dg.activeRedstoneSources.has(key), key);
+  check('the cart press is tracked in cartDetectorRails', dg.cartDetectorRails.has(key));
+  // updateRedstone z graczem daleko od detektora nie kasuje klucza wagonika.
+  dg.portalCooldown = 0;
+  dg.buttonTimers = new Map();
+  dg.activePlates = new Set();
+  dg.observerPulseTimers = new Map();
+  dg.targetPulseTimers = new Map();
+  dg.redstoneDirty = new Set();
+  dg.mobs = [];
+  (Game.prototype as any).updateRedstone.call(dg, 0.05);
+  check('updateRedstone keeps the cart-pressed detector key', dg.activeDetectorRails.has(key) && dg.activeRedstoneSources.has(key));
+  // Zjazd wagonika z detektora natychmiast czyści źródło.
+  dc.x = 16.5; dc.z = 16.5;
+  changed.length = 0;
+  (Game.prototype as any).updateMobilityAndAutomation.call(dg, 0.05);
+  check('the detector source clears when the cart leaves', !dg.activeDetectorRails.has(key) && !dg.activeRedstoneSources.has(key) && !dg.cartDetectorRails.has(key));
+  check('the release fires onBlockChanged for neighbours', changed.includes(key), changed.join(';'));
 }
 
 // =================================================================== report
