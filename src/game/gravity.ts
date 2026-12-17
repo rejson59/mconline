@@ -15,7 +15,7 @@
  * Silnik (`Game.fallGravity`) dokłada do tego animację, dźwięk i obrażenia.
  */
 import type { World } from './world';
-import { B, IS_SOLID, RENDER } from './blocks';
+import { B, IS_SOLID, RENDER, isScaffolding } from './blocks';
 
 /** Bloki, które spadają tak jak piasek w wanilii. */
 const FALLING: ReadonlySet<number> = new Set<number>([B.SAND, B.GRAVEL]);
@@ -81,6 +81,40 @@ export function fallPath(world: World, x: number, y: number, z: number): FallPat
 /** Czy blok na `(x, y, z)` ma podparcie i nie musi spadać? */
 export function isSupported(world: World, x: number, y: number, z: number): boolean {
   return !isFallBreaker(world.getBlock(x, y - 1, z)) && fallPath(world, x, y, z).to === y;
+}
+
+/**
+ * 4.52.3: wsparcie rusztowania (1.14) – czysta reguła sieci.
+ *
+ * Komórka stoi, jeśli da się dojść ścieżką po sąsiedztwie6-kierunkowym do
+ * „korzenia": rusztowania na solidnym podłożu albo dotykającego solidnej
+ * ściany z boku (mostki od ściany trzymają się same). Cała połączona sieć
+ * stoi albo spada razem – bez limitu odległości, jak w grze.
+ */
+export function scaffoldingSupported(world: World, x: number, y: number, z: number): boolean {
+  if (!isScaffolding(world.getBlock(x, y, z))) return true;
+  const key = (cx: number, cy: number, cz: number) => `${cx},${cy},${cz}`;
+  const seen = new Set<string>([key(x, y, z)]);
+  const stack: [number, number, number][] = [[x, y, z]];
+  while (stack.length) {
+    const [cx, cy, cz] = stack.pop()!;
+    const below = world.getBlock(cx, cy - 1, cz);
+    if (below !== B.SCAFFOLDING && IS_SOLID[below]) return true;
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const side = world.getBlock(cx + dx, cy, cz + dz);
+      if (side !== B.SCAFFOLDING && IS_SOLID[side]) return true;
+    }
+    for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+      const nx = cx + dx;
+      const ny = cy + dy;
+      const nz = cz + dz;
+      if (isScaffolding(world.getBlock(nx, ny, nz)) && !seen.has(key(nx, ny, nz))) {
+        seen.add(key(nx, ny, nz));
+        stack.push([nx, ny, nz]);
+      }
+    }
+  }
+  return false;
 }
 
 /**

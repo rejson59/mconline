@@ -86,7 +86,7 @@ function readSource(rel: string): string {
 
 // ------------------------------------------------------------------ imports
 import { World, CS, CH, SEA, FLAT_H, plantTree } from '../src/game/world';
-import { B, BLOCKS, CULLS, EMIT, IS_LEAFY, IS_OPAQUE, IS_SOLID, LAYER, OCCLUDES, RENDER, T, collisionBoxes, tileFor, isDoorTop, isLadder, isTrap, doorFacing, doorHinge, doorPair, isDoorOpen, doorPlate, isBed, isBedHead, bedFacing, bedPart } from '../src/game/blocks';
+import { B, BLOCKS, CULLS, EMIT, IS_LEAFY, IS_OPAQUE, IS_SOLID, LAYER, OCCLUDES, RENDER, T, collisionBoxes, tileFor, isDoorTop, isLadder, isTrap, doorFacing, doorHinge, doorPair, isDoorOpen, doorPlate, isBed, isBedHead, bedFacing, bedPart, isScaffolding, selectionBoxesAt } from '../src/game/blocks';
 import {
   ITEMS, I, itemDef, isItem, stackLimit, durabilityMax, isOre, oreXp, pickTier, requiredPickTier,
   pickHint, mineSeconds, toolHelps, attackDamage, blockDrops, smeltResult, fuelSeconds, resolveId, canHarvest,
@@ -97,7 +97,7 @@ import {
   SKINS, DEFAULT_SKIN_ID, SKIN_KEY, skinById, loadSkinId, saveSkinId, nextSkinId, fallbackSkin,
 } from '../src/game/skins';
 import { aabbIntersectsBlock, autoJumpAhead, stepBody, STEP_HEIGHT, type Body } from '../src/game/physics';
-import { fallPath, fallColumnHeight, isCrushable, isFallingBlock, isSupported } from '../src/game/gravity';
+import { fallPath, fallColumnHeight, isCrushable, isFallingBlock, isSupported, scaffoldingSupported } from '../src/game/gravity';
 import { Mob, isHostileMob, isVillageMob, mobVariantForBiome, SHEEP_WOOL_COLORS, woolBlockFor, type MobType } from '../src/game/mobs';
 import { kindForColor, partTexture, texturePixels, textureCount, avatarMaterial, type MobTexKind } from '../src/game/mobTextures';
 import { decodePng } from '../src/game/art/miniPng';
@@ -3217,9 +3217,10 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.51.2', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Płynne 60 FPS', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.3', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Bambus i kupiec', GAME_RELEASE_NAME);
   check('4.51.2 highlights mention the60 FPS release', RELEASE_HIGHLIGHTS.some((h) => /4\.51\.2/.test(h.title) && /60 FPS|60 klatek/.test(h.text)));
+  check('4.52.3 highlights mention the bamboo release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.3/.test(h.title) && /bambus/i.test(h.text)));
   // 4.52.0: Walka i obrona – zaklęcia bojowe, ogień, Zaraza i dropy.
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
@@ -4857,7 +4858,7 @@ section('2.18: moby 1:1 z Minecrafta');
 {
   // --- modele
   // 2.23: doszły modele wariantów biomowych (krowa ciepła/zimna, zimna świnia, zimowa kura)
-  eq('19 modeli mobów (14 typów + wełna + 4 warianty)', mobModelCount(), 19);
+  eq('20 modeli mobów (15 typów + wełna + 4 warianty)', mobModelCount(), 20);
   const required = ['pig', 'cow', 'sheep', 'sheep_wool', 'chicken', 'creeper', 'zombie', 'skeleton', 'spider', 'wolf', 'villager', 'golem', 'enderman', 'slime', 'ghast'];
   eq('wszystkie modele są na liście', required.filter((t) => MOB_MODELS[t]).length, required.length);
   eq('skórki mobów 1:1 z paczki', Object.keys(MOB_SKINS).length, 25);
@@ -11081,6 +11082,72 @@ section('4.51.2: Płynne 60 FPS – automat jakości na słabym sprzęcie');
   eq('ręczny limit klatek gracza zostaje', deskCapped.fpsCap, 30);
   const phoneAuto = effectiveSettings({ ...DEFAULT_SETTINGS, quality: 'auto' }, { mobile: true, tier: 'low', cores: 4, memoryGB: 2, gpu: 'Adreno 506', dpr: 2, minScreen: 360 });
   eq('telefon zachowuje limit30 z presetu', phoneAuto.fpsCap, PRESETS.potato.fpsCap);
+}
+
+// =================================================================== 4.52.3
+section('4.52.3: Bambus i kupiec – reszta1.14');
+{
+  // Bloki: bambus (roślina), rusztowanie (przechodne z blatem) i wykuta lada.
+  eq('bambus ma polską nazwę', BLOCKS[B.BAMBOO]?.name, 'Bambus');
+  eq('rusztowanie ma polską nazwę', BLOCKS[B.SCAFFOLDING]?.name, 'Rusztowanie');
+  eq('lada ma polską nazwę', BLOCKS[B.LECTERN]?.name, 'Wykuta lada');
+  eq('bambus jest krzyżykiem', RENDER[B.BAMBOO], 1);
+  check('isScaffolding rozpoznaje rusztowanie', isScaffolding(B.SCAFFOLDING) && !isScaffolding(B.SAND));
+
+  // Receptury – wzorce pobrane z danych vanilli (minecraft-data/1.20.4).
+  const lect = RECIPES.find((r) => r.out.id === B.LECTERN);
+  check('przepis na ladę istnieje', !!lect);
+  eq('lada:4 półki + biblioteczka', lect?.pattern?.join('/'), '###/ B / # ');
+  check('lada: wejścia zgadzają się z wzorcem',
+    !!lect && lect.inputs.some((i) => i.id === B.OAK_SLAB && i.count === 4)
+      && lect.inputs.some((i) => i.id === B.BOOKSHELF && i.count === 1));
+  const scaf = RECIPES.find((r) => r.out.id === B.SCAFFOLDING);
+  eq('rusztowanie:6 sztuk z przepisu', scaf?.out.count, 6);
+  eq('rusztowanie: wzorzec bambusów', scaf?.pattern?.join('/'), 'I~I/I I/I I');
+  check('rusztowanie:6 bambusów + struna',
+    !!scaf && scaf.inputs.some((i) => i.id === B.BAMBOO && i.count === 6)
+      && scaf.inputs.some((i) => i.id === I.STRING && i.count === 1));
+
+  // Kolizja: cienki blat do stania, celownik pełny.
+  const plate = collisionBoxes(B.SCAFFOLDING);
+  check('rusztowanie ma blat na15/16', !!plate && plate.length === 6 && plate[1] === 7 / 8 && plate[4] === 1);
+  const selWorld = { peekBlock: () => B.SCAFFOLDING, hasChunk: () => true } as never;
+  const sel = selectionBoxesAt(selWorld, 0, 0, 0);
+  check('celownik rusztowania to pełny sześcian', !!sel && sel[0] === 0 && sel[1] === 0 && sel[4] === 1);
+
+  // Wsparcie sieci (czysta reguła w gravity.ts).
+  const mkWorld = (cells: Record<string, number>) => ({
+    getBlock: (x: number, y: number, z: number) => cells[`${x},${y},${z}`] ?? B.AIR,
+  }) as never;
+  check('wieża na ziemi stoi', scaffoldingSupported(mkWorld({ '0,0,0': B.SCAFFOLDING, '0,-1,0': B.STONE }), 0, 0, 0));
+  const floating = mkWorld({ '0,0,0': B.SCAFFOLDING, '1,0,0': B.SCAFFOLDING });
+  check('wisząca para spada', !scaffoldingSupported(floating, 0, 0, 0) && !scaffoldingSupported(floating, 1, 0, 0));
+  const bridge = mkWorld({ '0,0,0': B.SCAFFOLDING, '1,0,0': B.SCAFFOLDING, '-1,0,0': B.STONE });
+  check('mostek od ściany trzyma się', scaffoldingSupported(bridge, 0, 0, 0) && scaffoldingSupported(bridge, 1, 0, 0));
+  const arm = mkWorld({ '0,0,0': B.SCAFFOLDING, '1,0,0': B.SCAFFOLDING, '2,0,0': B.SCAFFOLDING, '-1,0,0': B.STONE });
+  check('długie ramię od ściany też stoi', scaffoldingSupported(arm, 2, 0, 0));
+
+  // Wędrujący kupiec: zawód, oferty i mob.
+  const kupiecIdx = PROFESSIONS.findIndex((p) => p.id === 'kupiec');
+  check('kupiec jest w PROFESSIONS', kupiecIdx >= 0, `${kupiecIdx}`);
+  eq('roll kupca trafia w jego zawód', professionFor((kupiecIdx + 0.5) / PROFESSIONS.length), kupiecIdx);
+  const kState = createVillagerState(kupiecIdx, 0);
+  const kOffers = offersFor(kState);
+  eq('kupiec ma9 ofert w tabeli', PROFESSIONS[kupiecIdx]?.offers.length, 9);
+  eq('na starcie widzi8 ofert1. poziomu', kOffers.length, 8);
+  check('kupiec bierze szmaragdy', kOffers.every((o) => o.give.every((g) => g.id === I.EMERALD)));
+  check('drugi poziom odblokowuje kulę szlamu',
+    PROFESSIONS[kupiecIdx].offers.some((o) => o.level === 2 && o.get.id === I.SLIME_BALL));
+  const trader = new Mob('wandering_trader', 5.5, 70, 5.5, (kupiecIdx + 0.5) / PROFESSIONS.length);
+  eq('kupiec ma20 serc', trader.health, 20);
+  eq('wymiary jak mieszkańca', `${trader.body.w}x${trader.body.h}`, '0.6x1.95');
+  check('kupiec buduje model (fallback szaty)', trader.group.children.length > 0);
+  check('kupiec ma handel', !!trader.trade && offersFor(trader.trade).length === 8);
+  eq('kupiec znika po dwóch dniach gry (domyślnie)', trader.despawnDay, Infinity);
+  eq('kupiec ma nazwę w HUD', MOB_NAMES.wandering_trader, 'Wędrujący kupiec');
+  check('kupiec nie jest wrogiem ani osadnikiem',
+    !isHostileMob('wandering_trader') && !isVillageMob('wandering_trader'));
+  trader.dispose();
 }
 
 // =================================================================== report

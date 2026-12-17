@@ -93,6 +93,10 @@ export const T = {
   stonecutter_top: 342, stonecutter_side: 343,
   shulker_top: 344, shulker_side: 345,
   jukebox_top: 346, jukebox_side: 347,
+  // 4.52.3: reszta1.14 – bambus, rusztowanie i wykuta lada
+  bamboo_stalk: 348,
+  scaffolding_top: 349, scaffolding_side: 350,
+  lectern_top: 351, lectern_side: 352,
 } as const;
 
 export const B = {
@@ -223,6 +227,9 @@ export const B = {
   HOPPER: 587, REPEATER: 588, REPEATER_ON: 589, COMPARATOR: 590, COMPARATOR_ON: 591,
   ANCIENT_DEBRIS: 592, SMITHING_TABLE: 593, BEACON: 594,
   BLAST_FURNACE: 595, SMOKER: 596, STONECUTTER: 597, SHULKER_BOX: 598, JUKEBOX: 599,
+  // 4.52.3: reszta1.14. UWAGA: bloki i itemy dzielą jedną przestrzeń ID,
+  // a itemy złota zajmują600-643, więc nowe bloki startują od644.
+  BAMBOO: 644, SCAFFOLDING: 645, LECTERN: 646,
 } as const;
 
 export type RenderType =
@@ -567,6 +574,11 @@ def(B.LIME_STAINED_GLASS, 'Zielone barwione szkło', T.stained_glass_lime, { opa
 def(B.PURPLE_STAINED_GLASS, 'Fioletowe barwione szkło', T.stained_glass_purple, { opaque: false, layer: 2, hardness: 0.3, drop: -1, sound: 'glass' });
 def(B.SOUL_LANTERN, 'Latarnia dusz', T.soul_lantern, { solid: false, opaque: false, layer: 1, render: 'lantern', hardness: 3.5, sound: 'metal' });
 def(B.BARREL, 'Beczka', [T.barrel_top, T.barrel_bottom, T.barrel_side], { hardness: 2.5, sound: 'wood' });
+// 4.52.3: reszta1.14 – bambus (roślina jak trzcina, bez wody), rusztowanie
+// (przechodne z cienkim blatem – kolizja niżej) i wykuta lada (pełny blok).
+def(B.BAMBOO, 'Bambus', T.bamboo_stalk, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, sound: 'grass' });
+def(B.SCAFFOLDING, 'Rusztowanie', [T.scaffolding_top, T.scaffolding_side, T.scaffolding_side], { solid: false, opaque: false, layer: 1, hardness: 0, sound: 'wood' });
+def(B.LECTERN, 'Wykuta lada', [T.lectern_top, T.lectern_side, T.lectern_side], { hardness: 2.5, sound: 'wood' });
 def(B.MOSS_BLOCK, 'Blok mchu', T.moss_block, { hardness: 0.1, sound: 'grass' });
 def(B.CALCITE, 'Kalcyt', T.calcite, { hardness: 0.75 });
 def(B.TUFF, 'Tuf', T.tuff, { hardness: 1.5 });
@@ -760,6 +772,13 @@ function collisionFor(d: BlockDef): Float32Array | null {
 
 for (const d of defs) if (d) COLLISION[d.id] = collisionFor(d);
 
+// 4.52.3: rusztowanie (1.14) – tylko górny blat15/16 jak barykada, boki
+// przechodne: można wejść do wieży i się wspinać, a na blacie stanąć.
+// Celownik (selection) dostaje pełny sześcian, żeby łatwo w nie trafić.
+const SCAFFOLDING_PLATE = new Float32Array([0, 7 / 8, 0, 1, 1, 1]);
+const SCAFFOLDING_FULL = new Float32Array([0, 0, 0, 1, 1, 1]);
+COLLISION[B.SCAFFOLDING] = SCAFFOLDING_PLATE;
+
 // 2.26: pełny sześcian = blok zasłania całą ścianę sąsiada. Liczy się
 // FAKTYCZNY kształt bryły (pudełko kolizji), a nie sama flaga `opaque`.
 //
@@ -834,6 +853,8 @@ export function collisionBoxesAt(world: ShapeWorld, x: number, y: number, z: num
 
 /** Selection is one block tall; the extra half-block is a physical barrier only. */
 export function selectionBoxesAt(world: ShapeWorld,x:number,y:number,z:number): Float32Array | null {
+  // 4.52.3: celownik rusztowania jest pełny (łatwe kliknięcie), a kolizja – cienki blat.
+  if (world.peekBlock(x, y, z) === B.SCAFFOLDING) return SCAFFOLDING_FULL;
   if(!isFence(world.peekBlock(x,y,z)))return collisionBoxesAt(world,x,y,z);
   const get=(nx:number,ny:number,nz:number)=>world.hasChunk(Math.floor(nx/CS),Math.floor(nz/CS))?world.peekBlock(nx,ny,nz):B.AIR;
   return fenceBoxes(fenceMask(get,x,y,z),false);
@@ -1088,6 +1109,11 @@ export function buildingItem(id: number): number {
   if (id === B.CAMPFIRE_OFF) return B.CAMPFIRE;
   return isStairs(id) ? stairsBase(id) : isSlab(id) ? slabBase(id) : id;
 }
+/** 4.52.3: rusztowanie – wspinaczka, wsparcie sieci i spadanie (1.14). */
+export function isScaffolding(id: number): boolean {
+  return id === B.SCAFFOLDING;
+}
+
 export function isSlabDouble(id: number): boolean {
   return id >= B.OAK_SLAB_DOUBLE && id <= B.QUARTZ_SLAB_DOUBLE;
 }

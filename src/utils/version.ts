@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.51.2';
-export const GAME_RELEASE_NAME = 'Płynne 60 FPS';
+export const GAME_VERSION = '4.52.3';
+export const GAME_RELEASE_NAME = 'Bambus i kupiec';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.3: Bambus i kupiec',
+    text: 'Reszta aktualizacji1.14: bambus rośnie na trawie, ziemi, piasku i mchu bez wody (do16 segmentów), z niego robi się rusztowanie – wspina się je jak drabina, stoi się na jego blacie, a niepodparta cała sieć spada jak sypki blok. Wykuta lada powstaje z4 półek i biblioteczki (jak w grze). Wędrujący kupiec pojawia się rzadko przy graczu (co10–20 minut), sprzedaje za szmaragdy sadzonki, kwiaty, trzcinę, kaktusy, lilię, bambus i kule szlamu, a po dwóch dniach gry znika – zabici nic nie zostawiają. Receptury sprawdzone z danych vanilli (6 bambusów + struna =6 rusztowań).',
+  },
   {
     title: '4.51.2: Płynne 60 FPS',
     text: 'Aktualizacja wydajnościowa: cel to stałe 60 klatek nawet na starym komputerze. Automat jakości reaguje już przy ~57 FPS (wcześniej dopiero przy 40) i na bardzo wolnym sprzęcie schodzi przez wszystkie stopnie w ~2 sekundy zamiast ~6. Profil „minimalny" rysuje trzy chunki zamiast czterech, tnie cząsteczki i LOD, a dodatkowo wyłącza chmury. Dynamiczna rozdzielczość zaczyna działać przy 58 FPS zamiast26 i schodzi aż do40% skali (wcześniej55%). Wykrywanie słabego desktopu – w tym renderowanie programowe llvmpipe ze starych sterowników Mesa na Ubuntu – startuje z presetu „Niskie" albo „Ziemniak" zamiast „Średniego", a na komputerze presety bateriowe nie ograniczają klatek do30, bo liczy się płynność60.',

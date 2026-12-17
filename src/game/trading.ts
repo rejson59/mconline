@@ -112,6 +112,24 @@ export const PROFESSIONS: Profession[] = [
       offer('bell', 4, [{ id: I.EMERALD, count: 6 }], { id: B.BELL, count: 1 }, 2, 5),
     ],
   },
+  {
+    // 4.52.3: wędrujący kupiec (1.14) – sprzedaje za szmaragdy „towar z
+    // ogrodu i lasu". Przybliżona tabela na podstawie ofert z gry.
+    id: 'kupiec',
+    name: 'Wędrujący kupiec',
+    color: '#3f6ea8',
+    offers: [
+      offer('sapling', 1, [{ id: I.EMERALD, count: 1 }], { id: B.SAPLING, count: 5 }, 16, 1),
+      offer('birch_sapling', 1, [{ id: I.EMERALD, count: 1 }], { id: B.BIRCH_SAPLING, count: 5 }, 16, 1),
+      offer('poppy', 1, [{ id: I.EMERALD, count: 1 }], { id: B.FLOWER_RED, count: 5 }, 12, 1),
+      offer('dandelion', 1, [{ id: I.EMERALD, count: 1 }], { id: B.FLOWER_YELLOW, count: 5 }, 12, 1),
+      offer('cane', 1, [{ id: I.EMERALD, count: 1 }], { id: B.SUGARCANE, count: 3 }, 12, 1),
+      offer('cactus', 1, [{ id: I.EMERALD, count: 1 }], { id: B.CACTUS, count: 3 }, 12, 1),
+      offer('lily', 1, [{ id: I.EMERALD, count: 1 }], { id: B.LILY_PAD, count: 2 }, 12, 1),
+      offer('bamboo', 1, [{ id: I.EMERALD, count: 1 }], { id: B.BAMBOO, count: 6 }, 16, 1),
+      offer('slime', 2, [{ id: I.EMERALD, count: 2 }], { id: I.SLIME_BALL, count: 2 }, 8, 2),
+    ],
+  },
 ];
 
 export interface VillagerState {

@@ -121,6 +121,10 @@ const names: Record<string, number> = {
   glass_pane: B.GLASS_PANE,
   fire: B.FIRE,
   soul_fire: B.SOUL_FIRE,
+  // 4.52.3: reszta1.14 – bambus, rusztowanie i wykuta lada
+  bamboo: B.BAMBOO,
+  scaffolding: B.SCAFFOLDING,
+  lectern: B.LECTERN,
   bread: I.BREAD,
   stick: I.STICK,
   coal: I.COAL,

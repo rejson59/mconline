@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "26.3",
-  "runtimeVersion": "4.51.2",
-  "sourceFingerprint": "258edf8af9042cf5716d6d22244a99faaafb1892641069ccccc5bd764cc83719",
+  "runtimeVersion": "4.52.3",
+  "sourceFingerprint": "4d579a0a188f5f30e69cb020714ac5ec5452a9e22ab11b325929140bc3bf339b",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -96,17 +96,17 @@
     "src/game/art/menuPanoramas.generated.ts": "f72b235c4c686d1139c5d2c853674b7661f1e58164d9690839908441d499294b",
     "src/game/art/miniPng.ts": "1d40fff64dee8eeb71150c8639407d73644f5b27d3b2638388206062f7978477",
     "src/game/art/spriteTex.ts": "c34e79e01574bb8e23f2680327571d451e1cbd3b0de565795832804a1343fabb",
-    "src/game/art/survivalMining.generated.ts": "9a6d0a2c2400d6e26bb269d8de3cb95ffa1d435458d00671ed4345c44fd367ec",
+    "src/game/art/survivalMining.generated.ts": "db463f3035fb1f8fca41239ca14a30f605a5ec1f210f5908926a349300cae17b",
     "src/game/art/survivalRecipes.generated.ts": "3d9f328244b2b447a566f53e074aecc53667fe3e3a0586d2056cc0e83e92d84e",
     "src/game/art/uiSprites.ts": "1c38c1be021ef653167a768ccc044596465dbfeb05bca5d23b01726360069cb3",
     "src/game/art/vanillaArt.generated.ts": "de7b793034eaf69247a53f14c7a37c53cd45230e85f5b963822745c7e5edf1ff",
     "src/game/asyncMesher.ts": "7d4ad6ec51fc4ce4d18e66061f1e61d0b4d78b844202e2405d9f4e81bb27037b",
-    "src/game/audio.ts": "bcf529014a9d1a0b5b1058a1d73fb38396a5ae767013b35f9d16c3f53d3f7c4a",
+    "src/game/audio.ts": "eb0c81cc74ab05219774c32548dfa45f5d8c76d22cdaf57b7829b6ee130d13aa",
     "src/game/bedItem.ts": "f3fe24b1bf70db8a98f911e20911418edce596640b711ee67d2a63b78ce4e123",
     "src/game/biomeMap.ts": "0f57fad71063987de1202f18333942f1cecf0d1d2d63815d5b0c0b6c743bcd97",
     "src/game/blast.ts": "3d26c6c29b3d949121b2676d209d51053e952710edd8fac3b76c6f06b318c3ab",
     "src/game/blockItemDisplay.ts": "aeb8586dfc5ae061efcf237a87759ff91580232e508dde612f40dcfe7eeff41a",
-    "src/game/blocks.ts": "5fade61b1d500ad7dd561c5ef2ab3e693895f2a89593fcfa25dee537768a915e",
+    "src/game/blocks.ts": "58c30e7341de2c5f4c364e28b6a21603369bbadce459c68a576c9147bb7f4342",
     "src/game/boat.ts": "0b0af7a39d8e3f5b1c1ca19cf3f11ff07f77c947df6664d76461d1d1294ca8d0",
     "src/game/brewing.ts": "d0ee3eaa03ef128b135d10104c867d86f93f41f0284385e37ca19bb2b4686ea6",
     "src/game/brewingArt.ts": "50ed820bb1fb37c4b778a82889986830cccf0532d4ae33ce3077b1b9c0290bbd",
@@ -122,13 +122,13 @@
     "src/game/communityAccount.ts": "8aeffc0b7224315e9331c8a51d501e8295e549fb52e35fad2f083f48b44a2514",
     "src/game/constants.ts": "eba9e3e2fb47bfc7d16c51cb13158e9b6fb30c5179276e92f5435075920c6337",
     "src/game/containerLayout.ts": "60cc2aa82c276c8836ef29091cbabbb31f7fc194b84b86f6805710455ef39cbe",
-    "src/game/creativeCategories.ts": "1d4c02f9f3a2eddb599ac5968acb32918971d30354bc8000825ea4fdca07f8f9",
+    "src/game/creativeCategories.ts": "017d4965da52f4f0e75cff33000aec0edddd1b1f5601d08bcfb128b865beb373",
     "src/game/deathMessages.ts": "a3aac0f6eff6d2d4bb0abc50c282d3a4692bcd9dac9ba802f68e5e4e82dc8380",
     "src/game/decorationMask.ts": "89d4675ebb69cfabb92b51e2d5ba16a5fe055a3c069146bee2c1603127299e50",
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
     "src/game/enchant.ts": "7048446d4999e05cb10331b6da75854eee58f8377c9ece9e64bf0ba241ecfd81",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "cf4cc60e04a741ba2072f83e9f66426fd63280f2d4277525a9de95597e93a859",
+    "src/game/engine.ts": "ccdc5bec90f3e632db5aee2690794ce403711ac5500193c9ca43c01a383e849e",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "f98cdbeb90c2387e9502c027ce7bfb95d13fb90e4ba888a62b5af79c644e9366",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -140,10 +140,10 @@
     "src/game/frameTimes.ts": "73452687036d27f5c5907b7ec71ad814880a3fc08ece2e8fda048a33fb299636",
     "src/game/furnace.ts": "3995fb9db8320a788f1c6e39fdb1f672a568943547601b86402c634b07bc88aa",
     "src/game/furnaceArt.ts": "2c5671b9bcbe35cd50a54a73b87aa093982efed00313858c91d50109f5b5353d",
-    "src/game/gravity.ts": "e608d3ead0581eafe4602a7e9bc6d6a3617cbc296d402b0caad0d01969030d0c",
+    "src/game/gravity.ts": "0f9adfbb7724fc776d079398b65ae9b8696ede70dfff68d1db8502431e016b84",
     "src/game/heldLightField.ts": "d357a5c203a4b07d2aea051216bfb15c96c518bae4c6ef3fe45567f0dfb19b5c",
     "src/game/hunger.ts": "b966ba52bb4748de4368656ae438c60ca04844f4fc721f8e17f8cc1d6e8090d6",
-    "src/game/inventory.ts": "fc128314e71a8c7abdb4e8912be6eea786a4c159b38c29cf5a7f6b780d5708b5",
+    "src/game/inventory.ts": "6ee7a8d20857934d40fb40d6aa4a726b6a57d8de956eb4d3c4ef143763f60780",
     "src/game/inventoryNavigation.ts": "14b1d74681f65f49d9d72be8c0135620ee8fbfe92991c0479a29d12314f84df4",
     "src/game/itemIcons.ts": "07d997c16a5d2ef51b76acaae7f1043db13d4413988f0e015176d9813d88276d",
     "src/game/itemShape.ts": "46e9eb619be2b3f3612b8e807477c23db8f132c1fff10ed4ef66020700d7a2d6",
@@ -157,11 +157,11 @@
     "src/game/meshProtocol.ts": "4dbac43533ac9afea92349dbc0240590f923532c31be7524c76c69e96e35c0ce",
     "src/game/minecart.ts": "11e95ad9ee7b1f6176a632313ad2af5eae245adffbe7ebe219c45e36589f2f94",
     "src/game/mining.ts": "891dda704f5772fdce7818a849de78118d648f31e9317c9707a7e6b9aa00f60f",
-    "src/game/mobModels.ts": "71840f05a09f207f436c48bca323315c3a144a386fd17fbb45f8cc8f2770b576",
+    "src/game/mobModels.ts": "4d3eff831fa95d80c5adef4f33a6ae75583d71494c4fb1f6beedcb162d80f360",
     "src/game/mobMotion.ts": "bfb431f9cda13f7dce56d97a551f70fce7b64c3a39a60b4ad17140425a6d581b",
     "src/game/mobSwimming.ts": "9472c3488856e35396eb572b22e8cb3c030f6ea1fb6a95ae6fd3d8e691432458",
     "src/game/mobTextures.ts": "6574a0ec3789ea2f15bae3f028a8d09f4cf18ac595fb2775b7f57f6b0cf723d5",
-    "src/game/mobs.ts": "5f5692c9165e4c6da915d21c9c6fc5c880d12b3a2e9baeaa1e0d8e3cdb4b32aa",
+    "src/game/mobs.ts": "5ed48f06b81e06651df9f99cd0a3c118a1c43bfb1c04fb9927427e868d6a50ec",
     "src/game/multiplayerLease.ts": "f8bbabf1531cf78e7fa2c95ce7d636b8c40e7adce5cc04aefbc965a6009fdca1",
     "src/game/net.ts": "099afdc6e79f075f481db652517127943bd7a45892d3e995b9a6504fd2a7377e",
     "src/game/netSmooth.ts": "bbd29b4de4a3c57ec3c398f28fa9713168760b5176de52072f17087bd3f1b400",
@@ -195,8 +195,8 @@
     "src/game/stonecutter.ts": "a4eaa684ca670a9bcfc5cf62dc6e4075cdfca9eeccb54eb8e8a9bfc9cc0c0b60",
     "src/game/structures.ts": "d32b98476442af987e40cc004e9fca57d79b5b2e778762bf7ea86619f67c32e5",
     "src/game/support.ts": "39f59717048dc5ba7f4b30638ebaa9c6bd0dc3ad0a322e571297b42b483ee5c4",
-    "src/game/textures.ts": "3020d89bf3c424aa1cc94796432bdfef29456619bcba4a16d37a509e42ac519b",
-    "src/game/trading.ts": "26de937514f364abef4d556046e59b422f6521b50bbff1e518627c582b972c75",
+    "src/game/textures.ts": "3c3e70d88615f57514fd07e6e84912d2e36fc0be121c2c640d649dd199252ef6",
+    "src/game/trading.ts": "84e6a199462091c61d51e09a7838a3704fae643dd2644a0c3b3ac195eda8e131",
     "src/game/trapdoorItem.ts": "0a1c5eded33d7a67ba2583e89f9d2fab85e56427b2b650a1de0580bef7bfcbeb",
     "src/game/trapdoorUV.ts": "939463af2d82c0e8b37b20aea46d23257341731a24b23dae719907e5063c684f",
     "src/game/trees.ts": "89d4660230c9098e7e9db3626ddd8e9a245cc2c654915450b79df9c164f4ca68",
@@ -216,7 +216,7 @@
     "src/utils/soundSettings.ts": "5931f8154d3ce6097a86c81d41d543bddf98d4d82b4441e640955191d7d3e519",
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
-    "src/utils/version.ts": "469eda34e6a7d9cbfaf295cc357d17866ffe5952d9e079c6429751c7d2d9fac0",
+    "src/utils/version.ts": "d2e0ca3009245296368bfaadab9fbb3c59a92943b909dacdb539997bad0eb97e",
     "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
   },
   "overall": {
@@ -272,10 +272,10 @@
     "meaning": "Pinned file/data inventory, not a complete behavior denominator."
   },
   "runtime": {
-    "version": "4.51.2",
+    "version": "4.52.3",
     "runtimeReference": "Minecraft: Java Edition 1.20.4",
-    "registeredBlockStates": 385,
-    "creativeBlockEntries": 215,
+    "registeredBlockStates": 388,
+    "creativeBlockEntries": 218,
     "registeredItems": 152,
     "enchantments": [
       {
@@ -435,7 +435,8 @@
       "blaze",
       "wither_skeleton",
       "pillager",
-      "ravager"
+      "ravager",
+      "wandering_trader"
     ],
     "biomeLabels": [
       "Równiny",
@@ -486,10 +487,10 @@
       "yellow_dye_from_dandelion"
     ],
     "referenceExceptions": [],
-    "runtimeRecords": 249,
+    "runtimeRecords": 251,
     "uniqueMappedSignatures": 27,
     "excludedRuntimeRecords": {
-      "unmapped-identities": 222
+      "unmapped-identities": 224
     },
     "meaning": "Data-shape equality in explicitly mapped crafting subset only. Not original-client execution, crafting behavior, whole-crafting completion or global progress. Not-matched is NOT proof of a missing runtime recipe."
   },
