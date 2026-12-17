@@ -73,7 +73,7 @@ const HELD_LIGHT_ITEMS: ReadonlySet<number> = new Set<number>([
 ]);
 
 /** Mobs that attack the player – used for the night/cave spawn cap. */
-const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton', 'pillager', 'ravager']);
+const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton', 'pillager', 'ravager', 'piglin', 'hoglin', 'zombified_piglin']);
 import { Inventory, RECIPES, mergeable, copyStack, type Stack } from './inventory';
 import { arraySlots, quickMove, swapSlots, collectStacks, distributeCursor, slotLimit, type StackSlot, type SlotArea, type SlotAction } from './inventoryNavigation';
 import { COMMANDS, commandByName, searchCommands } from './commands';
@@ -130,6 +130,7 @@ import {
   villagerTitle,
   PROFESSIONS,
   createVillagerState,
+  rollBarter,
   type TradeBlock,
   type TradeOffer,
   type VillagerState,
@@ -424,6 +425,9 @@ export const MOB_NAMES: Record<MobType, string> = {
   wither_skeleton: 'Witherowy szkielet',
   pillager: 'Najeźdźca',
   ravager: 'Ravager',
+  piglin: 'Piglin',
+  hoglin: 'Hoglin',
+  zombified_piglin: 'Zombifikowany piglin',
 };
 
 /** A sand/gravel block tumbling down until it lands. */
@@ -2777,6 +2781,16 @@ export class Game {
     }
     if (mob && dist < blockDist && (mob.type === 'villager' || mob.type === 'wandering_trader') && !mob.dead) {
       this.openTrade(mob);
+    } else if (mob && dist < blockDist && mob.type === 'piglin' && !mob.dead && mob.goldSafe && held?.id === I.GOLD) {
+      // 4.52.4: barter (1.16) – neutralny piglin przyjmuje sztabkę złota
+      // i rzuca losowy towar z przybliżonej tabeli.
+      this.placeCooldown = 0;
+      this.consumeSelected();
+      const drop = rollBarter();
+      if (!this.inventory.add(drop.id, drop.count)) {
+        this.spawnDrop(drop.id, drop.count, mob.body.pos.x, mob.body.pos.y + 1, mob.body.pos.z);
+      }
+      this.message(`Piglin handluje: ${ITEMS[drop.id]?.name ?? '?'} ×${drop.count}.`);
     } else if (mob && dist < blockDist && mob.type === 'wolf' && !mob.tamed && !mob.dead && held?.id === I.BONE) {
       this.placeCooldown = 0;
       this.tryUse();
@@ -3511,8 +3525,14 @@ export class Game {
   /** Opening and breaking an unopened marker must award the same themed loot. */
   private generatedChest(x: number, y: number, z: number) {
     const ctx = this.world.villageContext?.();
-    const kind = !this.isInNether && ctx ? explorationLootKind(ctx, x, y, z) : 'cave';
+    // 4.52.4: skrzynie w Netherze (twierdza i bastiony) mają własny łup (1.16).
+    const kind = this.isInNether ? 'nether' : ctx ? explorationLootKind(ctx, x, y, z) : 'cave';
     return lootChest(this.world.seed, x, y, z, kind);
+  }
+
+  /** 4.52.4: gracz ma na sobie choć jeden element złotego pancerza (1.16). */
+  private wearsGoldArmor() {
+    return this.armor.some((s) => !!s && (s.id === I.GOLD_HELMET || s.id === I.GOLD_CHEST || s.id === I.GOLD_LEGS || s.id === I.GOLD_BOOTS));
   }
 
   private enderChestStorageKey(): string {
@@ -5526,10 +5546,11 @@ export class Game {
           ravager: 'ravager',
           blaze: 'blaze', plomyk: 'blaze', 'płomyk': 'blaze',
           wither_skeleton: 'wither_skeleton', wither: 'wither_skeleton', mroczny_szkielet: 'wither_skeleton',
+          piglin: 'piglin', hoglin: 'hoglin', zombified_piglin: 'zombified_piglin', zombifikowany: 'zombified_piglin', piglin_zombifikowany: 'zombified_piglin',
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, golem, enderman, slime, ghast, blaze, wither_skeleton');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton');
           break;
         }
         const d = this.lookDir();
@@ -10007,6 +10028,13 @@ export class Game {
     }
     // remove dead / far
     for (const m of this.mobs) {
+      // 4.52.4: piglin w Overworldie zombifikuje się po5 min (1.16), a na
+      // bieżąco wie, czy gracz ma złoty pancerz (neutralność i barter).
+      if (m.type === 'piglin' && !m.dead) {
+        m.goldSafe = this.wearsGoldArmor();
+        if (this.isInNether) m.overworldTime = 0;
+        else if ((m.overworldTime += dt) >= 300) m.zombify();
+      }
       // 2.31: własny dźwięk śmierci, grany raz przy zejściu zdrowia do zera.
       if(this.mobSimulating)this.mobCaptureRegion=m.netRegion;
       if (m.dead && !m.deathCried) {
@@ -10082,7 +10110,7 @@ export class Game {
             } else if (roll < 0.25 && this.openAir(pos.x, pos.y + 1, pos.z, 1, 5)) {
               this.spawnMob('ghast', pos.x, pos.y + 3, pos.z);
             } else {
-              const type: MobType = roll < 0.4 ? 'blaze' : roll < 0.6 ? 'wither_skeleton' : roll < 0.8 ? 'zombie' : 'skeleton';
+              const type: MobType = roll < 0.22 ? 'piglin' : roll < 0.40 ? 'zombified_piglin' : roll < 0.50 ? 'hoglin' : roll < 0.66 ? 'blaze' : roll < 0.78 ? 'wither_skeleton' : roll < 0.89 ? 'zombie' : 'skeleton';
               this.spawnMob(type, pos.x, pos.y + 0.1, pos.z);
             }
           }
@@ -10899,6 +10927,16 @@ export class Game {
       if (m.captain) this.spawnDrop(I.OMINOUS_BANNER, 1, x, y, z);
     } else if (m.type === 'ravager') {
       // Ravager poza XP nic nie zostawia (jak w Java).
+    } else if (m.type === 'piglin') {
+      // Piglin nie zostawia łupów (jak w Java).
+    } else if (m.type === 'zombified_piglin') {
+      // 4.52.4: 0–1 zgniłe mięso i szansa na bryłkę złota (1.16).
+      if (Math.random() < 0.5) this.spawnDrop(I.ROTTEN_FLESH, 1, x, y, z);
+      if (Math.random() < 0.5) this.spawnDrop(I.GOLD_NUGGET, 1, x, y, z);
+    } else if (m.type === 'hoglin') {
+      // 4.52.4: 0–1 surowa wieprzowina i0–1 skóra (1.16).
+      if (Math.random() < 0.5) this.spawnDrop(I.RAW_PORK, 1, x, y, z);
+      if (Math.random() < 0.5) this.spawnDrop(I.LEATHER, 1, x, y, z);
     } else if (m.type === 'wandering_trader') {
       this.message('Wędrujący kupiec nic nie zostawia – znika tak szybko, jak się pojawił.');
     } else if (m.type === 'villager') {

@@ -32,6 +32,9 @@ const MOB_LABELS: Record<string, string> = {
   wither_skeleton: 'Witherowy szkielet',
   pillager: 'Najeźdźca',
   ravager: 'Ravager',
+  piglin: 'Piglin',
+  hoglin: 'Hoglin',
+  zombified_piglin: 'Zombifikowany piglin',
   dragon: 'Smok Kresu',
   ender_dragon: 'Smok Kresu',
 };

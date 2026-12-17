@@ -473,7 +473,7 @@ export function requiredPickTier(blockId: number): number {
   // czerwony kamień żelaza, a kwarc wystarczy drewniany kilof.
   if (blockId === B.DIAMOND_ORE || blockId === B.EMERALD_ORE) return 3;
   if (blockId === B.IRON_ORE) return 2;
-  if (blockId === B.GOLD_ORE) return 3;
+  if (blockId === B.GOLD_ORE || blockId === B.NETHER_GOLD_ORE) return 3;
   if (blockId === B.LAPIS_ORE || blockId === B.LAPIS_BLOCK) return 2;
   if (blockId === B.REDSTONE_ORE) return 3;
   if (blockId === B.QUARTZ_ORE) return 1;
@@ -481,7 +481,7 @@ export function requiredPickTier(blockId: number): number {
   if (blockId === B.GOLD_BLOCK || blockId === B.DIAMOND_BLOCK) return 3;
   if (blockId === B.IRON_BLOCK) return 2;
   if (blockId === B.ANVIL) return 1;
-  if (blockId === B.NETHER_BRICKS || blockId === B.BLACKSTONE || blockId === B.BASALT) return 1;
+  if (blockId === B.NETHER_BRICKS || blockId === B.BLACKSTONE || blockId === B.BASALT || blockId === B.GILDED_BLACKSTONE) return 1;
   if (PICK_BLOCKS.has(blockId) && !HAND_HARVESTABLE_PICK.has(blockId)) return 1;
   return 0;
 }
@@ -588,7 +588,7 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
       // cross plants (flowers, saplings, tall grass, torch) drop as themselves
       return [{ id: blockId, count: 1 }];
     }
-    if (blockId === B.COAL_ORE || blockId === B.DIAMOND_ORE || blockId === B.IRON_ORE || blockId === B.GOLD_ORE ||
+    if (blockId === B.COAL_ORE || blockId === B.DIAMOND_ORE || blockId === B.IRON_ORE || blockId === B.GOLD_ORE || blockId === B.NETHER_GOLD_ORE ||
         blockId === B.LAPIS_ORE || blockId === B.EMERALD_ORE || blockId === B.REDSTONE_ORE || blockId === B.QUARTZ_ORE || blockId === B.STONE || blockId === B.GLASS || blockId === B.GLASS_PANE || blockId === B.ICE ||
         blockId === B.LEAVES || blockId === B.BIRCH_LEAVES || blockId === B.ACACIA_LEAVES || blockId === B.JUNGLE_LEAVES || blockId === B.GRASS || blockId === B.SNOW ||
         blockId === B.FARMLAND || (blockId >= B.CROP0 && blockId <= B.CROP3)) {
@@ -615,6 +615,10 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
   if (blockId === B.CLAY && !opts.silk) return [{id:I.CLAY_BALL,count:4}];
   if (blockId === B.HONEYCOMB_BLOCK) return [{ id: B.HONEYCOMB_BLOCK, count: 1 }];
   if (blockId === B.IRON_ORE || blockId === B.GOLD_ORE) return [{ id: blockId === B.IRON_ORE ? I.RAW_IRON : I.RAW_GOLD, count: oreDropMultiplier(fortune) }];
+  // 4.52.4: ruda złota Netheru (1.16) – bryłki zamiast sztabki; pozłacany
+  // czernit wypada sobą, a10% szansy dorzuca bryłkę złota.
+  if (blockId === B.NETHER_GOLD_ORE) return tier >= 3 ? [{ id: I.GOLD_NUGGET, count: (2 + Math.floor(Math.random() * 4)) * oreDropMultiplier(fortune) }] : [];
+  if (blockId === B.GILDED_BLACKSTONE) return Math.random() < 0.1 ? [{ id: B.GILDED_BLACKSTONE, count: 1 }, { id: I.GOLD_NUGGET, count: 1 }] : [{ id: B.GILDED_BLACKSTONE, count: 1 }];
   // płyty: górna dropuje dolną
   if (blockId === B.OAK_SLAB_TOP || blockId === B.STONE_SLAB_TOP || blockId === B.COBBLE_SLAB_TOP || blockId === B.BRICK_SLAB_TOP || blockId === B.SANDSTONE_SLAB_TOP || blockId === B.NETHER_BRICK_SLAB_TOP || blockId === B.QUARTZ_SLAB_TOP) {
     const base = BLOCKS[blockId]?.drop;

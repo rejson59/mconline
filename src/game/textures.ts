@@ -1595,6 +1595,31 @@ export function buildAtlas(): AtlasResult {
     }
   }
 
+  // 4.52.4: ruda złota Netheru i pozłacany czernit (1.16)
+  {
+    // Ruda złota Netheru: czerwony netherrack z złotymi bryłkami.
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        px(T.nether_gold_ore, x, y, [122, 46, 46], 0.85 + fbm(x, y, 251, 2) * 0.3);
+      }
+    }
+    for (const [ox2, oy2] of [[3, 3], [4, 3], [3, 4], [11, 5], [12, 5], [11, 6], [5, 11], [6, 11], [6, 12], [12, 12]]) {
+      px(T.nether_gold_ore, ox2, oy2, [246, 208, 74], 0.95 + fbm(ox2, oy2, 252, 1) * 0.1);
+    }
+    px(T.nether_gold_ore, 4, 4, [214, 176, 58]);
+    px(T.nether_gold_ore, 12, 6, [214, 176, 58]);
+    px(T.nether_gold_ore, 5, 12, [214, 176, 58]);
+    // Pozłacany czernit: ciemny kamień ze złotymi żyłkami.
+    for (let y = 0; y < 16; y++) {
+      for (let x = 0; x < 16; x++) {
+        px(T.gilded_blackstone, x, y, [42, 38, 46], 0.85 + fbm(x, y, 253, 3) * 0.35);
+      }
+    }
+    for (const [ox2, oy2] of [[2, 5], [3, 5], [8, 2], [9, 2], [9, 3], [13, 9], [12, 10], [5, 13], [6, 13], [10, 7]]) {
+      px(T.gilded_blackstone, ox2, oy2, [238, 198, 82], 0.95);
+    }
+  }
+
   // Moss, Calcite & Tuff
   {
     const r = R(246);

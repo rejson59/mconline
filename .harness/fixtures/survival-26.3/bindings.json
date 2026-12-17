@@ -112,6 +112,8 @@
     "bamboo": 644,
     "scaffolding": 645,
     "lectern": 646,
+    "gilded_blackstone": 647,
+    "nether_gold_ore": 648,
     "bread": 109,
     "stick": 100,
     "coal": 101,
@@ -676,6 +678,8 @@
     "599": "jukebox",
     "644": "bamboo",
     "645": "scaffolding",
-    "646": "lectern"
+    "646": "lectern",
+    "647": "gilded_blackstone",
+    "648": "nether_gold_ore"
   }
 }

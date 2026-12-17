@@ -98,7 +98,7 @@ import {
 } from '../src/game/skins';
 import { aabbIntersectsBlock, autoJumpAhead, stepBody, STEP_HEIGHT, type Body } from '../src/game/physics';
 import { fallPath, fallColumnHeight, isCrushable, isFallingBlock, isSupported, scaffoldingSupported } from '../src/game/gravity';
-import { Mob, isHostileMob, isVillageMob, mobVariantForBiome, SHEEP_WOOL_COLORS, woolBlockFor, type MobType } from '../src/game/mobs';
+import { Mob, isHostileMob, isUndeadMob, isVillageMob, mobVariantForBiome, FIRE_IMMUNE, SHEEP_WOOL_COLORS, woolBlockFor, type MobType } from '../src/game/mobs';
 import { kindForColor, partTexture, texturePixels, textureCount, avatarMaterial, type MobTexKind } from '../src/game/mobTextures';
 import { decodePng } from '../src/game/art/miniPng';
 import { MOB_MODELS, boxFaces, buildMobModel, mobSkinTexture, mobModelCount } from '../src/game/mobModels';
@@ -139,6 +139,7 @@ import { VILLAGE_CELL, villageInCell, villageSpawnSpots, villageGroundAt, applyV
 import {
   PROFESSIONS, VILLAGER_LEVEL_XP, applyTrade, canTrade, createVillagerState, offersFor,
   professionFor, restockIfDue, restockIn, usesLeft, villagerLevel, villagerProgress, villagerTitle,
+  BARTER, rollBarter,
 } from '../src/game/trading';
 import { getAtlas, AVG_COLOR } from '../src/game/textures';
 import { BITE_MAX, BITE_MIN, BITE_WINDOW, PATIENCE, biteDelay, cookedOf, isFishStack, rollCatch } from '../src/game/fishing';
@@ -3217,10 +3218,11 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.3', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Bambus i kupiec', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.4', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Pigliny i bastiony', GAME_RELEASE_NAME);
   check('4.51.2 highlights mention the60 FPS release', RELEASE_HIGHLIGHTS.some((h) => /4\.51\.2/.test(h.title) && /60 FPS|60 klatek/.test(h.text)));
   check('4.52.3 highlights mention the bamboo release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.3/.test(h.title) && /bambus/i.test(h.text)));
+  check('4.52.4 highlights mention the piglin release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.4/.test(h.title) && /piglin/i.test(h.text)));
   // 4.52.0: Walka i obrona – zaklęcia bojowe, ogień, Zaraza i dropy.
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
@@ -4592,7 +4594,7 @@ section('2.16: pikselowe tekstury mobów i graczy');
   const w = new World(4242);
   w.getChunk(0, 0);
   const h = w.heightAt(6, 6);
-  const allTypes: MobType[] = ['pig', 'zombie', 'sheep', 'cow', 'chicken', 'creeper', 'spider', 'skeleton', 'wolf', 'villager', 'golem', 'enderman', 'slime', 'ghast'];
+  const allTypes: MobType[] = ['pig', 'zombie', 'sheep', 'cow', 'chicken', 'creeper', 'spider', 'skeleton', 'wolf', 'villager', 'golem', 'enderman', 'slime', 'ghast', 'piglin', 'hoglin', 'zombified_piglin'];
   const noTex: string[] = [];
   for (const type of allTypes) {
     const m = new Mob(type, 6.5, h + 1, 6.5);
@@ -4609,7 +4611,7 @@ section('2.16: pikselowe tekstury mobów i graczy');
     m.dispose();
   }
   eq('każdy mob ma teksturowane części ciała', noTex.length, 0);
-  check('wszystkie 14 mobów przeszło kontrolę', allTypes.length === 14, `${allTypes.length}`);
+  check('wszystkie 17 mobów przeszło kontrolę', allTypes.length === 17, `${allTypes.length}`);
 
   // Slime jest półprzezroczysty (jak w Minecrafcie), oczy pozostają ostre.
   const slime = new Mob('slime', 6.5, h + 1, 6.5);
@@ -11148,6 +11150,69 @@ section('4.52.3: Bambus i kupiec – reszta1.14');
   check('kupiec nie jest wrogiem ani osadnikiem',
     !isHostileMob('wandering_trader') && !isVillageMob('wandering_trader'));
   trader.dispose();
+}
+
+// =================================================================== 4.52.4
+section('4.52.4: Pigliny i bastiony – Nether 1.16');
+{
+  // Nowe bloki Netheru.
+  eq('ruda złota Netheru ma polską nazwę', BLOCKS[B.NETHER_GOLD_ORE]?.name, 'Ruda złota Netheru');
+  eq('pozłacany czernit ma polską nazwę', BLOCKS[B.GILDED_BLACKSTONE]?.name, 'Pozłacany czernit');
+  eq('poziom wydobycia rudy złota Netheru jak złota', requiredPickTier(B.NETHER_GOLD_ORE), requiredPickTier(B.GOLD_ORE));
+  check('pozłacany czernit wymaga kilofa', requiredPickTier(B.GILDED_BLACKSTONE) >= 1);
+  const ngDrops = blockDrops(B.NETHER_GOLD_ORE, I.IRON_PICK);
+  eq('ruda złota Netheru dropuje bryłki', ngDrops.length === 1 && ngDrops[0].id === I.GOLD_NUGGET, true);
+  check('bryłki2–5 jak w grze', !!ngDrops[0] && ngDrops[0].count >= 2 && ngDrops[0].count <= 5, `${ngDrops[0]?.count}`);
+  eq('gołą ręką ruda nie wypada', blockDrops(B.NETHER_GOLD_ORE, 0).length, 0);
+  let gildedNugget = false;
+  for (let i = 0; i < 80; i++) {
+    if (blockDrops(B.GILDED_BLACKSTONE, I.IRON_PICK).some((s) => s.id === I.GOLD_NUGGET)) { gildedNugget = true; break; }
+  }
+  check('pozłacany czernit czasem dorzuca bryłkę', gildedNugget);
+  eq('pozłacany czernit wypada sobą', blockDrops(B.GILDED_BLACKSTONE, I.IRON_PICK)[0]?.id, B.GILDED_BLACKSTONE);
+
+  // Łup Netheru (skrzynie twierdzy i bastionów).
+  const netherChest = lootChest(7, 3, 40, 5, 'nether');
+  check('skrzynia netherowa nie jest pusta', netherChest.slots.some((s) => !!s));
+
+  // Barter piglina (1.16).
+  check('tabela barteru nie jest pusta', BARTER.length >= 10, `${BARTER.length}`);
+  check('wszystkie towary barteru istnieją w grze',
+    BARTER.every((b) => (!!ITEMS[b.id] || !!BLOCKS[b.id]) && b.count > 0 && b.weight > 0));
+  const rolled = new Set<number>();
+  for (let i = 0; i < 300; i++) rolled.add(rollBarter().id);
+  check('barter losuje różne towary', rolled.size >= 6, `${rolled.size}`);
+
+  // Piglin, hoglin i zombifikowany piglin.
+  const pig = new Mob('piglin', 5.5, 70, 5.5);
+  eq('piglin ma20 serc', pig.health, 20);
+  eq('piglin ma wymiary mieszkańca', `${pig.body.w}x${pig.body.h}`, '0.6x1.95');
+  const hog = new Mob('hoglin', 7.5, 70, 5.5);
+  eq('hoglin ma40 serc', hog.health, 40);
+  eq('hoglin ma duże wymiary', `${hog.body.w}x${hog.body.h}`, '1.4x1.4');
+  const zp = new Mob('zombified_piglin', 9.5, 70, 5.5);
+  eq('zombifikowany piglin ma20 serc', zp.health, 20);
+  check('modele nowych mobów mają części',
+    pig.group.children.length > 0 && hog.group.children.length > 0 && zp.group.children.length > 0);
+  check('piglin, hoglin i zombifikowany są wrogie',
+    isHostileMob('piglin') && isHostileMob('hoglin') && isHostileMob('zombified_piglin'));
+  check('zombifikowany piglin jest nieumarły',
+    isUndeadMob('zombified_piglin') && !isUndeadMob('piglin') && !isUndeadMob('hoglin'));
+  check('zombifikowany piglin nie czuje ognia',
+    FIRE_IMMUNE.has('zombified_piglin') && !FIRE_IMMUNE.has('piglin') && !FIRE_IMMUNE.has('hoglin'));
+  eq('MOB_NAMES piglin', MOB_NAMES.piglin, 'Piglin');
+  eq('MOB_NAMES hoglin', MOB_NAMES.hoglin, 'Hoglin');
+  eq('MOB_NAMES zombifikowany piglin', MOB_NAMES.zombified_piglin, 'Zombifikowany piglin');
+  // Zombifikacja piglina w Overworldie (1.16).
+  eq('przed zombifikacją typ się zgadza', pig.type, 'piglin');
+  pig.zombify();
+  eq('zombifikacja zmienia typ', pig.type, 'zombified_piglin');
+  check('zombifikacja przebudowuje model', pig.group.children.length > 0);
+  pig.zombify(); // drugie wywołanie to no-op
+  eq('zombifikacja jest idempotentna', pig.type, 'zombified_piglin');
+  pig.dispose();
+  hog.dispose();
+  zp.dispose();
 }
 
 // =================================================================== report
