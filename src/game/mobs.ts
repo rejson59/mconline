@@ -38,7 +38,7 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat' | 'warden';
 
 export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager' || type === 'piglin' || type === 'hoglin' || type === 'zombified_piglin';
@@ -284,7 +284,7 @@ export class Mob {
       pillager: [0.6, 1.95], ravager: [1.9, 1.9], wandering_trader: [0.6, 1.95],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
-      glow_squid: [0.8, 0.8], axolotl: [0.7, 0.5], goat: [0.9, 1.3],
+      glow_squid: [0.8, 0.8], axolotl: [0.7, 0.5], goat: [0.9, 1.3], warden: [1.1, 2.7],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
       piglin: [0.6, 1.95], zombified_piglin: [0.6, 1.95], hoglin: [1.4, 1.4],
     };
@@ -312,7 +312,7 @@ export class Mob {
                                           : type === 'wandering_trader' ? 20
                                             : type === 'piglin' ? 20
                                               : type === 'zombified_piglin' ? 20
-                                                : type === 'hoglin' ? 40 : type === 'squid' || type === 'glow_squid' ? 10 : type === 'axolotl' ? 14 : type === 'goat' ? 10 : 10;
+                                                : type === 'hoglin' ? 40 : type === 'squid' || type === 'glow_squid' ? 10 : type === 'axolotl' ? 14 : type === 'goat' ? 10 : type === 'warden' ? 500 : 10;
     // 4.52.3: wędrujący kupiec dziedziczy handel mieszkańca (zawód = jego własny).
     const isTrader = type === 'wandering_trader';
     this.profession = type === 'villager' || isTrader ? professionFor(profession) : 0;
@@ -1131,6 +1131,39 @@ export class Mob {
       tail.position.set(0, 0.36, -0.56);
       g.add(tail);
       this.meshes.push(tail);
+    } else if (this.type === 'warden') {
+      // 4.52.6: warden (1.19) – ciemny olbrzym z cyjanowym „sercem" skulku
+      // na piersi, zamkniętą paszczą i rogami.
+      for (const sx of [-0.3, 0.3]) {
+        this.addLeg(sx, 0.9, 0, 0.26, 0.9, 0.26, 0x141a2c, this.legs);
+      }
+      const body = box(0.9, 1.1, 0.55, 0x1a2238, sharedMats);
+      body.position.set(0, 1.45, 0);
+      g.add(body);
+      this.meshes.push(body);
+      const heart = box(0.5, 0.5, 0.06, 0x2fa8c8, sharedMats);
+      heart.position.set(0, 1.5, 0.3);
+      g.add(heart);
+      this.meshes.push(heart);
+      const head = box(0.7, 0.6, 0.6, 0x141a2c, sharedMats);
+      head.position.set(0, 2.35, 0.05);
+      g.add(head);
+      this.meshes.push(head);
+      this.head = head as any;
+      const muzzle = box(0.5, 0.16, 0.08, 0x0a0e18, sharedMats);
+      muzzle.position.set(0, 2.28, 0.36);
+      g.add(muzzle);
+      this.meshes.push(muzzle);
+      for (const side of [-1, 1] as const) {
+        const horn = box(0.12, 0.3, 0.12, 0x0e1220, sharedMats);
+        horn.position.set(side * 0.3, 2.7, 0);
+        g.add(horn);
+        this.meshes.push(horn);
+        const arm = box(0.2, 0.9, 0.2, 0x1a2238, sharedMats);
+        arm.position.set(side * 0.56, 1.5, 0);
+        g.add(arm);
+        this.meshes.push(arm);
+      }
     } else if (this.type === 'pillager') {
       // 4.52.2: najeźdźca – szarobury kaftan, nos illagera i kusza w ręce.
       const skin = 0x9d9d9d;
@@ -1876,10 +1909,10 @@ export class Mob {
       }
     }
 
-    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : this.type === 'piglin' ? 2.4 : this.type === 'hoglin' ? 2.4 : this.type === 'zombified_piglin' ? 2.15 : 1.2;
+    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : this.type === 'piglin' ? 2.4 : this.type === 'hoglin' ? 2.4 : this.type === 'zombified_piglin' ? 2.15 : this.type === 'warden' ? 1.6 : 1.2;
     const dx = player.x - b.pos.x, dz = player.z - b.pos.z;
     const dist = Math.hypot(dx, dz);
-    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || (this.type === 'zombified_piglin' && this.anger > 0);
+    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || this.type === 'warden' || (this.type === 'zombified_piglin' && this.anger > 0);
     if (this.type === 'zombified_piglin') {
       // 4.52.4: stadny gniew (1.16) – rozchodzi się falą na10 bloków.
       if (this.anger > 0) {
@@ -1940,9 +1973,9 @@ export class Mob {
           this.attackCooldown = 1;
           onAttack(3, this);
         }
-        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || this.type === 'zombified_piglin') && dist < (this.type === 'ravager' ? 2.6 : 1.8) && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
-          this.attackCooldown = this.type === 'ravager' ? 1.6 : this.type === 'enderman' ? 0.8 : 1;
-          onAttack(this.type === 'ravager' ? 12 : this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : this.type === 'hoglin' ? 4 : 3, this);
+        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || this.type === 'zombified_piglin' || this.type === 'warden') && dist < (this.type === 'ravager' ? 2.6 : this.type === 'warden' ? 2.4 : 1.8) && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
+          this.attackCooldown = this.type === 'ravager' ? 1.6 : this.type === 'enderman' ? 0.8 : this.type === 'warden' ? 1.5 : 1;
+          onAttack(this.type === 'ravager' ? 12 : this.type === 'warden' ? 15 : this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : this.type === 'hoglin' ? 4 : 3, this);
           if (this.type === 'enderman' && Math.random() < 0.3) {
             // Reject an obstructed/unloaded destination, not the collision world.
             const before = b.pos.clone();

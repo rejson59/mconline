@@ -37,6 +37,7 @@ const MOB_LABELS: Record<string, string> = {
   zombified_piglin: 'Zombifikowany piglin',
   dragon: 'Smok Kresu',
   ender_dragon: 'Smok Kresu',
+  warden: 'Warden',
 };
 
 export function mobDisplayName(type: string): string {

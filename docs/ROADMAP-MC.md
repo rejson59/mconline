@@ -11,13 +11,13 @@
 4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.3**
    (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.3/`).
 
-## Uczciwa mapa (stan na 4.52.5)
+## Uczciwa mapa (stan na 4.52.6)
 
 | Warstwa | Poziom | Dowód |
 | --- | --- | --- |
 | UI / tekstury / modele | **1.20.4** | `MINECRAFT_TARGET`, HUD, ekrany Java — wzorzec wyglądu |
 | Głębia systemów | **~1.16–1.17** | redstone prawie pełny, wioski 1.14, netherite, Kres + Smok, enchant/brewing/kowadło |
-| Zawartość świata | **~1.14–1.17** | 4.52.1 dołożył ocean (1.13), 4.52.2+4.52.3 najeźdźców i resztę1.14, 4.52.4 pigliny (1.16), 4.52.5 jaskinie i klify (1.17: rudy w łupku, pnącza, ametyst, koza/ambystoma/świecąca kałamarnica); bez światogenów1.18, brakuje wardena (1.19) i dużej części 1.20+ |
+| Zawartość świata | **~1.14–1.19** | 4.52.1 dołożył ocean (1.13), 4.52.2+4.52.3 najeźdźców i resztę1.14, 4.52.4 pigliny (1.16), 4.52.5 jaskinie i klify (1.17: rudy w łupku, pnącza, ametyst, koza/ambystoma/świecąca kałamarnica), 4.52.6 głęboki mrok (1.19: warden, skulk, Starożytne miasta); bez światogenów1.18, brakuje trimów/wielbłąda/wiśni (1.20) i dużej części 1.21+ |
 | Cel parności | **Java 26.3** | `docs/parity-scope.json`, `docs/PARITY-PROGRESS.md` |
 
 Etykieta **„1.20.4"** w UI opisuje **wzorzec tekstur, modeli i zachowania**
@@ -33,8 +33,8 @@ etykiety, dopóki treść jej nie dogoni.
 | 2 | **1.14 – Najeźdźcy** (pillager, patrol, Zły Omen, oblężenia wioski, chorągiewki, ravager, Bohater Wioski) | ✅ **4.52.2 + 4.52.3** (wykuta lada, bambus, rusztowanie, wędrujący kupiec) |
 | 3 | **1.16 – Netheryt i Pigliny** (bastiony, pigliny, hogliny, zombifikacja) | ✅ **4.52.4** (netherite był od4.51; zostały strider, kotwica, lodestone, soul speed i biomy krymsko-warpiane) |
 | 4 | **1.17–1.18 – Jaskinie i klify** (dripstone, lush caves, ametyst, nowe warstwy świata) | ✅ **4.52.5** (bloki, rudy, pnącza, moby, receptury; światogen 1.18, stalaktyty, utlenianie miedzi i świece OUT) |
-| 5 | **1.19 – Deep Dark** (warden, sculk, Ancient City) | ⬜ |
-| 6 | **1.20 – Reszta** (trimy zbroi, wielbłąd, wiśnie, archeologia) | ⬜ |
+| 5 | **1.19 – Deep Dark** (warden, sculk, Ancient City) | ✅ **4.52.6** (6 bloków skulku + receptura, Starożytne miasta z lootem `city`, krzykacz/czujnik/katalizator, sonic i Ciemność, `/locate miasto`; biom Deep Dark, wibracje→redstone, echo-shard i warden digging OUT) |
+| 6 | **1.20 – Reszta** (trimy zbroi, wielbłąd, wiśnie, archeologia) | ⬜ **Następny** |
 | 7 | **1.20.5–1.20.6** (bundle, nowe składniki stackowania) | ⬜ |
 | 8 | **1.21 – Trial Chambers** (mace, breeze, bogged) | ⬜ |
 | 9 | **1.21.x → 26.1 → 26.2 → 26.3** | ⬜ cel: **Java 26.3** |

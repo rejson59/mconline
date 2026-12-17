@@ -303,6 +303,13 @@ Object.assign(names, {
   raw_copper: I.RAW_COPPER,
   glow_berries: I.GLOW_BERRIES,
   glow_ink_sac: I.GLOW_INK_SAC,
+  // 4.52.6: Deep Dark (1.19) – rodzina skulków.
+  sculk: B.SCULK,
+  sculk_vein: B.SCULK_VEIN,
+  sculk_catalyst: B.SCULK_CATALYST,
+  sculk_shrieker: B.SCULK_SHRIEKER,
+  sculk_sensor: B.SCULK_SENSOR,
+  calibrated_sculk_sensor: B.CALIBRATED_SCULK_SENSOR,
 });
 for (const [prefix, native] of [
   ["OAK", "oak"],
