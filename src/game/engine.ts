@@ -420,6 +420,9 @@ export const MOB_NAMES: Record<MobType, string> = {
   horse: 'Koń',
   cat: 'Kot',
   squid: 'Kałamarnica',
+  glow_squid: 'Świecąca kałamarnica',
+  axolotl: 'Ambystoma',
+  goat: 'Koza',
   dolphin: 'Delfin',
   blaze: 'Płomyk',
   wither_skeleton: 'Witherowy szkielet',
@@ -5541,6 +5544,9 @@ export class Game {
           horse: 'horse', kon: 'horse', koń: 'horse',
           cat: 'cat', kot: 'cat',
           squid: 'squid', kalamarnica: 'squid', kałamarnica: 'squid',
+          glow_squid: 'glow_squid', swiecaca_kalamarnica: 'glow_squid', świecąca_kalamarnica: 'glow_squid',
+          axolotl: 'axolotl', ambystoma: 'axolotl',
+          goat: 'goat', koza: 'goat',
           dolphin: 'dolphin', delfin: 'dolphin',
           pillager: 'pillager', najeźdzca: 'pillager', najezdzca: 'pillager',
           ravager: 'ravager',
@@ -5550,7 +5556,7 @@ export class Game {
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton');
           break;
         }
         const d = this.lookDir();
@@ -10083,7 +10089,8 @@ export class Game {
         const pos = tryPos(20, 48);
         if (pos && pos.top === B.GRASS) {
           const roll = Math.random();
-          const type: MobType = roll < 0.08 ? 'wolf' : roll < 0.18 ? 'horse' : roll < 0.24 ? 'cat' : roll < 0.48 ? 'cow' : roll < 0.68 ? 'chicken' : roll < 0.86 ? 'pig' : 'sheep';
+          // 4.52.5: koza (1.17) wchodzi do tabeli lądowej (5%).
+          const type: MobType = roll < 0.05 ? 'goat' : roll < 0.13 ? 'wolf' : roll < 0.23 ? 'horse' : roll < 0.29 ? 'cat' : roll < 0.53 ? 'cow' : roll < 0.73 ? 'chicken' : roll < 0.91 ? 'pig' : 'sheep';
           const n = type === 'horse' || type === 'cat' ? 1 : type === 'chicken' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);
           for (let i = 0; i < n; i++) this.spawnMob(type, pos.x + (Math.random() - 0.5) * 2, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 2);
         } else if (pos && isWater(pos.top)) {
@@ -10092,8 +10099,12 @@ export class Game {
           const dolphins = this.mobs.filter((m) => m.type === 'dolphin' && !m.dead).length;
           if (watery.biome === 'Ocean' && dolphins < 3 && Math.random() < 0.5) {
             this.spawnMob('dolphin', pos.x, pos.y - 0.8, pos.z);
-          } else if (this.mobs.filter((m) => m.type === 'squid' && !m.dead).length < 4) {
-            this.spawnMob('squid', pos.x, pos.y - 1.2, pos.z);
+          } else if (this.mobs.filter((m) => (m.type === 'squid' || m.type === 'glow_squid') && !m.dead).length < 4) {
+            // 4.52.5: w wodach rzadko ambystoma (15%), a kałamarnica z25%
+            // szansą jest świecąca (1.17).
+            const wateryRoll = Math.random();
+            if (wateryRoll < 0.15) this.spawnMob('axolotl', pos.x, pos.y - 0.6, pos.z);
+            else this.spawnMob(wateryRoll < 0.4 ? 'glow_squid' : 'squid', pos.x, pos.y - 1.2, pos.z);
           }
         }
       }
@@ -10913,9 +10924,12 @@ export class Game {
       const hide = Math.floor(Math.random() * 3);
       for (let i = 0; i < hide; i++) this.spawnDrop(I.LEATHER, 1, x, y, z);
       if (m.saddled) this.spawnDrop(I.SADDLE, 1, x, y, z);
-    } else if (m.type === 'squid') {
+    } else if (m.type === 'squid' || m.type === 'glow_squid') {
+      // 4.52.5: świecąca kałamarnica (1.17) zostawia świetlistą torebkę
+      // atramentu zamiast czarnego barwnika.
       const ink = 1 + Math.floor(Math.random() * 3);
-      for (let i = 0; i < ink; i++) this.spawnDrop(I.BLACK_DYE, 1, x, y, z);
+      const sac = m.type === 'glow_squid' ? I.GLOW_INK_SAC : I.BLACK_DYE;
+      for (let i = 0; i < ink; i++) this.spawnDrop(sac, 1, x, y, z);
     } else if (m.type === 'dolphin') {
       // 4.52.1: jak w Java – 0–1 surowa ryba (75% szans na jedną).
       if (Math.random() < 0.75) this.spawnDrop(I.RAW_FISH, 1, x, y, z);
@@ -11592,7 +11606,23 @@ export class Game {
         const lx = ((Math.floor(bx) % CS) + CS) % CS;
         const lz = ((Math.floor(bz) % CS) + CS) % CS;
         const gy = ch ? ch.heightMap[lz * CS + lx] + 1 : Math.floor(this.body.pos.y);
-        this.lightningBolts?.strike(bx, gy, bz, gy + 72);
+        // 4.52.5: piorunochwyt (1.17) przyciąga wyładowanie z burzy –
+        // skan okolicy ±12 bloków i trafienie w górę pręta.
+        let tx = bx, tz = bz, ty = gy;
+        let rodX: number | null = null, rodZ: number | null = null, rodY = 0;
+        for (let dx = -12; dx <= 12 && rodX === null; dx++) {
+          for (let dz = -12; dz <= 12 && rodX === null; dz++) {
+            const rx = Math.floor(bx) + dx, rz = Math.floor(bz) + dz;
+            for (let dy = -3; dy <= 6; dy++) {
+              if (this.world.getBlock(rx, Math.floor(gy) + dy, rz) === B.LIGHTNING_ROD) {
+                rodX = rx; rodZ = rz; rodY = Math.floor(gy) + dy;
+                break;
+              }
+            }
+          }
+        }
+        if (rodX !== null && rodZ !== null) { tx = rodX + 0.5; tz = rodZ + 0.5; ty = rodY + 1; }
+        this.lightningBolts?.strike(tx, ty, tz, ty + 72);
         Sfx.playThunder();
       }
       Sfx.setRain(!snow);

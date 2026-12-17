@@ -38,7 +38,7 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat';
 
 export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager' || type === 'piglin' || type === 'hoglin' || type === 'zombified_piglin';
@@ -284,6 +284,7 @@ export class Mob {
       pillager: [0.6, 1.95], ravager: [1.9, 1.9], wandering_trader: [0.6, 1.95],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
+      glow_squid: [0.8, 0.8], axolotl: [0.7, 0.5], goat: [0.9, 1.3],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
       piglin: [0.6, 1.95], zombified_piglin: [0.6, 1.95], hoglin: [1.4, 1.4],
     };
@@ -311,7 +312,7 @@ export class Mob {
                                           : type === 'wandering_trader' ? 20
                                             : type === 'piglin' ? 20
                                               : type === 'zombified_piglin' ? 20
-                                                : type === 'hoglin' ? 40 : type === 'squid' ? 10 : 10;
+                                                : type === 'hoglin' ? 40 : type === 'squid' || type === 'glow_squid' ? 10 : type === 'axolotl' ? 14 : type === 'goat' ? 10 : 10;
     // 4.52.3: wędrujący kupiec dziedziczy handel mieszkańca (zawód = jego własny).
     const isTrader = type === 'wandering_trader';
     this.profession = type === 'villager' || isTrader ? professionFor(profession) : 0;
@@ -1032,8 +1033,9 @@ export class Mob {
       this.addLeg(0.09, legH, 0.24, 0.09, legH, 0.09, fur, this.legs);
       this.addLeg(-0.09, legH, -0.24, 0.09, legH, 0.09, fur, this.legs);
       this.addLeg(0.09, legH, -0.24, 0.09, legH, 0.09, fur, this.legs);
-    } else if (this.type === 'squid') {
-      const blue = 0x1e3c6e;
+    } else if (this.type === 'squid' || this.type === 'glow_squid') {
+      // 4.52.5: świecąca kałamarnica (1.17) – cyjanowy korpus zamiast granatu.
+      const blue = this.type === 'glow_squid' ? 0x1a8fb0 : 0x1e3c6e;
       const body = box(0.56, 0.72, 0.56, blue, sharedMats);
       body.position.set(0, 0.75, 0);
       g.add(body);
@@ -1077,6 +1079,58 @@ export class Mob {
       // Płetwy boczne w `legs` – animowane w pętli AI.
       this.addLeg(-0.3, 0.5, 0.15, 0.06, 0.1, 0.26, skin, this.legs);
       this.addLeg(0.3, 0.5, 0.15, 0.06, 0.1, 0.26, skin, this.legs);
+    } else if (this.type === 'goat') {
+      // 4.52.5: koza (1.17) – biały korpus, szare rogi, długie nogi.
+      for (const [sx, sz] of [[-0.22, 0.3], [0.22, 0.3], [-0.22, -0.3], [0.22, -0.3]] as const) {
+        this.addLeg(sx, 0.62, sz, 0.16, 0.62, 0.16, 0xcfcfca, this.legs);
+      }
+      const body = box(0.72, 0.55, 1.0, 0xdcdcd6, sharedMats);
+      body.position.set(0, 0.9, 0);
+      g.add(body);
+      this.meshes.push(body);
+      const head = box(0.42, 0.4, 0.46, 0xdcdcd6, sharedMats);
+      head.position.set(0, 1.12, 0.6);
+      g.add(head);
+      this.meshes.push(head);
+      this.head = head as any;
+      for (const side of [-1, 1] as const) {
+        const horn = box(0.08, 0.24, 0.08, 0x8a7f6a, sharedMats);
+        horn.position.set(side * 0.14, 1.38, 0.54);
+        g.add(horn);
+        this.meshes.push(horn);
+        const eye = box(0.07, 0.07, 0.03, 0x1d1d21, sharedMats);
+        eye.position.set(side * 0.14, 1.18, 0.83);
+        g.add(eye);
+        this.meshes.push(eye);
+      }
+    } else if (this.type === 'axolotl') {
+      // 4.52.5: ambystoma (1.17) – różowy korpus, skrzela i płetwa ogonowa.
+      for (const [sx, sz] of [[-0.18, 0.24], [0.18, 0.24], [-0.18, -0.2], [0.18, -0.2]] as const) {
+        this.addLeg(sx, 0.18, sz, 0.1, 0.18, 0.1, 0xf3a6c2, this.legs);
+      }
+      const body = box(0.5, 0.3, 0.86, 0xf3a6c2, sharedMats);
+      body.position.set(0, 0.34, 0);
+      g.add(body);
+      this.meshes.push(body);
+      const head = box(0.46, 0.32, 0.34, 0xf3a6c2, sharedMats);
+      head.position.set(0, 0.36, 0.56);
+      g.add(head);
+      this.meshes.push(head);
+      this.head = head as any;
+      for (const side of [-1, 1] as const) {
+        const frill = box(0.1, 0.18, 0.3, 0xe78bb0, sharedMats);
+        frill.position.set(side * 0.28, 0.4, 0.4);
+        g.add(frill);
+        this.meshes.push(frill);
+        const eye = box(0.06, 0.06, 0.03, 0x1d1d21, sharedMats);
+        eye.position.set(side * 0.15, 0.44, 0.72);
+        g.add(eye);
+        this.meshes.push(eye);
+      }
+      const tail = box(0.14, 0.24, 0.3, 0xe78bb0, sharedMats);
+      tail.position.set(0, 0.36, -0.56);
+      g.add(tail);
+      this.meshes.push(tail);
     } else if (this.type === 'pillager') {
       // 4.52.2: najeźdźca – szarobury kaftan, nos illagera i kusza w ręce.
       const skin = 0x9d9d9d;
@@ -1754,7 +1808,7 @@ export class Mob {
       this.group.rotation.y = this.yaw;
       return;
     }
-    if (this.type === 'squid') {
+    if (this.type === 'squid' || this.type === 'glow_squid') {
       // Graceful aquatic bobbing & drifting inside water
       this.aiTimer -= dt;
       if (this.aiTimer <= 0) {

@@ -128,6 +128,9 @@ export const I = {
   CROSSBOW: 635, TRIDENT: 636,
   MUSIC_DISC_CAT: 637, MUSIC_DISC_STAL: 638, MUSIC_DISC_PIGSTEP: 639,
   ROTTEN_FLESH: 640, WITHER_SKELETON_SKULL: 641, BOAT: 642, OMINOUS_BANNER: 643,
+  // 4.52.5: Jaskinie i klify (1.17–1.18) – wspólna przestrzeń ID bloków
+  // i przedmiotów kończyła się na648, więc nowe itemy od675.
+  RAW_COPPER: 675, GLOW_BERRIES: 676, GLOW_INK_SAC: 677,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident';
@@ -254,6 +257,10 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.WITHER_SKELETON_SKULL, name: 'Czaszka witherowego szkieletu', keys: ['czaszka_witherowa', 'wither_skeleton_skull'], kind: 'material', color: '#4a4a4a' },
   { id: I.BOAT, name: 'Łódka', keys: ['lodka', 'boat', 'oak_boat'], kind: 'material', stack: 1, color: '#9a6b3f' },
   { id: I.OMINOUS_BANNER, name: 'Chorągiewka Najeźdźcy', keys: ['choragiewka_najezydcy', 'ominous_banner', 'choragiewka'], kind: 'material', stack: 1, color: '#c8ccd0' },
+  // 4.52.5: Jaskinie i klify (1.17–1.18)
+  { id: I.RAW_COPPER, name: 'Surowa miedź', keys: ['surowa_miedz', 'surowa miedz', 'raw_copper'], kind: 'material', color: '#c8794a' },
+  { id: I.GLOW_BERRIES, name: 'Świetliste jagody', keys: ['swietliste_jagody', 'swietliste jagody', 'glow_berries'], kind: 'food', hunger: 2, saturation: 0.3, color: '#d9c043' },
+  { id: I.GLOW_INK_SAC, name: 'Świetlista torebka atramentu', keys: ['swietlista_torebka_atramentu', 'swietlista torebka atramentu', 'glow_ink_sac'], kind: 'material', color: '#3fa8b8' },
   { id: I.HONEYCOMB, name: 'Plaster miodu', keys: ['plaster_miodu', 'honeycomb'], kind: 'material', color: '#e8b040' },
   { id: I.NETHER_WART, name: 'Brodawka Netheru', keys: ['nether_wart', 'brodawka'], kind: 'material', color: '#8a2020' },
   { id: I.GLOWSTONE_DUST, name: 'Jasnogłazowy pył', keys: ['glowstone_dust', 'jasnoglazowy_pyl'], kind: 'material', color: '#e8c85a' },
@@ -434,7 +441,10 @@ export const CREATIVE_ITEMS: number[] = ITEM_LIST.map((it) => it.id);
 const PICK_BLOCKS = new Set<number>(NATIVE_PICK_BLOCKS);
 // Faster with a pick is not the same as requiring a correct tool for drops.
 const HAND_HARVESTABLE_PICK = new Set<number>([B.ICE, B.PISTON, B.PISTON_HEAD, B.STICKY_PISTON, B.RAIL, B.POWERED_RAIL, B.DETECTOR_RAIL, B.RAIL_EW, B.POWERED_RAIL_EW, B.DETECTOR_RAIL_EW, B.BUTTON, B.BUTTON_ON]);
-const ORES = new Set<number>([B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE, B.LAPIS_ORE, B.EMERALD_ORE, B.REDSTONE_ORE, B.QUARTZ_ORE]);
+const ORES = new Set<number>([B.COAL_ORE, B.IRON_ORE, B.GOLD_ORE, B.DIAMOND_ORE, B.LAPIS_ORE, B.EMERALD_ORE, B.REDSTONE_ORE, B.QUARTZ_ORE,
+  // 4.52.5: rudy miedzi i rodzina rud w łupku (1.17).
+  B.COPPER_ORE, B.DEEPSLATE_COPPER_ORE, B.DEEPSLATE_COAL_ORE, B.DEEPSLATE_IRON_ORE,
+  B.DEEPSLATE_GOLD_ORE, B.DEEPSLATE_DIAMOND_ORE, B.DEEPSLATE_LAPIS_ORE, B.DEEPSLATE_REDSTONE_ORE, B.DEEPSLATE_EMERALD_ORE]);
 
 /** Experience orbs dropped when an ore block is mined. 0 = no experience. */
 const ORE_XP: Record<number, number> = {
@@ -447,6 +457,17 @@ const ORE_XP: Record<number, number> = {
   [B.REDSTONE_ORE]: 5,
   [B.QUARTZ_ORE]: 2,
   [B.EMERALD_ORE]: 6,
+  // 4.52.5: rudy w łupku jak ich odpowiedniki; miedź jak żelazo (0 XP –
+  // surowce do wytopu zamiast odnawialnej sztabki).
+  [B.DEEPSLATE_COAL_ORE]: 2,
+  [B.DEEPSLATE_DIAMOND_ORE]: 7,
+  [B.DEEPSLATE_LAPIS_ORE]: 4,
+  [B.DEEPSLATE_REDSTONE_ORE]: 5,
+  [B.DEEPSLATE_EMERALD_ORE]: 6,
+  [B.COPPER_ORE]: 0,
+  [B.DEEPSLATE_COPPER_ORE]: 0,
+  [B.DEEPSLATE_IRON_ORE]: 0,
+  [B.DEEPSLATE_GOLD_ORE]: 0,
 };
 
 export function isOre(id: number): boolean {
@@ -471,11 +492,15 @@ export function requiredPickTier(blockId: number): number {
   if (blockId === B.OBSIDIAN || blockId === B.CRYING_OBSIDIAN || blockId === B.ANCIENT_DEBRIS) return 4;
   // 2.21: wanilia – diament i szmaragd wymagają żelaza, złoto też,
   // czerwony kamień żelaza, a kwarc wystarczy drewniany kilof.
-  if (blockId === B.DIAMOND_ORE || blockId === B.EMERALD_ORE) return 3;
-  if (blockId === B.IRON_ORE) return 2;
-  if (blockId === B.GOLD_ORE || blockId === B.NETHER_GOLD_ORE) return 3;
-  if (blockId === B.LAPIS_ORE || blockId === B.LAPIS_BLOCK) return 2;
-  if (blockId === B.REDSTONE_ORE) return 3;
+  if (blockId === B.DIAMOND_ORE || blockId === B.EMERALD_ORE || blockId === B.DEEPSLATE_DIAMOND_ORE || blockId === B.DEEPSLATE_EMERALD_ORE) return 3;
+  if (blockId === B.IRON_ORE || blockId === B.DEEPSLATE_IRON_ORE || blockId === B.COPPER_ORE || blockId === B.DEEPSLATE_COPPER_ORE) return 2;
+  if (blockId === B.GOLD_ORE || blockId === B.NETHER_GOLD_ORE || blockId === B.DEEPSLATE_GOLD_ORE) return 3;
+  if (blockId === B.LAPIS_ORE || blockId === B.LAPIS_BLOCK || blockId === B.DEEPSLATE_LAPIS_ORE) return 2;
+  if (blockId === B.REDSTONE_ORE || blockId === B.DEEPSLATE_REDSTONE_ORE) return 3;
+  // 4.52.5: bloki jaskiń – wymagania jak materiał bazowy (miedź na poziomie
+  // kamienia, nacieki i kryształy co najmniej drewnianego kilofa).
+  if (blockId === B.RAW_COPPER_BLOCK || blockId === B.COPPER_BLOCK) return 2;
+  if (blockId === B.DRIPSTONE_BLOCK || blockId === B.POINTED_DRIPSTONE || blockId === B.SMOOTH_BASALT || blockId === B.POLISHED_DEEPSLATE || blockId === B.CHISELED_DEEPSLATE || blockId === B.BUDDING_AMETHYST || blockId === B.AMETHYST_CLUSTER || blockId === B.LIGHTNING_ROD) return 1;
   if (blockId === B.QUARTZ_ORE) return 1;
   if (blockId === B.EMERALD_BLOCK) return 3;
   if (blockId === B.GOLD_BLOCK || blockId === B.DIAMOND_BLOCK) return 3;
@@ -602,19 +627,25 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
   if (blockId === B.ENDER_CHEST) return [{ id: B.OBSIDIAN, count: 8 }];
   if (blockId === B.CAMPFIRE || blockId === B.CAMPFIRE_OFF) return [{ id: I.CHARCOAL, count: 2 }];
   if (blockId === B.GRAVEL) return Math.random() < [0.1, 0.14285715, 0.25, 1][Math.min(3, fortune)] ? [{ id: I.FLINT, count: 1 }] : [{ id: B.GRAVEL, count: 1 }];
-  if (blockId === B.COAL_ORE) return tier >= 1 ? [{ id: I.COAL, count: oreDropMultiplier(fortune) }] : [];
-  if (blockId === B.DIAMOND_ORE) return tier >= 3 ? [{ id: I.DIAMOND, count: oreDropMultiplier(fortune) }] : [];
-  if (blockId === B.EMERALD_ORE) return tier >= 3 ? [{ id: I.EMERALD, count: oreDropMultiplier(fortune) }] : [];
-  if (blockId === B.LAPIS_ORE) return tier >= 2 ? [{ id: I.LAPIS, count: (4 + Math.floor(Math.random() * 6)) * oreDropMultiplier(fortune) }] : [];
+  if (blockId === B.COAL_ORE || blockId === B.DEEPSLATE_COAL_ORE) return tier >= 1 ? [{ id: I.COAL, count: oreDropMultiplier(fortune) }] : [];
+  if (blockId === B.DIAMOND_ORE || blockId === B.DEEPSLATE_DIAMOND_ORE) return tier >= 3 ? [{ id: I.DIAMOND, count: oreDropMultiplier(fortune) }] : [];
+  if (blockId === B.EMERALD_ORE || blockId === B.DEEPSLATE_EMERALD_ORE) return tier >= 3 ? [{ id: I.EMERALD, count: oreDropMultiplier(fortune) }] : [];
+  if (blockId === B.LAPIS_ORE || blockId === B.DEEPSLATE_LAPIS_ORE) return tier >= 2 ? [{ id: I.LAPIS, count: (4 + Math.floor(Math.random() * 6)) * oreDropMultiplier(fortune) }] : [];
   if (blockId === B.REDSTONE_WIRE || blockId === B.REDSTONE_WIRE_ON) return [{ id: I.REDSTONE, count: 1 }];
-  if (blockId === B.REDSTONE_ORE) return tier >= 2 ? [{ id: I.REDSTONE, count: 4 + Math.floor(Math.random() * 2) + uniformDropBonus(fortune) }] : [];
+  if (blockId === B.REDSTONE_ORE || blockId === B.DEEPSLATE_REDSTONE_ORE) return tier >= 2 ? [{ id: I.REDSTONE, count: 4 + Math.floor(Math.random() * 2) + uniformDropBonus(fortune) }] : [];
   if (blockId === B.QUARTZ_ORE) return tier >= 1 ? [{ id: I.QUARTZ, count: oreDropMultiplier(fortune) }] : [];
   if (blockId === B.GLOWSTONE) return [{ id: I.GLOWSTONE_DUST, count: Math.min(4, 2 + Math.floor(Math.random() * 3) + uniformDropBonus(fortune)) }];
   if (blockId === B.SLIME_BLOCK) return [{ id: B.SLIME_BLOCK, count: 1 }];
   if (blockId === B.HONEY_BLOCK) return [{ id: B.HONEY_BLOCK, count: 1 }];
   if (blockId === B.CLAY && !opts.silk) return [{id:I.CLAY_BALL,count:4}];
   if (blockId === B.HONEYCOMB_BLOCK) return [{ id: B.HONEYCOMB_BLOCK, count: 1 }];
-  if (blockId === B.IRON_ORE || blockId === B.GOLD_ORE) return [{ id: blockId === B.IRON_ORE ? I.RAW_IRON : I.RAW_GOLD, count: oreDropMultiplier(fortune) }];
+  if (blockId === B.IRON_ORE || blockId === B.DEEPSLATE_IRON_ORE) return [{ id: I.RAW_IRON, count: oreDropMultiplier(fortune) }];
+  if (blockId === B.GOLD_ORE || blockId === B.DEEPSLATE_GOLD_ORE) return [{ id: I.RAW_GOLD, count: oreDropMultiplier(fortune) }];
+  // 4.52.5 (1.17): ruda miedzi – surowa miedź jak w Java; skupisko ametystu
+  // (1 odłamek × Fortune) i pnącze z owocami (2 świetliste jagody).
+  if (blockId === B.COPPER_ORE || blockId === B.DEEPSLATE_COPPER_ORE) return [{ id: I.RAW_COPPER, count: oreDropMultiplier(fortune) }];
+  if (blockId === B.AMETHYST_CLUSTER) return [{ id: I.AMETHYST, count: oreDropMultiplier(fortune) }];
+  if (blockId === B.CAVE_VINE_BERRIES) return [{ id: I.GLOW_BERRIES, count: 2 }];
   // 4.52.4: ruda złota Netheru (1.16) – bryłki zamiast sztabki; pozłacany
   // czernit wypada sobą, a10% szansy dorzuca bryłkę złota.
   if (blockId === B.NETHER_GOLD_ORE) return tier >= 3 ? [{ id: I.GOLD_NUGGET, count: (2 + Math.floor(Math.random() * 4)) * oreDropMultiplier(fortune) }] : [];
@@ -662,11 +693,18 @@ export function smeltResult(id: number): number | null {
     case I.CLAY_BALL: return I.BRICK_ITEM;
     case B.CACTUS: return I.GREEN_DYE;
     case B.IRON_ORE:
+    case B.DEEPSLATE_IRON_ORE:
     case I.RAW_IRON:
       return I.IRON;
     case B.GOLD_ORE:
+    case B.DEEPSLATE_GOLD_ORE:
     case I.RAW_GOLD:
       return I.GOLD;
+    // 4.52.5 (1.17): miedź – ruda i surowiec wypalają się na sztabkę.
+    case B.COPPER_ORE:
+    case B.DEEPSLATE_COPPER_ORE:
+    case I.RAW_COPPER:
+      return I.COPPER;
     case B.ANCIENT_DEBRIS:
       return I.NETHERITE_SCRAP;
     case B.SAND:
@@ -676,6 +714,7 @@ export function smeltResult(id: number): number | null {
     case B.CLAY:
       return B.TERRACOTTA;
     case B.COAL_ORE:
+    case B.DEEPSLATE_COAL_ORE:
       return I.COAL;
     case B.NETHERRACK:
       return I.NETHER_BRICK_ITEM;

@@ -99,6 +99,15 @@ export const T = {
   lectern_top: 351, lectern_side: 352,
   // 4.52.4: Nether (1.16)
   gilded_blackstone: 353, nether_gold_ore: 354,
+  // 4.52.5: Jaskinie i klify (1.17–1.18) – kafelki od355
+  copper_ore: 355, deepslate_copper_ore: 356, deepslate_coal_ore: 357,
+  deepslate_iron_ore: 358, deepslate_gold_ore: 359, deepslate_diamond_ore: 360,
+  deepslate_lapis_ore: 361, deepslate_redstone_ore: 362, deepslate_emerald_ore: 363,
+  polished_deepslate: 364, chiseled_deepslate: 365, dripstone_block: 366,
+  pointed_dripstone: 367, smooth_basalt: 368, moss_carpet: 369,
+  azalea: 370, azalea_leaves: 371, flowering_azalea: 372, glow_lichen: 373,
+  cave_vine: 374, cave_vine_berries: 375, tinted_glass: 376, lightning_rod: 377,
+  budding_amethyst: 378, amethyst_cluster: 379, raw_copper_block: 380,
 } as const;
 
 export const B = {
@@ -234,6 +243,15 @@ export const B = {
   BAMBOO: 644, SCAFFOLDING: 645, LECTERN: 646,
   // 4.52.4: Nether (1.16) – za itemami (do643)
   GILDED_BLACKSTONE: 647, NETHER_GOLD_ORE: 648,
+  // 4.52.5 — Minecraft 1.17–1.18 „Jaskinie i klify" (append-only; ID od649)
+  COPPER_ORE: 649, DEEPSLATE_COPPER_ORE: 650, DEEPSLATE_COAL_ORE: 651,
+  DEEPSLATE_IRON_ORE: 652, DEEPSLATE_GOLD_ORE: 653, DEEPSLATE_DIAMOND_ORE: 654,
+  DEEPSLATE_LAPIS_ORE: 655, DEEPSLATE_REDSTONE_ORE: 656, DEEPSLATE_EMERALD_ORE: 657,
+  POLISHED_DEEPSLATE: 658, CHISELED_DEEPSLATE: 659, DRIPSTONE_BLOCK: 660,
+  POINTED_DRIPSTONE: 661, SMOOTH_BASALT: 662, MOSS_CARPET: 663,
+  AZALEA: 664, AZALEA_LEAVES: 665, FLOWERING_AZALEA: 666, GLOW_LICHEN: 667,
+  CAVE_VINE: 668, CAVE_VINE_BERRIES: 669, TINTED_GLASS: 670, LIGHTNING_ROD: 671,
+  BUDDING_AMETHYST: 672, AMETHYST_CLUSTER: 673, RAW_COPPER_BLOCK: 674,
 } as const;
 
 export type RenderType =
@@ -624,6 +642,38 @@ def(B.STONECUTTER, 'Przecinarka', [T.stonecutter_top, T.stone, T.stonecutter_sid
 def(B.SHULKER_BOX, 'Shulker Box', [T.shulker_top, T.shulker_top, T.shulker_side], { hardness: 2, sound: 'stone' });
 def(B.JUKEBOX, 'Szafa grająca', [T.jukebox_top, T.jukebox_side, T.jukebox_side], { hardness: 2, sound: 'wood' });
 
+// 4.52.5 — Minecraft 1.17–1.18 „Jaskinie i klify": rudy w łupku, polerowany
+// i rzeźbiony łupek, nacieki, gładki bazalt, mech/azalia, świetlisty porost,
+// pnącza jaskiniowe, przyciemnione szkło, piorunochwyt i ametyst.
+// Uczciwy zakres: bez światogenów1.18 (gen zostaje), bez stalaktytów
+// (render „torch” tylko w górę), bez utleniania miedzi i świec.
+def(B.COPPER_ORE, 'Ruda miedzi', T.copper_ore, { hardness: 3 });
+def(B.DEEPSLATE_COPPER_ORE, 'Ruda miedzi w łupku', T.deepslate_copper_ore, { hardness: 3 });
+def(B.DEEPSLATE_COAL_ORE, 'Ruda węgla w łupku', T.deepslate_coal_ore, { hardness: 3 });
+def(B.DEEPSLATE_IRON_ORE, 'Ruda żelaza w łupku', T.deepslate_iron_ore, { hardness: 3 });
+def(B.DEEPSLATE_GOLD_ORE, 'Ruda złota w łupku', T.deepslate_gold_ore, { hardness: 3 });
+def(B.DEEPSLATE_DIAMOND_ORE, 'Ruda diamentu w łupku', T.deepslate_diamond_ore, { hardness: 3 });
+def(B.DEEPSLATE_LAPIS_ORE, 'Ruda lazurytu w łupku', T.deepslate_lapis_ore, { hardness: 3, drop: -1 });
+def(B.DEEPSLATE_REDSTONE_ORE, 'Ruda czerwonego kamienia w łupku', T.deepslate_redstone_ore, { hardness: 3, drop: -1 });
+def(B.DEEPSLATE_EMERALD_ORE, 'Ruda szmaragdu w łupku', T.deepslate_emerald_ore, { hardness: 3 });
+def(B.POLISHED_DEEPSLATE, 'Polerowany łupek', T.polished_deepslate, { hardness: 3.5 });
+def(B.CHISELED_DEEPSLATE, 'Rzeźbiony łupek', T.chiseled_deepslate, { hardness: 3.5 });
+def(B.DRIPSTONE_BLOCK, 'Blok nacieków', T.dripstone_block, { hardness: 1.5 });
+def(B.POINTED_DRIPSTONE, 'Szpiczasty naciek', T.pointed_dripstone, { solid: false, opaque: false, layer: 1, render: 'torch', hardness: 1.5 });
+def(B.SMOOTH_BASALT, 'Gładki bazalt', T.smooth_basalt, { hardness: 1.25 });
+def(B.MOSS_CARPET, 'Mechowy dywan', T.moss_carpet, { opaque: false, layer: 1, hardness: 0.1, sound: 'cloth' });
+def(B.AZALEA, 'Azalia', T.azalea, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, sound: 'grass' });
+def(B.AZALEA_LEAVES, 'Liście azalii', T.azalea_leaves, { opaque: true, layer: 1, hardness: 0.2, drop: -1, sound: 'grass' });
+def(B.FLOWERING_AZALEA, 'Kwitnąca azalia', T.flowering_azalea, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, sound: 'grass' });
+def(B.GLOW_LICHEN, 'Świetlisty porost', T.glow_lichen, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0.2, sound: 'grass' });
+def(B.CAVE_VINE, 'Jaskiniowe pnącze', T.cave_vine, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, drop: -1, sound: 'grass' });
+def(B.CAVE_VINE_BERRIES, 'Jaskiniowe pnącze z owocami', T.cave_vine_berries, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, drop: -1, sound: 'grass' });
+def(B.TINTED_GLASS, 'Przyciemnione szkło', T.tinted_glass, { opaque: true, layer: 1, hardness: 0.3, sound: 'glass' });
+def(B.LIGHTNING_ROD, 'Piorunochwyt', T.lightning_rod, { solid: false, opaque: false, layer: 1, render: 'torch', hardness: 3, sound: 'metal' });
+def(B.BUDDING_AMETHYST, 'Kwitnący ametyst', T.budding_amethyst, { hardness: 1.5, sound: 'glass' });
+def(B.AMETHYST_CLUSTER, 'Skupisko ametystu', T.amethyst_cluster, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 1.5, drop: -1, sound: 'glass' });
+def(B.RAW_COPPER_BLOCK, 'Blok surowej miedzi', T.raw_copper_block, { hardness: 5, sound: 'metal' });
+
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;
 
@@ -655,7 +705,7 @@ for (const d of defs) {
   if (!d) continue;
   IS_SOLID[d.id] = d.solid ? 1 : 0;
   IS_OPAQUE[d.id] = d.opaque ? 1 : 0;
-  IS_LEAFY[d.id] = d.id === B.LEAVES || d.id === B.BIRCH_LEAVES || d.id === B.ACACIA_LEAVES || d.id === B.JUNGLE_LEAVES || d.id === B.CHERRY_LEAVES ? 1 : 0;
+  IS_LEAFY[d.id] = d.id === B.LEAVES || d.id === B.BIRCH_LEAVES || d.id === B.ACACIA_LEAVES || d.id === B.JUNGLE_LEAVES || d.id === B.CHERRY_LEAVES || d.id === B.AZALEA_LEAVES ? 1 : 0;
   OCCLUDES[d.id] = d.opaque && IS_LEAFY[d.id] === 0 ? 1 : 0;
   LAYER[d.id] = d.layer;
   if (d.render === 'cube') RENDER[d.id] = 0;
@@ -708,6 +758,10 @@ EMIT[B.OBSERVER_ON] = 4;
 EMIT[B.REPEATER_ON] = 7;
 EMIT[B.COMPARATOR_ON] = 7;
 EMIT[B.BEACON] = 15;
+// 4.52.5 (1.17–118): świecące bloki jaskiń – wartości wg wiki (porost10,
+// pnącze z owocami14).
+EMIT[B.GLOW_LICHEN] = 10;
+EMIT[B.CAVE_VINE_BERRIES] = 14;
 
 // ---------------------------------------------------------------- collision
 /**
@@ -811,7 +865,7 @@ export function paneConnects(id: number): boolean {
   return id === B.GLASS_PANE || id === B.GLASS || isStainedGlass(id) || (!!CULLS[id] && !IS_LEAFY[id]);
 }
 export function isCarpet(id: number): boolean {
-  return id >= B.WHITE_CARPET && id <= B.YELLOW_CARPET;
+  return (id >= B.WHITE_CARPET && id <= B.YELLOW_CARPET) || id === B.MOSS_CARPET;
 }
 export function isStainedGlass(id: number): boolean {
   return id >= B.WHITE_STAINED_GLASS && id <= B.PURPLE_STAINED_GLASS;

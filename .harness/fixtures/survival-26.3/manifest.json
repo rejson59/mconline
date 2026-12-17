@@ -49,8 +49,8 @@
     },
     {
       "path": "bindings.json",
-      "bytes": 16900,
-      "sha256": "fb2f04f90f0342b316efaa4072a92e7fa757c258b4407b79721abf0c1c6c3fa3"
+      "bytes": 18509,
+      "sha256": "6739aae1320ab80265526d48430ab99986c9cd1eddded916763555aa585abba2"
     },
     {
       "path": "unrepresented-tag-members.json",
