@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "26.3",
-  "runtimeVersion": "4.52.7",
-  "sourceFingerprint": "73e482704a2be119796fcd7fda6f1f496615720aa28b26bb0a557c0683fbe947",
+  "runtimeVersion": "4.52.8",
+  "sourceFingerprint": "710cdae64eb04bcda656bc7e9e7c5a763ec2ea4f8502f7161507460758101ded",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -42,6 +42,7 @@
     "src/App.tsx": "18a29ca1708084c6e5a8ad93186ed65109117188e4544ee6a74f77464a00268c",
     "src/components/AnvilScreen.tsx": "3868646cd2886ef13fc85c4d31d2a69bdff975137ebe62b89172627da8cc5b17",
     "src/components/BrewingScreen.tsx": "4a322f3a6ddc19637a73ac2ae26cdee112d079b7dff8734b16bb9a10b6601157",
+    "src/components/BundleScreen.tsx": "f3bb8902e8cd683c289de2c62466416943800d092203041476424ff59c83b362",
     "src/components/ChatScreen.tsx": "901d5d0ce8aec6b20cb61e748013d30f38b02a0cd94b0c34c00b659865afb1a9",
     "src/components/ChestScreen.tsx": "c322be090c6627f957014bfc615dc65717dae06518e63431684138dc539e33c7",
     "src/components/CloseButton.tsx": "ee1b98926fcfb4faa7df1027de824b27fead918ffbaed4040e5c7b97b49272fb",
@@ -49,7 +50,7 @@
     "src/components/CommunityAccount.tsx": "c25eee2f281b10fe0e2cc6146dec259073c7bdb618b95c62c13012e8557e8e62",
     "src/components/EnchantScreen.tsx": "47a7cc1aec344bde712e2e5de1c29fc9c2dcb4e3265d8e65f3e8d920b6daec8c",
     "src/components/FurnaceScreen.tsx": "bc3c30f5aeb8397b4e36fd7d671d46ef37a3bdb1c0da1f6e735b9aa981e26804",
-    "src/components/GameView.tsx": "72b2013711918cbe74f89eafe56ce9d9e64506d74f7304523ef9e3fef5237be8",
+    "src/components/GameView.tsx": "44560263a2e7cbcffb14ff0f343ddb8d4c7dc46b0bebd2ba284702626eaa515b",
     "src/components/GuiContainer.tsx": "fd9c4dd718fa9a2e84c055f6490560d19e3ad4cf1323397c3cd065c0a15fe4ca",
     "src/components/HUD.tsx": "d21d856d44507854d7b651c69db9fae2b561d92bb17bbb41f9acd5d4d4964333",
     "src/components/InventoryScreen.tsx": "b2d221695f1724e5eae5fabd25e28bbe199a1aeafee7cece208df6ab91d9d400",
@@ -128,7 +129,7 @@
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
     "src/game/enchant.ts": "7048446d4999e05cb10331b6da75854eee58f8377c9ece9e64bf0ba241ecfd81",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "f26739ab176cb6520e2fffd8bd3708c93a80aaa2a4ad41bfad8fdcad4707eac5",
+    "src/game/engine.ts": "117bd59505b0d542ded377ceffe065adbb2e191f3a27808087f62ed485b43744",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "cb6f00ead66a02031515570dbca58043140d520197d0e516e482c2feaf30b521",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -143,11 +144,11 @@
     "src/game/gravity.ts": "0f9adfbb7724fc776d079398b65ae9b8696ede70dfff68d1db8502431e016b84",
     "src/game/heldLightField.ts": "d357a5c203a4b07d2aea051216bfb15c96c518bae4c6ef3fe45567f0dfb19b5c",
     "src/game/hunger.ts": "b966ba52bb4748de4368656ae438c60ca04844f4fc721f8e17f8cc1d6e8090d6",
-    "src/game/inventory.ts": "b47c5c51e4d54c2f270eabc56eef2c6ce4ca1f031d9b34a9465868928e76a517",
+    "src/game/inventory.ts": "d793ddfe5f73c6833cb592efa9a180b4b999e7101e4e7ba32f45a51c1a4d4631",
     "src/game/inventoryNavigation.ts": "14b1d74681f65f49d9d72be8c0135620ee8fbfe92991c0479a29d12314f84df4",
-    "src/game/itemIcons.ts": "a3711d51147a25ca32873781fbbdaef256a9a66391715366c8df1393cd224853",
+    "src/game/itemIcons.ts": "1b5e923ef86aa209c71dadee60293b097eab58c967d2fabab7d0271ba89bf205",
     "src/game/itemShape.ts": "46e9eb619be2b3f3612b8e807477c23db8f132c1fff10ed4ef66020700d7a2d6",
-    "src/game/items.ts": "8efaf430741e670472c03a84db0a38ae12e4e701069882643b4a009fcef08e59",
+    "src/game/items.ts": "4394eba2a3c25a036c40b84a7b4b7e25ce3d54e7237fd5db6365c49f179d609e",
     "src/game/landing.ts": "09adfafd2c1c20f07706fd7c0ea6c7c7855774f6c8e10ecc35b7236f0452aa7e",
     "src/game/lightMap.ts": "32a4fa9b3bf0f9c5c0dee9fcce8cc7f810779ac3a651feba0fb506810c16bfeb",
     "src/game/lighting.ts": "dc74d4371472c987a54a71d500e82c7fdae1a4687c84a463321ee27846f67cce",
@@ -216,7 +217,7 @@
     "src/utils/soundSettings.ts": "5931f8154d3ce6097a86c81d41d543bddf98d4d82b4441e640955191d7d3e519",
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
-    "src/utils/version.ts": "c786ee652295ca7fa2876104ed7b025ed98f5729e9e7fdfb2e1d0afbb38bafc7",
+    "src/utils/version.ts": "db5d84abb5d11db4028f64938bb7903204bb3cab721a20fa42133d8385f081d2",
     "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
   },
   "overall": {
@@ -272,11 +273,11 @@
     "meaning": "Pinned file/data inventory, not a complete behavior denominator."
   },
   "runtime": {
-    "version": "4.52.7",
+    "version": "4.52.8",
     "runtimeReference": "Minecraft: Java Edition 1.20.4",
     "registeredBlockStates": 426,
     "creativeBlockEntries": 256,
-    "registeredItems": 175,
+    "registeredItems": 176,
     "enchantments": [
       {
         "id": "aquaaffinity",
@@ -495,10 +496,10 @@
       "yellow_dye_from_dandelion"
     ],
     "referenceExceptions": [],
-    "runtimeRecords": 262,
+    "runtimeRecords": 263,
     "uniqueMappedSignatures": 27,
     "excludedRuntimeRecords": {
-      "unmapped-identities": 235
+      "unmapped-identities": 236
     },
     "meaning": "Data-shape equality in explicitly mapped crafting subset only. Not original-client execution, crafting behavior, whole-crafting completion or global progress. Not-matched is NOT proof of a missing runtime recipe."
   },

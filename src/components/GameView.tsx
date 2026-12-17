@@ -16,6 +16,7 @@ import PlotScreen from './PlotScreen';
 import { SignScreen } from './SignScreen';
 import { StonecutterScreen } from './StonecutterScreen';
 import { SmithingScreen } from './SmithingScreen';
+import BundleScreen from './BundleScreen';
 import { worldShareUrl, type WorldType } from './Menus';
 import { JavaPauseMenu as PauseMenu, JavaDeathScreen as DeathScreen, JavaPage, JavaButton } from './JavaMenus';
 import { ChatInput } from './ChatScreen';
@@ -357,6 +358,7 @@ export default function GameView({
         {game && ui === 'brewing' && <BrewingScreen game={game} icons={icons} onChange={() => { game.saveProfileNow(false); game.emitHud(); force((n) => n + 1); }} />}
         {game && ui === 'stonecutter' && <StonecutterScreen game={game} icons={icons} onChange={() => { game.saveProfileNow(false); game.emitHud(); force((n) => n + 1); }} />}
         {game && ui === 'smithing' && <SmithingScreen game={game} icons={icons} onChange={() => { game.saveProfileNow(false); game.emitHud(); force((n) => n + 1); }} />}
+        {game && ui === 'bundle' && <BundleScreen game={game} icons={icons} onChange={() => { game.saveProfileNow(false); game.emitHud(); force((n) => n + 1); }} />}
         {game && ui === 'trade' && <TradeScreen game={game} icons={icons} onChange={() => { game.saveProfileNow(false); game.emitHud(); force((n) => n + 1); }} />}
         {game && hud && ui === 'journal' && <JournalScreen hud={hud} unlocked={game.achievementIds()} onClose={() => game.setUI('playing')} />}
         {game && ui === 'waypoints' && <WaypointsScreen game={game} onClose={() => game.setUI('playing')} />}
