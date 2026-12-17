@@ -38,6 +38,7 @@ const MOB_LABELS: Record<string, string> = {
   dragon: 'Smok Kresu',
   ender_dragon: 'Smok Kresu',
   warden: 'Warden',
+  camel: 'Wielbłąd',
 };
 
 export function mobDisplayName(type: string): string {

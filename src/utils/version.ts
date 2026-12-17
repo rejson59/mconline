@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.6';
-export const GAME_RELEASE_NAME = 'Głęboki mrok';
+export const GAME_VERSION = '4.52.7';
+export const GAME_RELEASE_NAME = 'Ślady i opowieści';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.7: Ślady i opowieści',
+    text: 'Aktualizacja1.20 „Trails & Tales": rusza archeologia – w posadzkach świątyń pustynnych i morskich ruin leży podejrzany piasek i żwir, a nowa szczotka (pierze + miedź + patyk) odsłania z nich skorupy naczyń (8 wzorów) i drobiazgi. Ozdobny garnek zrobisz z4 cegieł. Pojawił się też wielbłąd (1.20): rodzi się na piasku pustyni, ma50 HP, da się go osiodłać i dosiąść jak konia. Dla zbroi są trzy typy: jedenastu szablonów trimów (znajdziesz je w skrzyniach świątyń, kopalni, portali, ruin i Starożytnych miast) + pancerz + materiał (miedź, żelazo, złoto, szmaragd, diament, netheryt) na stole kowalskim – trim widać jako kolorowy pas na ikonie. Sadzonki wiśni rosną w wiśniowe drzewa z różowymi liśćmi. Świadomie bez: biomu wiśniowego, snifera, wiszących tabliczek i wzoru trimów na modelu gracza.',
+  },
   {
     title: '4.52.6: Głęboki mrok',
     text: 'Aktualizacja1.19 „Deep Dark\": pod ziemią leżą Starożytne miasta – kamienny plac z filarami, skulkowym sercem, krzykaczem, czujnikami i trzema skrzyniami ze skarbem (ametyst, diamenty, mikstury). Stojąc na krzykaczu słychać krzyk i gaśnie światło; trzeci krzyk w pół minuty przyzywa Wardena – olbrzyma z500 HP, który atakuje macanicą i sonicznym ciosem PRZEZ ściany (8 obrażeń + odrzut), a jego obecność nakłada Ciemność. Czujniki skulku pulsują przy ruchu gracza w8 blokach (skalibrowany w12 – zrobisz go z czujnika i4 odłamków ametystu), a katalizator rozsiewa skulk po śmierci moba w okolicy. Skulk i żyła bez Jedwabnej Chustki nie wypadają. Świadomie bez: biomu Głęboki mrok (system biomów opisuje powierzchnię), wibracji w czerwony kamień, mangrowów, żab i echo-shardu.',

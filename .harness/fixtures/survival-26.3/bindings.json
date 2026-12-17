@@ -310,6 +310,10 @@
     "sculk_shrieker": 681,
     "sculk_sensor": 682,
     "calibrated_sculk_sensor": 683,
+    "cherry_sapling": 684,
+    "suspicious_sand": 685,
+    "suspicious_gravel": 686,
+    "decorated_pot": 687,
     "oak_stairs": 279,
     "cobblestone_stairs": 283,
     "brick_stairs": 287,
@@ -747,6 +751,10 @@
     "680": "sculk_catalyst",
     "681": "sculk_shrieker",
     "682": "sculk_sensor",
-    "683": "calibrated_sculk_sensor"
+    "683": "calibrated_sculk_sensor",
+    "684": "cherry_sapling",
+    "685": "suspicious_sand",
+    "686": "suspicious_gravel",
+    "687": "decorated_pot"
   }
 }

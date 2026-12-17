@@ -4,6 +4,7 @@ import type { SlotAction } from '../game/inventoryNavigation';
 import type { Stack } from '../game/inventory';
 import { durabilityMax } from '../game/items';
 import { stackTooltip } from '../utils/tooltip';
+import { iconForStack } from '../game/itemIcons';
 
 /**
  * BlockCraft 2.5 „Wielka naprawa” – wspólny slot ekwipunku dla WSZYSTKICH
@@ -120,7 +121,7 @@ export default function Slot({
       onMouseEnter={() => { navigation.enter(); onHover?.(stackTooltip(stack)); }}
       onMouseLeave={() => { navigation.leave(); onHover?.(null); }}
     >
-      {stack && <img src={icons[stack.id]} className="pixelated pointer-events-none" width={imgSize} height={imgSize} draggable={false} />}
+      {stack && <img src={iconForStack(icons, stack)} className="pixelated pointer-events-none" width={imgSize} height={imgSize} draggable={false} />}
       {stack && showCount && stack.count > 1 && <span className="mc-count">{stack.count}</span>}
       {stack?.ench && <span className="ench-glint" />}
       {/* 2.5: pasek wytrzymałości w każdym slocie – wcześniej tylko na pasku

@@ -310,6 +310,11 @@ Object.assign(names, {
   sculk_shrieker: B.SCULK_SHRIEKER,
   sculk_sensor: B.SCULK_SENSOR,
   calibrated_sculk_sensor: B.CALIBRATED_SCULK_SENSOR,
+  // 4.52.7: Ślady i opowieści (1.20) – wiśnie i archeologia.
+  cherry_sapling: B.CHERRY_SAPLING,
+  suspicious_sand: B.SUSPICIOUS_SAND,
+  suspicious_gravel: B.SUSPICIOUS_GRAVEL,
+  decorated_pot: B.DECORATED_POT,
 });
 for (const [prefix, native] of [
   ["OAK", "oak"],

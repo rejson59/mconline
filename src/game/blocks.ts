@@ -111,6 +111,8 @@ export const T = {
   // 4.52.6: Deep Dark (1.19) – rodzina skulków, kafelki od381
   sculk: 381, sculk_vein: 382, sculk_catalyst: 383, sculk_shrieker: 384,
   sculk_sensor: 385, calibrated_sculk_sensor: 386,
+  cherry_sapling: 387, suspicious_sand: 388, suspicious_gravel: 389,
+  decorated_pot: 390, decorated_pot_top: 391,
 } as const;
 
 export const B = {
@@ -258,6 +260,9 @@ export const B = {
   // 4.52.6 — Minecraft1.19 „Deep Dark" (append-only; ID od678)
   SCULK: 678, SCULK_VEIN: 679, SCULK_CATALYST: 680, SCULK_SHRIEKER: 681,
   SCULK_SENSOR: 682, CALIBRATED_SCULK_SENSOR: 683,
+  // 4.52.7 Minecraft1.20 „Ślady i opowieści" (append-only; ID od684)
+  CHERRY_SAPLING: 684, SUSPICIOUS_SAND: 685, SUSPICIOUS_GRAVEL: 686,
+  DECORATED_POT: 687,
 } as const;
 
 export type RenderType =
@@ -690,6 +695,13 @@ def(B.SCULK_CATALYST, 'Katalizator skulku', T.sculk_catalyst, { hardness: 3, sou
 def(B.SCULK_SHRIEKER, 'Krzykacz skulku', T.sculk_shrieker, { hardness: 3, sound: 'stone' });
 def(B.SCULK_SENSOR, 'Czujnik skulku', T.sculk_sensor, { hardness: 3, sound: 'stone' });
 def(B.CALIBRATED_SCULK_SENSOR, 'Skalibrowany czujnik skulku', T.calibrated_sculk_sensor, { hardness: 3, sound: 'stone' });
+
+// 4.52.7 — Minecraft1.20 „Ślady i opowieści\": wiśnie, archeologia, garnek.
+def(B.CHERRY_SAPLING, 'Sadzonka wiśni', T.cherry_sapling, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, sound: 'grass' });
+// Podejrzany piasek/żwir nie wypada nic przy kopaniu – tylko szczotka (1.20).
+def(B.SUSPICIOUS_SAND, 'Podejrzany piasek', T.suspicious_sand, { hardness: 0.5, sound: 'sand', drop: -1 });
+def(B.SUSPICIOUS_GRAVEL, 'Podejrzany żwir', T.suspicious_gravel, { hardness: 0.6, sound: 'sand', drop: -1 });
+def(B.DECORATED_POT, 'Ozdobny garnek', [T.decorated_pot_top, T.decorated_pot, T.decorated_pot], { hardness: 0.5, sound: 'stone' });
 
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;

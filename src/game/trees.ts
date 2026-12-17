@@ -18,7 +18,7 @@
  */
 import { B } from './blocks';
 
-export type TreeKind = 'oak' | 'birch' | 'jungle' | 'acacia';
+export type TreeKind = 'oak' | 'birch' | 'jungle' | 'acacia' | 'cherry';
 
 export interface TreeBlock {
   dx: number;
@@ -42,6 +42,7 @@ export function trunkHeight(kind: TreeKind, x: number, z: number, seed: number):
     case 'birch': return 5 + Math.floor(r * 3); // 5–7
     case 'jungle': return 7 + Math.floor(r * 4); // 7–10
     case 'acacia': return 5 + Math.floor(r * 2); // 5–6
+    case 'cherry': return 5 + Math.floor(r * 3); // 5–7 (wiśnie jak brzozy)
     default: return 4 + Math.floor(r * 3); // 4–6
   }
 }
@@ -55,6 +56,7 @@ export interface TreeShape {
 function logOf(kind: TreeKind): number {
   if (kind === 'acacia') return B.ACACIA_LOG;
   if (kind === 'birch') return B.BIRCH_LOG;
+  if (kind === 'cherry') return B.CHERRY_LOG;
   return B.LOG;
 }
 
@@ -62,6 +64,7 @@ function leafOf(kind: TreeKind): number {
   if (kind === 'acacia') return B.ACACIA_LEAVES;
   if (kind === 'jungle') return B.JUNGLE_LEAVES;
   if (kind === 'birch') return B.BIRCH_LEAVES;
+  if (kind === 'cherry') return B.CHERRY_LEAVES;
   return B.LEAVES;
 }
 
