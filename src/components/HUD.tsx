@@ -6,6 +6,7 @@ import type { HUDState } from '../game/engine';
 import { I, displayName, durabilityMax } from '../game/items';
 import { GAME_RELEASE_NAME, GAME_VERSION } from '../utils/version';
 import { SkinHead } from './SkinPicker';
+import { iconForStack } from '../game/itemIcons';
 import { airSprite, armorSprite, foodSprite, guiSprite, heartSprite } from '../game/art/uiSprites';
 
 const HEART = ['.XX.XX.', 'XXXXXXX', 'XXXXXXX', '.XXXXX.', '..XXX..', '...X...'];
@@ -86,9 +87,9 @@ export function Hotbar({ hud, icons, onSelect, onSwapHands }: { hud: HUDState; i
   return <div className="java-hotbar" style={{ position: 'relative', width: 182, height: 22, backgroundImage: `url(${guiSprite('hotbar')})`, backgroundSize: '100% 100%', imageRendering: 'pixelated' }}>
     <img alt="" src={guiSprite('hotbar_selection')!} style={{ position: 'absolute', left: hud.selected * 20 - 1, top: -1, width: 24, height: 23, imageRendering: 'pixelated' }} />
     {hud.attackIndicator === 'hotbar' && <AttackIndicator location="hotbar" progress={hud.attackProgress} />}
-    {hud.offhand && <button type="button" aria-label="Druga ręka — zamień ręce (F)" onClick={onSwapHands} onPointerDown={e => e.stopPropagation()} style={{ position: 'absolute', left: -29, top: -1, width: 29, height: 24, border: 0, background: `url(${guiSprite('hotbar_offhand')}) center/100% 100%`, pointerEvents: 'auto' }}><img src={icons[hud.offhand.id]} alt="" width={16} height={16} className="pixelated" />{hud.offhand.count > 1 && <span className="java-count">{hud.offhand.count}</span>}</button>}
+    {hud.offhand && <button type="button" aria-label="Druga ręka — zamień ręce (F)" onClick={onSwapHands} onPointerDown={e => e.stopPropagation()} style={{ position: 'absolute', left: -29, top: -1, width: 29, height: 24, border: 0, background: `url(${guiSprite('hotbar_offhand')}) center/100% 100%`, pointerEvents: 'auto' }}><img src={iconForStack(icons, hud.offhand)} alt="" width={16} height={16} className="pixelated" />{hud.offhand.count > 1 && <span className="java-count">{hud.offhand.count}</span>}</button>}
     {hud.hotbar.map((s, i) => <div key={i} aria-current={i === hud.selected ? 'true' : undefined} className="java-hotbar-slot" onPointerDown={onSelect ? e => { e.stopPropagation(); onSelect(i); } : undefined} style={{ position: 'absolute', left: 3 + i * 20, top: 3, width: 16, height: 16, pointerEvents: onSelect ? 'auto' : undefined }}>
-      {s && <img src={icons[s.id]} alt="" width={16} height={16} className="pixelated" />}{s && s.count > 1 && <span className="java-count">{s.count}</span>}
+      {s && <img src={iconForStack(icons, s)} alt="" width={16} height={16} className="pixelated" />}{s && s.count > 1 && <span className="java-count">{s.count}</span>}
       {s?.ench && <span className="ench-glint" />}
       {s?.dur !== undefined && s.dur < durabilityMax(s.id) && <span className="dur-bar" style={{ height: 2, left: 1, right: 2, bottom: 1 }}><i style={{ width: `${s.dur / durabilityMax(s.id) * 100}%`, background: '#3dba3d' }} /></span>}
     </div>)}

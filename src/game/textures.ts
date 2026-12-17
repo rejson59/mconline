@@ -1571,6 +1571,31 @@ export function buildAtlas(): AtlasResult {
     copyTile(T.sculk_sensor, T.calibrated_sculk_sensor);
     { const r = R(349); for (let i = 0; i < 14; i++) px(T.calibrated_sculk_sensor, Math.floor(r() * 16), Math.floor(r() * 16), [176, 138, 228], 0.9 + r() * 0.2); }
   }
+  // 4.52.7: Ślady i opowieści (1.20) – podejrzany piasek/żwir, sadzonka
+  // wiśni i ozdobny garnek.
+  copyTile(T.sand, T.suspicious_sand);
+  { const r = R(350); for (let i = 0; i < 26; i++) px(T.suspicious_sand, Math.floor(r() * 16), Math.floor(r() * 16), [150, 132, 96], 0.85 + r() * 0.3); }
+  copyTile(T.gravel, T.suspicious_gravel);
+  { const r = R(351); for (let i = 0; i < 26; i++) px(T.suspicious_gravel, Math.floor(r() * 16), Math.floor(r() * 16), [86, 82, 78], 0.9 + r() * 0.3); }
+  {
+    // Sadzonka wiśni: brązowy pęd i różowa koronka.
+    for (let y = 9; y <= 14; y++) px(T.cherry_sapling, 7, y, [122, 84, 54]);
+    px(T.cherry_sapling, 6, 11, [122, 84, 54]); px(T.cherry_sapling, 8, 12, [122, 84, 54]);
+    const r = R(352);
+    for (let y = 3; y <= 9; y++) for (let x = 4; x <= 10; x++) {
+      const d = Math.hypot(x - 7.5, y - 6);
+      if (d <= 3.4 && r() < 0.85) px(T.cherry_sapling, x, y, r() < 0.3 ? [244, 178, 196] : [232, 148, 172]);
+    }
+  }
+  {
+    // Ozdobny garnek: terakota z pasem wzorów; wieko z otworem.
+    mottle(T.decorated_pot, [178, 122, 88], 0.14, 353);
+    for (let x = 0; x < 16; x++) { px(T.decorated_pot, x, 3, [146, 98, 70]); px(T.decorated_pot, x, 12, [146, 98, 70]); }
+    for (let x = 2; x < 15; x += 4) { px(T.decorated_pot, x, 7, [214, 176, 138]); px(T.decorated_pot, x + 1, 8, [214, 176, 138]); px(T.decorated_pot, x, 9, [214, 176, 138]); }
+    mottle(T.decorated_pot_top, [188, 132, 96], 0.12, 355);
+    for (let y = 4; y <= 11; y++) for (let x = 4; x <= 11; x++) px(T.decorated_pot_top, x, y, [92, 64, 48]);
+    for (let x = 0; x < 16; x++) { px(T.decorated_pot_top, x, 1, [146, 98, 70]); px(T.decorated_pot_top, x, 14, [146, 98, 70]); }
+  }
   paintPolished(T.polished_andesite, [138, 140, 142], [116, 118, 120], [164, 166, 168], 220);
   paintPolished(T.polished_diorite, [206, 206, 210], [156, 156, 162], [234, 234, 238], 221);
   paintPolished(T.polished_granite, [160, 108, 92], [126, 82, 68], [190, 140, 124], 222);

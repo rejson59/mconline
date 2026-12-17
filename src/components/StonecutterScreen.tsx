@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { Game } from '../game/engine';
 import { displayName } from '../game/items';
 import { stonecutterOptionsFor } from '../game/stonecutter';
+import { iconForStack } from '../game/itemIcons';
 
 export function StonecutterScreen({ game, icons, onChange }: { game: Game; icons: Record<number, string>; onChange: () => void }) {
   const [, setTick] = useState(0);
@@ -109,7 +110,7 @@ export function StonecutterScreen({ game, icons, onChange }: { game: Game; icons
                   opacity: cuttable ? 1 : 0.55,
                 }}
               >
-                {s && icons[s.id] && <img src={icons[s.id]} alt={displayName(s.id)} className="h-7 w-7" style={{ imageRendering: 'pixelated' }} />}
+                {s && icons[s.id] && <img src={iconForStack(icons, s)} alt={displayName(s.id)} className="h-7 w-7" style={{ imageRendering: 'pixelated' }} />}
                 {s && s.count > 1 && <span className="absolute right-0.5 bottom-0 text-[9px] font-bold text-white drop-shadow">{s.count}</span>}
               </button>
             );

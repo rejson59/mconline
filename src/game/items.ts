@@ -131,9 +131,18 @@ export const I = {
   // 4.52.5: Jaskinie i klify (1.17–1.18) – wspólna przestrzeń ID bloków
   // i przedmiotów kończyła się na648, więc nowe itemy od675.
   RAW_COPPER: 675, GLOW_BERRIES: 676, GLOW_INK_SAC: 677,
+  // 4.52.7: Ślady i opowieści (1.20) – archeologia, szczotka i szablony
+  // trimów. UWAGA: przedmioty i bloki dzielą jedną przestrzeń ID, więc
+  // nowe przedmioty startują za blokami 4.52.7 (684–687).
+  SHARD_BLADE: 688, SHARD_ARCHER: 689, SHARD_PRIZE: 690, SHARD_HEART: 691,
+  SHARD_FRIEND: 692, SHARD_DANGER: 693, SHARD_HOWL: 694, SHARD_SKULL: 695,
+  BRUSH: 696,
+  TEMPLATE_COAST: 697, TEMPLATE_DUNE: 698, TEMPLATE_EYE: 699, TEMPLATE_SENTRY: 700,
+  TEMPLATE_SILENCE: 701, TEMPLATE_SNOUT: 702, TEMPLATE_SPIRE: 703, TEMPLATE_TIDE: 704,
+  TEMPLATE_VEX: 705, TEMPLATE_WARD: 706, TEMPLATE_WILD: 707,
 } as const;
 
-export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident';
+export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident' | 'brush';
 
 /** 2.4: effect a potion applies when drunk ('none' = base awkward brew).
  *  4.52: 'wither' (Zaraza – cios witherowego szkieleta) i 'hunger' (Głód –
@@ -261,6 +270,27 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.RAW_COPPER, name: 'Surowa miedź', keys: ['surowa_miedz', 'surowa miedz', 'raw_copper'], kind: 'material', color: '#c8794a' },
   { id: I.GLOW_BERRIES, name: 'Świetliste jagody', keys: ['swietliste_jagody', 'swietliste jagody', 'glow_berries'], kind: 'food', hunger: 2, saturation: 0.3, color: '#d9c043' },
   { id: I.GLOW_INK_SAC, name: 'Świetlista torebka atramentu', keys: ['swietlista_torebka_atramentu', 'swietlista torebka atramentu', 'glow_ink_sac'], kind: 'material', color: '#3fa8b8' },
+  // 4.52.7: Ślady i opowieści (1.20).
+  { id: I.BRUSH, name: 'Szczotka', keys: ['szczotka', 'brush'], kind: 'tool', tool: 'brush', durability: 64, color: '#b0703c' },
+  { id: I.SHARD_BLADE, name: 'Skorupa: Ostrze', keys: ['skorupa_ostrze', 'shard_blade'], kind: 'material', color: '#9a6a4f' },
+  { id: I.SHARD_ARCHER, name: 'Skorupa: Łucznik', keys: ['skorupa_lucznik', 'shard_archer'], kind: 'material', color: '#a87452' },
+  { id: I.SHARD_PRIZE, name: 'Skorupa: Nagroda', keys: ['skorupa_nagroda', 'shard_prize'], kind: 'material', color: '#b07a55' },
+  { id: I.SHARD_HEART, name: 'Skorupa: Serce', keys: ['skorupa_serce', 'shard_heart'], kind: 'material', color: '#a06048' },
+  { id: I.SHARD_FRIEND, name: 'Skorupa: Przyjaciel', keys: ['skorupa_przyjaciel', 'shard_friend'], kind: 'material', color: '#96684e' },
+  { id: I.SHARD_DANGER, name: 'Skorupa: Niebezpieczeństwo', keys: ['skorupa_niebezpieczenstwo', 'shard_danger'], kind: 'material', color: '#8c5c46' },
+  { id: I.SHARD_HOWL, name: 'Skorupa: Wyjec', keys: ['skorupa_wyjec', 'shard_howl'], kind: 'material', color: '#a47050' },
+  { id: I.SHARD_SKULL, name: 'Skorupa: Czaszka', keys: ['skorupa_czaszka', 'shard_skull'], kind: 'material', color: '#8a5a44' },
+  { id: I.TEMPLATE_COAST, name: 'Szablon: Wybrzeże', keys: ['szablon_wybrzeze', 'coast_armor_trim'], kind: 'material', color: '#7fa8c8' },
+  { id: I.TEMPLATE_DUNE, name: 'Szablon: Wydma', keys: ['szablon_wydma', 'dune_armor_trim'], kind: 'material', color: '#c8b078' },
+  { id: I.TEMPLATE_EYE, name: 'Szablon: Oko', keys: ['szablon_oko', 'eye_armor_trim'], kind: 'material', color: '#8a7ac8' },
+  { id: I.TEMPLATE_SENTRY, name: 'Szablon: Strażnik', keys: ['szablon_straznik', 'sentry_armor_trim'], kind: 'material', color: '#9aa0a8' },
+  { id: I.TEMPLATE_SILENCE, name: 'Szablon: Cisza', keys: ['szablon_cisza', 'silence_armor_trim'], kind: 'material', color: '#5a6470' },
+  { id: I.TEMPLATE_SNOUT, name: 'Szablon: Ryj', keys: ['szablon_ryj', 'snout_armor_trim'], kind: 'material', color: '#b06a5a' },
+  { id: I.TEMPLATE_SPIRE, name: 'Szablon: Szczyt', keys: ['szablon_szczyt', 'spire_armor_trim'], kind: 'material', color: '#a89468' },
+  { id: I.TEMPLATE_TIDE, name: 'Szablon: Pływ', keys: ['szablon_plyw', 'tide_armor_trim'], kind: 'material', color: '#5aa8b0' },
+  { id: I.TEMPLATE_VEX, name: 'Szablon: Upiór', keys: ['szablon_upior', 'vex_armor_trim'], kind: 'material', color: '#8a9ad0' },
+  { id: I.TEMPLATE_WARD, name: 'Szablon: Opiekun', keys: ['szablon_opiekun', 'ward_armor_trim'], kind: 'material', color: '#4a9078' },
+  { id: I.TEMPLATE_WILD, name: 'Szablon: Dziki', keys: ['szablon_dziki', 'wild_armor_trim'], kind: 'material', color: '#7aa05a' },
   { id: I.HONEYCOMB, name: 'Plaster miodu', keys: ['plaster_miodu', 'honeycomb'], kind: 'material', color: '#e8b040' },
   { id: I.NETHER_WART, name: 'Brodawka Netheru', keys: ['nether_wart', 'brodawka'], kind: 'material', color: '#8a2020' },
   { id: I.GLOWSTONE_DUST, name: 'Jasnogłazowy pył', keys: ['glowstone_dust', 'jasnoglazowy_pyl'], kind: 'material', color: '#e8c85a' },
@@ -594,6 +624,28 @@ function oreDropMultiplier(fortune: number): number {
 function uniformDropBonus(fortune: number): number {
   return fortune > 0 ? Math.floor(Math.random() * (fortune + 1)) : 0;
 }
+/** 4.52.7: materiały trimów (1.20) – kolor wzoru na zbroi. */
+export const TRIM_MATERIALS: Record<number, { color: string; name: string }> = {
+  [I.COPPER]: { color: '#e07a3f', name: 'Miedź' },
+  [I.IRON]: { color: '#d8d8d8', name: 'Żelazo' },
+  [I.GOLD]: { color: '#f9d71c', name: 'Złoto' },
+  [I.EMERALD]: { color: '#17dd62', name: 'Szmaragd' },
+  [I.DIAMOND]: { color: '#4aedd9', name: 'Diament' },
+  [I.NETHERITE_INGOT]: { color: '#4c4440', name: 'Netheryt' },
+};
+/** 4.52.7: szablony trimów (1.20) – zdobywane w skrzyniach i wykopach. */
+export const TRIM_TEMPLATES = new Set<number>([
+  I.TEMPLATE_COAST, I.TEMPLATE_DUNE, I.TEMPLATE_EYE, I.TEMPLATE_SENTRY,
+  I.TEMPLATE_SILENCE, I.TEMPLATE_SNOUT, I.TEMPLATE_SPIRE, I.TEMPLATE_TIDE,
+  I.TEMPLATE_VEX, I.TEMPLATE_WARD, I.TEMPLATE_WILD,
+]);
+export function isTrimTemplate(id: number): boolean { return TRIM_TEMPLATES.has(id); }
+/** Zbroja nadająca się na trim (1.20) – hełm/klatka/nogawice/buty, bez elytry. */
+export function isTrimmableArmor(id: number): boolean {
+  const it = ITEMS[id];
+  return !!it && it.kind === 'armor' && id !== I.ELYTRA;
+}
+
 export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {}): Stack[] {
   if(isSlabDouble(blockId)) {
     const base=slabBase(blockId);
@@ -675,6 +727,10 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
   if (blockId === B.BIRCH_LEAVES) return Math.random() < 0.05 ? [{ id: B.BIRCH_SAPLING, count: 1 }] : [];
   if (blockId === B.ACACIA_LEAVES) return Math.random() < 0.05 ? [{ id: B.SAPLING, count: 1 }] : [];
   if (blockId === B.JUNGLE_LEAVES) return Math.random() < 0.025 ? [{ id: B.SAPLING, count: 1 }] : [];
+  // 4.52.7: wiśnie (1.20) – sadzonka z liści jak u innych drzew.
+  if (blockId === B.CHERRY_LEAVES) return Math.random() < 0.05 ? [{ id: B.CHERRY_SAPLING, count: 1 }] : [];
+  // 4.52.7: podejrzany piasek/żwir (1.20) – łup daje wyłącznie szczotka.
+  if (blockId === B.SUSPICIOUS_SAND || blockId === B.SUSPICIOUS_GRAVEL) return [];
   if (blockId === B.TALLGRASS) return Math.random() < 0.125 ? [{ id: I.SEEDS, count: 1 }] : [];
   if (blockId === B.GRASS) return [{ id: B.DIRT, count: 1 }];
   if (blockId === B.CROP0 || blockId === B.CROP1 || blockId === B.CROP2) return [{ id: I.SEEDS, count: 1 }];
@@ -783,7 +839,7 @@ export function fuelSeconds(id: number): number {
   if (id === B.OAK_SLAB_DOUBLE) return 15;
   if (id === B.PLANKS || id === B.LOG || id === B.BIRCH_LOG || id === B.ACACIA_LOG || id === B.CRAFTING || id === B.BOOKSHELF || isChestBlock(id) || id === B.FENCE || isTrap(id) || isLadder(id) || stairsBase(id) === B.OAK_STAIRS_N) return 15;
   if (isDoor(id)) return 10;
-  if (id === I.STICK || id === B.SAPLING || id === B.BIRCH_SAPLING) return 5;
+  if (id === I.STICK || id === B.SAPLING || id === B.BIRCH_SAPLING || id === B.CHERRY_SAPLING) return 5;
   if (id === B.WOOL_WHITE || id === B.WOOL_RED || id === B.WOOL_BLUE || id === B.WOOL_GREEN || id === B.WOOL_YELLOW || id === B.WOOL_BLACK) return 5;
   if (id >= B.WOOL_ORANGE && id <= B.WOOL_BROWN) return 5;
   const it = ITEMS[id];

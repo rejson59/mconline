@@ -2497,14 +2497,14 @@ export class World {
 }
 
 /** Grows an oak or birch where a sapling stands. Returns false if the space is blocked. */
-export function plantTree(world: World, x: number, y: number, z: number, birch: boolean): boolean {
-  const kind: TreeKind = birch ? 'birch' : 'oak';
+export function plantTree(world: World, x: number, y: number, z: number, kindOrBirch: boolean | TreeKind): boolean {
+  const kind: TreeKind = typeof kindOrBirch === 'boolean' ? (kindOrBirch ? 'birch' : 'oak') : kindOrBirch;
   const ground = world.getBlock(x, y - 1, z);
   if (ground !== B.DIRT && ground !== B.GRASS && ground !== B.FARMLAND) return false;
   const shape = treeShape(kind, x, z, world.seed);
   if (y + shape.top >= CH) return false;
   const replaceable = (id: number) =>
-    id === B.AIR || id === B.SAPLING || id === B.BIRCH_SAPLING || RENDER[id] === 1 || IS_LEAFY[id];
+    id === B.AIR || id === B.SAPLING || id === B.BIRCH_SAPLING || id === B.CHERRY_SAPLING || RENDER[id] === 1 || IS_LEAFY[id];
   // Najpierw sprawdzamy całe miejsce – nieudane sadzenie nie zostawia połowy
   // drzewa ani nie zamalowuje sąsiednich bloków.
   for (const b of shape.blocks) {

@@ -3,6 +3,7 @@ import { TooltipBody } from '../utils/tooltip';
 import { useSlotNavigation } from './useSlotNavigation';
 import { useGuiInteractions } from './useGuiInteractions';
 import type { SlotArea, SlotAction } from '../game/inventoryNavigation';
+import { iconForStack } from '../game/itemIcons';
 /**
  * BlockCraft 2.28 – wspólne elementy waniliowych okien kontenerów.
  *
@@ -105,7 +106,7 @@ export function GuiSlot({
     >
       {stack && (
         <img
-          src={icons[stack.id]}
+          src={iconForStack(icons, stack)}
           alt=""
           draggable={false}
           style={{
@@ -284,7 +285,7 @@ export function GuiOverlay({
       )}
       {inv.cursor && (
         <div className="pointer-events-none fixed z-50" style={{ left: mouse.x - 8 * scale, top: mouse.y - 8 * scale, width: 16, height: 16, transform: `scale(${scale})`, transformOrigin: 'top left' }}>
-          <img src={icons[inv.cursor.id]} width={16} height={16} className="pixelated" alt="" />
+          <img src={iconForStack(icons, inv.cursor)} width={16} height={16} className="pixelated" alt="" />
           {inv.cursor.count > 1 && <span style={{ position: 'absolute', right: 0, bottom: 0, fontSize: 8, lineHeight: '8px', color: '#fff', textShadow: '1px 1px #3f3f3f' }}>{inv.cursor.count}</span>}
         </div>
       )}

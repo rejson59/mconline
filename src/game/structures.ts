@@ -274,6 +274,9 @@ export function structureBlocks(s: Structure, ctx: VillageContext): StructureBlo
     box(-1, 1, -10, 1, 3, -4, B.AIR);
     for (let x = -2; x <= 2; x++) for (let z = -2; z <= 2; z++) put(x, 0, z, Math.abs(x) + Math.abs(z) === 2 ? B.TERRACOTTA : B.SANDSTONE);
     put(0, 0, 0, B.WOOL_BLUE);
+    // 4.52.7: archeologia (1.20) – podejrzany piasek w posadzce świątyni
+    // (kopanie nic nie daje; łup da tylko szczotka).
+    for (const [sx, sz] of [[-4, -1], [4, 1], [-1, 4], [1, -4], [3, 3], [-3, -3]]) put(sx, 0, sz, B.SUSPICIOUS_SAND);
     box(-3, -7, -3, 3, -2, 3, B.SANDSTONE);
     box(-2, -6, -2, 2, -2, 2, B.AIR);
     // Side shaft with supported ladder, not an inaccessible sealed loot box.
@@ -372,7 +375,9 @@ export function structureBlocks(s: Structure, ctx: VillageContext): StructureBlo
       if (oval > 1) continue;
       const [rx, rz] = rotate(x, z);
       const y = ctx.surface(s.x + rx, s.z + rz).h - s.y;
-      put(x, y, z, brick(x, y, z));
+      // 4.52.7: archeologia (1.20) – podejrzany żwir w posadzce ruin.
+      if (oval <= 0.6 && random(s.x + x, s.z + z, s.seed, 375) < 0.06) put(x, y, z, B.SUSPICIOUS_GRAVEL);
+      else put(x, y, z, brick(x, y, z));
       if (oval > 0.6) {
         // Ściany z lukami – część konstrukcji jest zawalona.
         for (let h = 1; h <= 3; h++) {

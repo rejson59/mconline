@@ -17,6 +17,8 @@ export interface Stack {
   shulker?: (Stack | null)[];
   /** 4.51: whether a Crossbow is loaded with an arrow. */
   charged?: boolean;
+  /** 4.52.7: trim zbroi (1.20) – szablon (t) + materiał (m). */
+  trim?: { t: number; m: number };
 }
 
 /** True when two stacks can merge (same id, metadata-compatible, identical custom names). */
@@ -27,6 +29,8 @@ export function mergeable(a: Stack, b: Stack): boolean {
     !a.ench && !b.ench &&
     !a.shulker && !b.shulker &&
     !a.charged && !b.charged &&
+    (a.trim?.t ?? -1) === (b.trim?.t ?? -1) &&
+    (a.trim?.m ?? -1) === (b.trim?.m ?? -1) &&
     a.name === b.name
   );
 }
@@ -37,6 +41,7 @@ export function copyStack(stack: Stack): Stack {
   return {
     ...stack,
     ...(stack.ench ? { ench: { ...stack.ench } } : {}),
+    ...(stack.trim ? { trim: { ...stack.trim } } : {}),
     ...(stack.shulker ? { shulker: stack.shulker.map((s) => (s ? copyStack(s) : null)) } : {}),
   };
 }
@@ -331,6 +336,11 @@ RECIPES.push({out:{id:B.MOSS_BLOCK,count:1},inputs:[{id:I.LAPIS,count:1},{id:B.S
 // 4.52.6: Deep Dark (1.19) – skalibrowany czujnik skulku (1 czujnik +
 //4 odłamki ametystu w plusie, jak w Java).
 RECIPES.push({out:{id:B.CALIBRATED_SCULK_SENSOR,count:1},inputs:[{id:B.SCULK_SENSOR,count:1},{id:I.AMETHYST,count:4}],table:true,pattern:[' A ','ASA',' A '],key:{A:I.AMETHYST,S:B.SCULK_SENSOR}});
+
+// 4.52.7: Ślady i opowieści (1.20) – szczotka (wzór jak w Java: pierze,
+// miedź, patyk) i ozdobny garnek (4 cegły w romb – kwadrat to blok ceglany).
+RECIPES.push({out:{id:I.BRUSH,count:1},inputs:[{id:I.FEATHER,count:1},{id:I.COPPER,count:1},{id:I.STICK,count:1}],table:true,pattern:['F','C','S'],key:{F:I.FEATHER,C:I.COPPER,S:I.STICK}});
+RECIPES.push({out:{id:B.DECORATED_POT,count:1},inputs:[{id:I.BRICK_ITEM,count:4}],table:true,pattern:[' B ','B B',' B '],key:{B:I.BRICK_ITEM}});
 
 // Explicit native coal alternatives: do not substitute charcoal in invented dye/ore shortcuts.
 for (const r of RECIPES.filter(r => r.out.id === B.TORCH || r.out.id === B.CAMPFIRE)) {

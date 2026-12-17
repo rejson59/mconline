@@ -38,7 +38,7 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat' | 'warden';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat' | 'warden' | 'camel';
 
 export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager' || type === 'piglin' || type === 'hoglin' || type === 'zombified_piglin';
@@ -284,7 +284,7 @@ export class Mob {
       pillager: [0.6, 1.95], ravager: [1.9, 1.9], wandering_trader: [0.6, 1.95],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
-      glow_squid: [0.8, 0.8], axolotl: [0.7, 0.5], goat: [0.9, 1.3], warden: [1.1, 2.7],
+      glow_squid: [0.8, 0.8], axolotl: [0.7, 0.5], goat: [0.9, 1.3], warden: [1.1, 2.7], camel: [0.9, 1.8],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
       piglin: [0.6, 1.95], zombified_piglin: [0.6, 1.95], hoglin: [1.4, 1.4],
     };
@@ -305,7 +305,8 @@ export class Mob {
                             : type === 'slime' ? 12
                               : type === 'ghast' ? 10
                                 : type === 'horse' ? 26
-                                  : type === 'cat' ? 10
+                                  : type === 'camel' ? 52
+                                    : type === 'cat' ? 10
                                     : type === 'blaze' || type === 'wither_skeleton' ? 20
                                       : type === 'pillager' ? 24
                                         : type === 'ravager' ? 100
@@ -322,12 +323,12 @@ export class Mob {
     if (type === 'pillager') this.installCrossbow();
   }
 
-  /** Marks a wild wolf, horse, or cat as tamed. */
+  /** Marks a wild wolf, horse, camel, or cat as tamed. */
   tame(): boolean {
-    if ((this.type !== 'wolf' && this.type !== 'horse' && this.type !== 'cat') || this.tamed || this.dead) return false;
+    if ((this.type !== 'wolf' && this.type !== 'horse' && this.type !== 'camel' && this.type !== 'cat') || this.tamed || this.dead) return false;
     this.tamed = true;
     this.health = this.maxHealth;
-    if (this.type === 'horse' || this.type === 'cat') return true;
+    if (this.type === 'horse' || this.type === 'camel' || this.type === 'cat') return true;
     // 2.18: wilk ma prawdziwą teksturę, więc oswojenie zaznacza czerwona
     // obroża – tak jak w Minecrafcie (wcześniej przemalowywaliśmy sierść).
     if (this.hasVanillaModel()) {
@@ -407,9 +408,9 @@ export class Mob {
   }
 
   /** Czerwona obroża oswojonego wilka (cieńsze pudełko wokół szyi). */
-  /** Equips a leather saddle onto a tamed horse. */
+  /** Equips a leather saddle onto a tamed horse or camel. */
   equipSaddle(): boolean {
-    if (this.type !== 'horse' || this.saddled || this.dead) return false;
+    if ((this.type !== 'horse' && this.type !== 'camel') || this.saddled || this.dead) return false;
     this.tamed = true;
     this.saddled = true;
     if (this.saddleMesh) this.saddleMesh.visible = true;
@@ -998,6 +999,46 @@ export class Mob {
       this.addLeg(0.24, legH, 0.54, 0.2, legH, 0.2, coat, this.legs);
       this.addLeg(-0.24, legH, -0.54, 0.2, legH, 0.2, coat, this.legs);
       this.addLeg(0.24, legH, -0.54, 0.2, legH, 0.2, coat, this.legs);
+    } else if (this.type === 'camel') {
+      // 4.52.7: wielbłąd (1.20) – piaskowy grzbiet z garbem i długa szyja.
+      const coats = [0xd9b16b, 0xc9a05c, 0xe6c684];
+      const coat = coats[Math.floor(Math.random() * coats.length)];
+      const legH = 0.78;
+      const torso = box(0.58, 0.52, 1.06, coat, sharedMats);
+      torso.position.set(0, legH + 0.26, 0);
+      g.add(torso);
+      this.meshes.push(torso);
+      const hump = box(0.34, 0.28, 0.46, coat, sharedMats);
+      hump.position.set(0, legH + 0.62, -0.06);
+      g.add(hump);
+      this.meshes.push(hump);
+      const neck = box(0.22, 0.62, 0.24, coat, sharedMats);
+      neck.position.set(0, legH + 0.66, 0.5);
+      neck.rotation.x = -0.35;
+      g.add(neck);
+      this.meshes.push(neck);
+      const head = box(0.26, 0.24, 0.34, coat, sharedMats);
+      head.position.set(0, legH + 1.0, 0.66);
+      g.add(head);
+      this.meshes.push(head);
+      this.head = head as any;
+      const muzzle = box(0.18, 0.12, 0.1, 0xb98d50, sharedMats);
+      muzzle.position.set(0, legH + 0.95, 0.84);
+      g.add(muzzle);
+      this.meshes.push(muzzle);
+      for (const sx of [-0.07, 0.07]) {
+        const ear = box(0.06, 0.1, 0.06, 0xb98d50, sharedMats);
+        ear.position.set(sx, legH + 1.16, 0.62);
+        g.add(ear);
+        this.meshes.push(ear);
+      }
+      const tail = box(0.08, 0.22, 0.08, 0xb98d50, sharedMats);
+      tail.position.set(0, legH + 0.4, -0.56);
+      g.add(tail);
+      this.meshes.push(tail);
+      for (const [sx, sz] of [[-0.2, 0.4], [0.2, 0.4], [-0.2, -0.4], [0.2, -0.4]] as const) {
+        this.addLeg(sx, legH, sz, 0.17, legH, 0.17, coat, this.legs);
+      }
     } else if (this.type === 'cat') {
       const furs = [0xd8883c, 0x26262a, 0xdad5cd, 0x8b6e52];
       const fur = furs[Math.floor(Math.random() * furs.length)];
@@ -1828,7 +1869,7 @@ export class Mob {
       this.updateGolem(dt, world, player, allies, onAttack);
       return;
     }
-    if (this.type === 'horse' && this.ridden) {
+    if ((this.type === 'horse' || this.type === 'camel') && this.ridden) {
       // Driven directly by the rider in Game.updatePlayer; only sync limb animation & pose.
       const spd = Math.hypot(b.vel.x, b.vel.z);
       this.walkPhase += dt * Math.min(14, spd * 1.9);

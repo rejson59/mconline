@@ -4,6 +4,7 @@ import type { Game, TradeRow } from '../game/engine';
 import { displayName } from '../game/items';
 import { VILLAGER_LEVEL_NAMES } from '../game/trading';
 import { guiSprite } from '../game/art/uiSprites';
+import { iconForStack } from '../game/itemIcons';
 import {
   MERCHANT, merchantInvSlot, merchantMaxScroll, merchantRowTop, merchantRowVisible,
   merchantThumbHeight, merchantThumbOffset,
@@ -33,7 +34,7 @@ function RowItem({ stack, icons, x, bad }: { stack: Stack; icons: Record<number,
   return (
     <span style={{ position: 'absolute', left: x, top: 2, width: 16, height: 16 }}>
       <img
-        src={icons[stack.id]}
+        src={iconForStack(icons, stack)}
         alt=""
         title={`${stack.count}× ${displayName(stack.id)}`}
         draggable={false}

@@ -3218,8 +3218,9 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.6', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Głęboki mrok', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.7', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Ślady i opowieści', GAME_RELEASE_NAME);
+  check('4.52.7 highlights mention the trails release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.7/.test(h.title) && /wielbłąd/i.test(h.text)));
   check('4.52.6 highlights mention the deep dark release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.6/.test(h.title) && /warden/i.test(h.text)));
   check('4.52.5 highlights mention the caves release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.5/.test(h.title) && /jaskini/i.test(h.text)));
   check('4.51.3 highlights mention the stable server release', RELEASE_HIGHLIGHTS.some((h) => /4\.51\.3/.test(h.title) && /zacina|zamek/i.test(h.text)));

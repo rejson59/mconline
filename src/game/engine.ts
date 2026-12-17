@@ -112,7 +112,7 @@ import {
   blockDrops, isOre, smeltResult, fuelSeconds, resolveId, stackLimit, pickHint, oreXp, isMusicDisc,
 } from './items';
 import { type FurnaceState, type FurnaceKind, emptyFurnace, furnaceKey, tickFurnace } from './furnace';
-import { type ChestState, chestKey, emptyChest, lootChest } from './chest';
+import { type ChestState, chestKey, emptyChest, lootChest, brushLoot } from './chest';
 import { achievementById } from './achievements';
 import { upsertSave } from './saves';
 import { Xp } from './xp';
@@ -433,6 +433,7 @@ export const MOB_NAMES: Record<MobType, string> = {
   hoglin: 'Hoglin',
   zombified_piglin: 'Zombifikowany piglin',
   warden: 'Warden',
+  camel: 'Wielbłąd',
 };
 
 /** A sand/gravel block tumbling down until it lands. */
@@ -5550,6 +5551,7 @@ export class Game {
           axolotl: 'axolotl', ambystoma: 'axolotl',
           goat: 'goat', koza: 'goat',
           warden: 'warden',
+          camel: 'camel', wielblad: 'camel',
           dolphin: 'dolphin', delfin: 'dolphin',
           pillager: 'pillager', najeźdzca: 'pillager', najezdzca: 'pillager',
           ravager: 'ravager',
@@ -5559,7 +5561,7 @@ export class Game {
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton, warden');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, camel, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton, warden');
           break;
         }
         const d = this.lookDir();
@@ -6201,7 +6203,7 @@ export class Game {
     this.horseJumpCharge = 0;
     this.horseSpaceWasDown = false;
     this.flying = false;
-    this.message('Dosiadłeś konia! WASD = jazda, przytrzymaj Spację = wysoki skok, Shift = zsiądź.');
+    this.message('Dosiadłeś wierzchowca! WASD = jazda, przytrzymaj Spację = wysoki skok, Shift = zsiądź.');
     this.emitHud();
   }
 
@@ -7888,6 +7890,11 @@ export class Game {
       return;
     }
     if (t && !sneaking) {
+      // 4.52.7: archeologia (1.20) – szczotka odsłania podejrzany blok.
+      if ((t.id === B.SUSPICIOUS_SAND || t.id === B.SUSPICIOUS_GRAVEL) && this.selectedStack()?.id === I.BRUSH) {
+        this.brushSuspect(t.x, t.y, t.z, t.id);
+        return;
+      }
       if (t.id === B.BELL) { this.ringBell(t.x, t.y, t.z); return; }
       if (isDoor(t.id)) {
         this.toggleDoor(t.x, t.y, t.z);
@@ -7926,7 +7933,7 @@ export class Game {
       const mt = this.findMobTarget(4.5);
       const held = this.selectedStack();
       if (mt.mob && !mt.mob.dead) {
-        if (mt.mob.type === 'horse') {
+        if (mt.mob.type === 'horse' || mt.mob.type === 'camel') {
           if (held?.id === I.SADDLE && !mt.mob.saddled) {
             if (mt.mob.equipSaddle()) {
               if (this.mode === 'survival') this.consumeSelected();
@@ -7940,7 +7947,7 @@ export class Game {
             if (held && (held.id === I.APPLE || held.id === I.WHEAT) && this.mode === 'survival') this.consumeSelected();
             mt.mob.tame();
             Sfx.playLevelUp();
-            this.message('Oswoiłeś konia! Kliknij PPM, aby na nim pojeździć (lub załóż siodło).');
+            this.message('Oswoiłeś wierzchowca! Kliknij PPM, aby na nim pojeździć (lub załóż siodło).');
             this.swingT = 0;
             return;
           }
@@ -8177,7 +8184,7 @@ export class Game {
       if (!IS_SOLID[below] && !around.some((n) => IS_SOLID[n])) return;
     }
     const below = this.world.getBlock(px, py - 1, pz);
-    if (id === B.SAPLING || id === B.BIRCH_SAPLING) {
+    if (id === B.SAPLING || id === B.BIRCH_SAPLING || id === B.CHERRY_SAPLING) {
       if (below !== B.GRASS && below !== B.DIRT && !isFarmland(below)) return;
     } else if (id === B.CROP0 || id === B.CROP1 || id === B.CROP2 || id === B.CROP3) {
       if (!isFarmland(below)) return;
@@ -8318,7 +8325,7 @@ export class Game {
     this.fallGravity(px, py, pz);
     // redstone update
     this.onBlockChanged(px, py, pz);
-    if (finalId === B.SAPLING || finalId === B.BIRCH_SAPLING || finalId === B.SUGARCANE || finalId === B.BAMBOO || (finalId >= B.CROP0 && finalId <= B.CROP2)) this.growables.set(`${px},${py},${pz}`, performance.now());
+    if (finalId === B.SAPLING || finalId === B.BIRCH_SAPLING || finalId === B.CHERRY_SAPLING || finalId === B.SUGARCANE || finalId === B.BAMBOO || (finalId >= B.CROP0 && finalId <= B.CROP2)) this.growables.set(`${px},${py},${pz}`, performance.now());
     if (finalId === B.TORCH || finalId === B.REDSTONE_TORCH) this.unlock('torch');
     if (finalId === B.NETHER_BRICKS || finalId === B.QUARTZ_BLOCK) this.unlock('nether');
     Sfx.playPlace(BLOCKS[finalId].sound, px + 0.5, py + 0.5, pz + 0.5);
@@ -10113,11 +10120,14 @@ export class Game {
       };
       if (!this.isInNether && !this.isInEnd && passive < 14 && dl > 0.5) {
         const pos = tryPos(20, 48);
-        if (pos && pos.top === B.GRASS) {
+        const desert = !!pos && pos.top === B.SAND && this.world.surface(pos.x, pos.z).biome === 'Pustynia';
+        if (pos && (pos.top === B.GRASS || desert)) {
           const roll = Math.random();
           // 4.52.5: koza (1.17) wchodzi do tabeli lądowej (5%).
-          const type: MobType = roll < 0.05 ? 'goat' : roll < 0.13 ? 'wolf' : roll < 0.23 ? 'horse' : roll < 0.29 ? 'cat' : roll < 0.53 ? 'cow' : roll < 0.73 ? 'chicken' : roll < 0.91 ? 'pig' : 'sheep';
-          const n = type === 'horse' || type === 'cat' ? 1 : type === 'chicken' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);
+          // 4.52.7: wielbłąd (1.20) rodzi się na piasku pustyni.
+          const type: MobType = desert && roll < 0.45 ? 'camel'
+            : roll < 0.05 ? 'goat' : roll < 0.13 ? 'wolf' : roll < 0.23 ? 'horse' : roll < 0.29 ? 'cat' : roll < 0.53 ? 'cow' : roll < 0.73 ? 'chicken' : roll < 0.91 ? 'pig' : 'sheep';
+          const n = type === 'horse' || type === 'cat' || type === 'camel' ? 1 : type === 'chicken' ? 1 + Math.floor(Math.random() * 2) : 1 + Math.floor(Math.random() * 3);
           for (let i = 0; i < n; i++) this.spawnMob(type, pos.x + (Math.random() - 0.5) * 2, pos.y + 0.1, pos.z + (Math.random() - 0.5) * 2);
         } else if (pos && isWater(pos.top)) {
           // 4.52.1: w oceanie rodzą się delfiny, w innych wodach – kałamarnice.
@@ -10993,6 +11003,28 @@ export class Game {
     if (placed > 0) this.spawnParticles(x, y + 0.5, z, B.SCULK_CATALYST, placed * 3, 0.8);
   }
 
+  /** 4.52.7: szczotka na podejrzanym bloku (1.20) – odsłania łup i zamienia
+   *  piasek/żwir w zwykły; zużywa szczotkę jak inne narzędzia. */
+  private brushSuspect(x: number, y: number, z: number, id: number) {
+    const st = this.selectedStack();
+    if (!st || st.id !== I.BRUSH) return;
+    for (const d of brushLoot(this.world.seed, x, y, z)) this.spawnDrop(d.id, d.count, x + 0.5, y + 0.5, z + 0.5);
+    this.world.setBlock(x, y, z, id === B.SUSPICIOUS_SAND ? B.SAND : B.GRAVEL);
+    if (this.mode === 'survival') {
+      st.dur = (st.dur ?? ITEMS[I.BRUSH]?.durability ?? 64) - 1;
+      if (st.dur <= 0) {
+        this.inventory.slots[this.selected] = null;
+        Sfx.playBreak('wood');
+        this.message('Szczotka się zniszczyła.');
+        this.updateHand();
+      }
+    }
+    Sfx.playBreak('sand', x, y, z);
+    this.spawnParticles(x + 0.5, y + 0.5, z + 0.5, id, 6, 0.3);
+    this.swingT = 0;
+    this.emitHud();
+  }
+
   private mobLoot(m: Mob) {
     const x = m.body.pos.x, y = m.body.pos.y + 0.4, z = m.body.pos.z;
     // 4.52.6: katalizator skulku rozsiewa skulk po śmierci moba (1.19).
@@ -11045,7 +11077,7 @@ export class Game {
       if (Math.random() < 0.12) this.spawnDrop(I.NETHERITE_SCRAP, 1, x, y, z);
       // 4.52: czaszka jak w Java – 2,5% + 1% za poziom Grabieży.
       if (Math.random() < 0.025 + 0.01 * m.bonusLoot) this.spawnDrop(I.WITHER_SKELETON_SKULL, 1, x, y, z);
-    } else if (m.type === 'horse') {
+    } else if (m.type === 'horse' || m.type === 'camel') {
       const hide = Math.floor(Math.random() * 3);
       for (let i = 0; i < hide; i++) this.spawnDrop(I.LEATHER, 1, x, y, z);
       if (m.saddled) this.spawnDrop(I.SADDLE, 1, x, y, z);
@@ -11319,7 +11351,7 @@ export class Game {
         updateFarmland(this.world, ox + lx, ly, oz + lz);
         continue;
       }
-      if (id !== B.SAPLING && id !== B.BIRCH_SAPLING && id !== B.SUGARCANE && id !== B.CACTUS && id !== B.BAMBOO && (id < B.CROP0 || id > B.CROP2)) continue;
+      if (id !== B.SAPLING && id !== B.BIRCH_SAPLING && id !== B.CHERRY_SAPLING && id !== B.SUGARCANE && id !== B.CACTUS && id !== B.BAMBOO && (id < B.CROP0 || id > B.CROP2)) continue;
       const y = (i / (CS * CS)) | 0;
       const rem = i % (CS * CS);
       const z = (rem / CS) | 0;
@@ -11327,11 +11359,11 @@ export class Game {
       const key = `${ox + x},${y},${oz + z}`;
       if (!this.growables.has(key)) this.growables.set(key, performance.now());
       const elapsed = (performance.now() - (this.growables.get(key) ?? 0)) / 1000;
-      if (id === B.SAPLING || id === B.BIRCH_SAPLING) {
+      if (id === B.SAPLING || id === B.BIRCH_SAPLING || id === B.CHERRY_SAPLING) {
         if (elapsed < 28 + ((x * 5 + z) % 12)) continue;
         const px = this.body.pos.x, pz = this.body.pos.z, py = this.body.pos.y;
         if (Math.abs(px - (ox + x)) < 1.4 && Math.abs(pz - (oz + z)) < 1.4 && py > y - 1 && py < y + 6) continue;
-        if (plantTree(this.world, ox + x, y, oz + z, id === B.BIRCH_SAPLING)) {
+        if (plantTree(this.world, ox + x, y, oz + z, id === B.BIRCH_SAPLING ? 'birch' : id === B.CHERRY_SAPLING ? 'cherry' : 'oak')) {
           this.growables.delete(key);
           this.unlock('tree');
           Sfx.playPlace('grass');

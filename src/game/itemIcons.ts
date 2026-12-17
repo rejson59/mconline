@@ -1,4 +1,4 @@
-import { ITEM_LIST, type ItemDef } from './items';
+import { ITEM_LIST, I, ITEMS, TRIM_MATERIALS, type ItemDef } from './items';
 import { officialItemPixels } from './packArt';
 
 /**
@@ -1668,6 +1668,76 @@ const ART: Record<number, [Record<string, string>, string[]]> = {
     ]],
 };
 
+// 4.52.7: Ślady i opowieści (1.20) – skorupy archeologiczne i szablony
+// trimów: wspólny kształt, kolor z ID przedmiotu.
+const SHARD_ROWS = [
+  '................',
+  '................',
+  '...BBBBBBBBBB...',
+  '..BBBBBBBBBBBB..',
+  '..BBBBBBBBBBBB..',
+  '.BBB..CCCC..BBB.',
+  '.BBBB.CCCC.BBBB.',
+  '.BBBCCCCCCCCBBB.',
+  '.BBBB.CCCC.BBBB.',
+  '.BBB..CCCC..BBB.',
+  '.BBBBBBBBBBBBBB.',
+  '..BBBBBBBBBBBB..',
+  '..BBBBBBBBBBBB..',
+  '...BBBBBBBBBB...',
+  '................',
+  '................',
+];
+const TEMPLATE_ROWS = [
+  '................',
+  '....DDDDDDDD....',
+  '...DCCCCCCCCD...',
+  '...DCCBBBBCCD...',
+  '...DCBBBBBBCD...',
+  '...DCBBDDBBCD...',
+  '...DCBBDDBBCD...',
+  '...DCBBBBBBCD...',
+  '...DCCBBBBCCD...',
+  '...DCCCCCCCCD...',
+  '....DDDDDDDD....',
+  '.....D....D.....',
+  '.....D....D.....',
+  '......DDDD......',
+  '................',
+  '................',
+];
+const BRUSH_ROWS = [
+  '......WWWW......',
+  '.....WWWWWW.....',
+  '.....WWWWWW.....',
+  '.....WWWWWW.....',
+  '....WWWWWWWW....',
+  '....CCCCCCCC....',
+  '....CCCCCCCC....',
+  '.....DDDDDD.....',
+  '......SSSS......',
+  '......SSSS......',
+  '......SSSS......',
+  '......SSSS......',
+  '......SSSS......',
+  '......SSSS......',
+  '......SSSS......',
+  '................',
+];
+const shardPal = (b: string): Record<string, string> => ({ B: b, C: shade(b, 54), D: shade(b, -52) });
+for (const [id, color] of [
+  [I.SHARD_BLADE, '#9a6a4f'], [I.SHARD_ARCHER, '#a87452'], [I.SHARD_PRIZE, '#b07a55'],
+  [I.SHARD_HEART, '#a06048'], [I.SHARD_FRIEND, '#96684e'], [I.SHARD_DANGER, '#8c5c46'],
+  [I.SHARD_HOWL, '#a47050'], [I.SHARD_SKULL, '#8a5a44'],
+] as const) ART[id] = [shardPal(color), SHARD_ROWS];
+for (const [id, color] of [
+  [I.TEMPLATE_COAST, '#7fa8c8'], [I.TEMPLATE_DUNE, '#c8b078'], [I.TEMPLATE_EYE, '#8a7ac8'],
+  [I.TEMPLATE_SENTRY, '#9aa0a8'], [I.TEMPLATE_SILENCE, '#5a6470'], [I.TEMPLATE_SNOUT, '#b06a5a'],
+  [I.TEMPLATE_SPIRE, '#a89468'], [I.TEMPLATE_TIDE, '#5aa8b0'], [I.TEMPLATE_VEX, '#8a9ad0'],
+  [I.TEMPLATE_WARD, '#4a9078'], [I.TEMPLATE_WILD, '#7aa05a'],
+] as const) ART[id] = [shardPal(color), TEMPLATE_ROWS];
+ART[I.BRUSH] = [{ W: '#f4f4f0', C: '#c87f45', D: '#8a4f28', S: '#b5834a' }, BRUSH_ROWS];
+
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */
 function potionArt(liquid: string, light: string, dark: string): [Record<string, string>, string[]] {
   return [
@@ -2108,5 +2178,68 @@ export function buildItemIcons(): Record<number, string> {
     else icons[it.id] = paint(INGOT, { H: it.color, L: shade(it.color, 46), D: shade(it.color, -52) });
   }
   return icons;
+}
+
+const trimIconCache = new Map<string, string>();
+
+/**
+ * 4.52.7: ikona przedmiotu z uwzględnieniem trimu zbroi (1.20) – na
+ * podstawową ikonę nakładamy pas w kolorze materiału. Bez trimu zwraca
+ * zwykłą ikonę z mapy.
+ */
+export function iconForStack(
+  icons: Record<number, string>,
+  stack: { id: number; trim?: { t: number; m: number } },
+): string {
+  if (!stack.trim) return icons[stack.id] ?? '';
+  const key = `${stack.id}:${stack.trim.t}:${stack.trim.m}`;
+  const hit = trimIconCache.get(key);
+  if (hit) return hit;
+  const base = icons[stack.id] ?? '';
+  const it = ITEMS[stack.id];
+  const mat = TRIM_MATERIALS[stack.trim.m];
+  let url = base;
+  if (it && it.kind === 'armor' && mat && typeof document !== 'undefined') {
+    try {
+      const rows = armorArt(it);
+      const pal = armorPal(it);
+      const c = document.createElement('canvas');
+      c.width = 16;
+      c.height = 16;
+      const ctx = c.getContext('2d');
+      if (ctx) {
+        rows.forEach((row, y) => {
+          for (let x = 0; x < 16; x++) {
+            const ch = row[x];
+            if (ch === '.' || ch === ' ') continue;
+            const color = pal[ch];
+            if (!color) continue;
+            ctx.fillStyle = color;
+            ctx.fillRect(x, y, 1, 1);
+          }
+        });
+        // Pas trimu: pozioma listwa z obrysem i dwie nitki na barkach.
+        ctx.fillStyle = mat.color;
+        ctx.fillRect(1, 11, 14, 2);
+        ctx.fillRect(4, 5, 2, 1);
+        ctx.fillRect(10, 5, 2, 1);
+        ctx.fillStyle = shade(mat.color, -70);
+        ctx.fillRect(1, 13, 14, 1);
+        const out = document.createElement('canvas');
+        out.width = 48;
+        out.height = 48;
+        const o = out.getContext('2d');
+        if (o) {
+          o.imageSmoothingEnabled = false;
+          o.drawImage(c, 0, 0, 48, 48);
+          url = out.toDataURL();
+        }
+      }
+    } catch {
+      url = base;
+    }
+  }
+  trimIconCache.set(key, url);
+  return url;
 }
 
