@@ -3218,8 +3218,9 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.4', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Pigliny i bastiony', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.51.3', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Stabilny serwer', GAME_RELEASE_NAME);
+  check('4.51.3 highlights mention the stable server release', RELEASE_HIGHLIGHTS.some((h) => /4\.51\.3/.test(h.title) && /zacina|zamek/i.test(h.text)));
   check('4.51.2 highlights mention the60 FPS release', RELEASE_HIGHLIGHTS.some((h) => /4\.51\.2/.test(h.title) && /60 FPS|60 klatek/.test(h.text)));
   check('4.52.3 highlights mention the bamboo release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.3/.test(h.title) && /bambus/i.test(h.text)));
   check('4.52.4 highlights mention the piglin release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.4/.test(h.title) && /piglin/i.test(h.text)));

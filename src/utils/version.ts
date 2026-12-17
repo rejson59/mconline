@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.4';
-export const GAME_RELEASE_NAME = 'Pigliny i bastiony';
+export const GAME_VERSION = '4.51.3';
+export const GAME_RELEASE_NAME = 'Stabilny serwer';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.51.3: Stabilny serwer',
+    text: 'Serwer wieloosobowy przestaje się zacinać: usunęliśmy globalny zamek, przez który każdy zapis profilu (średnio 180 ms) blokował kolejkę wszystkich pollingów pozycji – odczyty, moby i profile idą teraz równolegle, a zamek należy już tylko do wiadomości. Rezerwacja sesji wydłużona do 120 sekund i natychmiastowe odpytanie po powrocie karty chronią tła przeglądarki przed fałszywym wylogowaniem, a przejęcie połączenia nie kasuje już obecności – koniec z duchowymi klonami graczy i komunikatami „dołączył/opuścił” bez zmiany. Działa znowu /tpa. Zapisy w chmurze nie mają limitów 8 światów / 8 MiB / 32 MiB, a błędy zapisu pokazują prawdziwą przyczynę zamiast ogólnego komunikatu o sieci.',
+  },
   {
     title: '4.52.4: Pigliny i bastiony',
     text: 'Nether żyje: pigliny handlują sztabkami złota (za szmaragdy kupisz u kupca, u piglina barterujesz złotem – sadzonki, lazuryt, perły, brodawki), atakują bez złotego pancerza, a po pięciu minutach w Overworldie zmieniają się w zombifikowanych piglinów. Zombifikowani są nieumarli i nie czują ognia – po jednym trafieniu całe stado wpada w gniew. Hogliny atakują w Netherze i padają z wieprzowiny ze skóry. Na siatce chunków wyrastają bastiony z czernitu z pozłacanymi akcentami i dwiema skrzyniami skarbów (własny łup Netheru – złoto, bryłki, rzadko diament lub odłamek netherytu). Do tego ruda złota Netheru (bryłki zamiast sztabki) i pozłacany czernit. Receptury i łupy oparte na danych gry, tabela barteru i układ bastionu to przybliżenie.',
