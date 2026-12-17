@@ -129,6 +129,16 @@ export interface PerfProfile {
   resScale: number;
   /** 2.32: mnożnik cząsteczek i deszczu (1 = pełne). */
   particleScale: number;
+  /**
+   * 4.51.2: czy profil pozwala rysować chmury (1 = niebo z chmurami).
+   *
+   * Chmury to duża powierzchnia półprzezroczystego wypełnienia – na
+   * najwolniejszym sprzęcie (stary zintegrowany GPU, renderowanie
+   * programowe) potrafią zjeść więcej klatek niż reszta widoku, więc
+   * profil minimalny je wyłącza. Silnik pamięta ustawienie gracza
+   * (`cloudsUser`) i przy powrocie do wyższego profilu je przywraca.
+   */
+  clouds: boolean;
   /** Etykieta do HUD/dziennika. */
   label: 'minimalny' | 'oszczędny' | 'zrównoważony' | 'pełny';
 }
@@ -136,10 +146,12 @@ export interface PerfProfile {
 export type PerfTier = 'full' | 'balanced' | 'eco' | 'minimal';
 
 export const PERF_PROFILES: Record<PerfTier, PerfProfile> = {
-  full: { chunkScale: 1, entityScale: 1, lodScale: 1, drawScale: 1, resScale: 1, particleScale: 1, label: 'pełny' },
-  balanced: { chunkScale: 0.8, entityScale: 1.5, lodScale: 0.85, drawScale: 0.9, resScale: 1, particleScale: 0.75, label: 'zrównoważony' },
-  eco: { chunkScale: 0.55, entityScale: 2, lodScale: 0.6, drawScale: 0.75, resScale: 0.9, particleScale: 0.5, label: 'oszczędny' },
-  minimal: { chunkScale: 0.4, entityScale: 3, lodScale: 0.45, drawScale: 0.6, resScale: 0.8, particleScale: 0.25, label: 'minimalny' },
+  full: { chunkScale: 1, entityScale: 1, lodScale: 1, drawScale: 1, resScale: 1, particleScale: 1, clouds: true, label: 'pełny' },
+  balanced: { chunkScale: 0.8, entityScale: 1.5, lodScale: 0.85, drawScale: 0.9, resScale: 1, particleScale: 0.75, clouds: true, label: 'zrównoważony' },
+  eco: { chunkScale: 0.55, entityScale: 2, lodScale: 0.6, drawScale: 0.75, resScale: 0.9, particleScale: 0.5, clouds: true, label: 'oszczędny' },
+  // 4.51.2: „Ziemniak" dociska wszystkie dźwignie – cel to stałe 60 FPS
+  // nawet na renderowaniu programowym (llvmpipe) starego komputera.
+  minimal: { chunkScale: 0.4, entityScale: 3, lodScale: 0.4, drawScale: 0.5, resScale: 0.7, particleScale: 0.15, clouds: false, label: 'minimalny' },
 };
 
 /** Kolejność stopni – od najlepszego do najbardziej oszczędnego. */
@@ -167,6 +179,24 @@ export function profileResScale(userScale: number, profile: PerfProfile): number
   return Math.max(0.4, Math.min(1, userScale * profile.resScale));
 }
 
+/**
+ * 4.51.2: progi dynamicznej rozdzielczości wyrażone w FPS.
+ *
+ * Dotychczas redukcja włączała się dopiero poniżej 26 FPS – czyli wtedy,
+ * gdy klatka jest już dawno nie do przyjęcia. Teraz cel to utrzymanie
+ * 60 klatek: bez limitu klatek skalę zmniejszamy poniżej 58 FPS i
+ * przywracamy od 59. Przy limicie klatek progi idą za limitem (30 →
+ * redukcja poniżej 28, powrót od 29), żeby automat nie walczył sam
+ * ze sobą z graczowym capem.
+ */
+export function drDropFps(fpsCap: number): number {
+  return fpsCap > 0 ? Math.max(15, Math.round(fpsCap * 0.93)) : 58;
+}
+
+export function drRaiseFps(fpsCap: number): number {
+  return fpsCap > 0 ? Math.max(16, Math.round(fpsCap * 0.97)) : 59;
+}
+
 export class FrameGovernor {
   /** Wygładzony czas klatki w ms. */
   frameMs = 0;
@@ -179,21 +209,35 @@ export class FrameGovernor {
 
   constructor(private readonly targetMs = 1000 / 60) {}
 
+  /**
+   * 4.51.2: cel, do którego dąży automat – czas jednej klatki.
+   *
+   * Bez limitu klatek celem jest 60 FPS (16,7 ms). Gracz z limitem 30 FPS
+   * ma inny cel (33 ms) i dopóki go trzyma, jakość nie spada.
+   */
+  private get goalMs(): number {
+    return this.capMs > 0 ? this.capMs : this.targetMs;
+  }
+
   update(sampleMs: number, dt: number): PerfProfile {
     this.frameMs = smoothFrameMs(this.frameMs, sampleMs, 0.08);
-    // Klatka „zła” to wyraźnie więcej niż 60 FPS (albo 30 na telefonie,
-    // gdzie i tak nie ma sensu walczyć o więcej). 2.32: przy włączonym
-    // limicie klatek próg liczymy od limitu – 33 ms przy capie 30 FPS to
-    // sukces, a nie powód do zjeżdżania z jakości.
-    const bad = this.frameMs > Math.max(this.targetMs * 1.5, 20, this.capMs * 1.25);
-    // 2.32: próg „dobra” bierzemy też z limitu klatek – przy 30 FPS cap
-    // klatka 33 ms jest idealna, a nie „za wolna”, jak przy limicie 60.
-    const goodMs = Math.max(this.targetMs * 1.08, 15, this.capMs * 0.95);
-    const good = this.frameMs < goodMs;
+    // 4.51.2: „zła” klatka to wszystko, co nie pozwala utrzymać 60 FPS –
+    // próg 17,5 ms (~57 FPS) łapie maszyny trzymające np. 55–56 klatek,
+    // które wcześniej przechodziły niezauważone (stary próg to było 40 FPS).
+    // Zdrowe vsync (16,7 ms) ma zapas i nie wywołuje degradacji.
+    const bad = this.frameMs > Math.max(this.goalMs * 1.06, 17.5);
+    // Próg „dobra” musi leżeć poniżej progu złej klatki (histeraza), a
+    // równocześnie wyżej niż zdrowa klatka vsync – wtedy po naprawie
+    // automat wraca do wyższej jakości.
+    const good = this.frameMs < Math.max(this.goalMs * 1.05, 15.5);
     this.badFor = bad ? this.badFor + dt : 0;
     this.goodFor = good ? this.goodFor + dt : 0;
 
-    if (this.badFor > 1.5) {
+    // 4.51.2: bardzo wolny sprzęt (klatka ponad 2,5× celu, czyli <24 FPS)
+    // nie czeka 1,5 s na stopień – schodzi co 0,6 s, więc zejście z pełnej
+    // do minimalnej trwa ~2 s zamiast ~6.
+    const needBad = this.frameMs > this.goalMs * 2.5 ? 0.6 : 1.5;
+    if (this.badFor > needBad) {
       this.badFor = 0;
       this.step(1, 0);
       this.goodFor = 0;

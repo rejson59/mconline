@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.2';
-export const GAME_RELEASE_NAME = 'Najeźdźcy';
+export const GAME_VERSION = '4.51.2';
+export const GAME_RELEASE_NAME = 'Płynne 60 FPS';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.51.2: Płynne 60 FPS',
+    text: 'Aktualizacja wydajnościowa: cel to stałe 60 klatek nawet na starym komputerze. Automat jakości reaguje już przy ~57 FPS (wcześniej dopiero przy 40) i na bardzo wolnym sprzęcie schodzi przez wszystkie stopnie w ~2 sekundy zamiast ~6. Profil „minimalny" rysuje trzy chunki zamiast czterech, tnie cząsteczki i LOD, a dodatkowo wyłącza chmury. Dynamiczna rozdzielczość zaczyna działać przy 58 FPS zamiast26 i schodzi aż do40% skali (wcześniej55%). Wykrywanie słabego desktopu – w tym renderowanie programowe llvmpipe ze starych sterowników Mesa na Ubuntu – startuje z presetu „Niskie" albo „Ziemniak" zamiast „Średniego", a na komputerze presety bateriowe nie ograniczają klatek do30, bo liczy się płynność60.',
+  },
   {
     title: '4.52.2: Najeźdźcy',
     text: 'Aktualizacja 1.14: najeźdźcy z kuszami polują w patrolach przy wioskach – ich kapitan niesie chorągiewkę, a jej zdobycie daje Zły Omen (poziomy I–V). Wejście z Omenem do wioski uruchamia oblężenie: od trzech do pięciu fal najeźdźców, od drugiej falii z ravagerami, na ostatniej z kapitanem. Obrona wioski nagradza Bohaterem Wioski na pięć minut. Najeźdźca zostawia strzały (0–2) i rzadko kuszę (8,5%), kapitan – Chorągiewkę Najeźdźcy; ravager poza doświadczeniem nic nie upuszcza. Mieszkańcy chowają się, a żelazny golem sam rusza do walki.',

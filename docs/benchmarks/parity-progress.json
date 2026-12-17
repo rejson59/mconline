@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "26.3",
-  "runtimeVersion": "4.52.2",
-  "sourceFingerprint": "60d5005f4727be537acfc6a18cf17865d9efbf7f2ce7210d5aa6b1b371a6a046",
+  "runtimeVersion": "4.51.2",
+  "sourceFingerprint": "258edf8af9042cf5716d6d22244a99faaafb1892641069ccccc5bd764cc83719",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -128,7 +128,7 @@
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
     "src/game/enchant.ts": "7048446d4999e05cb10331b6da75854eee58f8377c9ece9e64bf0ba241ecfd81",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "9c4b4e92d0b8b2597ec259811f41aba623f5a8cb1cba9165f06bf88e0581d365",
+    "src/game/engine.ts": "cf4cc60e04a741ba2072f83e9f66426fd63280f2d4277525a9de95597e93a859",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "f98cdbeb90c2387e9502c027ce7bfb95d13fb90e4ba888a62b5af79c644e9366",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -169,7 +169,7 @@
     "src/game/online.ts": "1fd70b047ba52351acb6b93da9ed016c4d37cddcb7836d99dd39df77047fa6ac",
     "src/game/optionRules.ts": "c58a195c95fbf12b8c481a67dae252578d2e1c8db43feb3c98176d44ed31746d",
     "src/game/packArt.ts": "2674fb8d3d4c6dd81f49b37a8e63c2c035b9f6faf58d046ce3544add55eead2d",
-    "src/game/perf.ts": "7c7abf8fa6763ce98548c0fd77447f520ac61a37de3ee1e6216e6cd5010a9120",
+    "src/game/perf.ts": "ea25fec0d24a8cf84723bf293a154e78db55429d36226160abf3abb893a75bbd",
     "src/game/physics.ts": "398b96487ba45fae7da98dc10d1e2a3fbebc6a1873d02fabd65877587760a9d3",
     "src/game/playerCombat.ts": "d73163c22f7e27ac52e08b5505628133b24b04b1ae4ca667ac9a801a6972c8a4",
     "src/game/plotSigns.ts": "bbd18208f9d34c0eb8fbe65428935d5a149f5c6d320e6a1d35a0cec759d24802",
@@ -209,14 +209,14 @@
     "src/utils/input.ts": "4cded8317a45aca7d86407456d1d1f08fd19848802a881154177ecff490d06b1",
     "src/utils/menuPanorama.ts": "49f99b293eacb7f02cb9ca61bde55474e72ab1fe031daeb962bdc531b6be6b68",
     "src/utils/packTheme.ts": "6bda9ce7da04f93a684525d2af16b84d2d7ae5f7e8535b2d7c08c02d34a42006",
-    "src/utils/performance.ts": "65d67eae05baf3092d49bf37ed0a21fb9ccdaca5edea941e106fc452211bcb2d",
+    "src/utils/performance.ts": "158c2098f7e3d22ebb524f22870867ca1e2648aa9b5d9600f315043911075499",
     "src/utils/recipeSearch.ts": "3f0fa6014c1a43e8218f5e1e4485ad9878a08f80f4a6d6f5ca8c8df6515baa41",
     "src/utils/screen.ts": "431f62a58987ffbf240f36c6a1655ec1b80baad87b2f2a56e42ca4c8b9d07ed0",
-    "src/utils/settings.ts": "16ab8ac6e31a7ab321ec4b649d2f8f64cf48ee7b38a2953d1411bec319559db9",
+    "src/utils/settings.ts": "871c51c3502f8941c9a090e6d9b7b9a36212f6e5e071b23c69dd9fb131054561",
     "src/utils/soundSettings.ts": "5931f8154d3ce6097a86c81d41d543bddf98d4d82b4441e640955191d7d3e519",
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
-    "src/utils/version.ts": "18aeaeb39cbfbd25fd3dd9f79609e43ee826f684743c50392138fb1cfd1ce1b2",
+    "src/utils/version.ts": "469eda34e6a7d9cbfaf295cc357d17866ffe5952d9e079c6429751c7d2d9fac0",
     "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
   },
   "overall": {
@@ -272,7 +272,7 @@
     "meaning": "Pinned file/data inventory, not a complete behavior denominator."
   },
   "runtime": {
-    "version": "4.52.2",
+    "version": "4.51.2",
     "runtimeReference": "Minecraft: Java Edition 1.20.4",
     "registeredBlockStates": 385,
     "creativeBlockEntries": 215,

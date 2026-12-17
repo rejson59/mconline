@@ -108,6 +108,8 @@ export const PRESETS: Record<PresetName, Preset> = {
 /** Wzorce GPU, które zaniżają/ podbijają ocenę segmentu. */
 const WEAK_GPU = /(mali-g[0-5]\d|mali-\d{2}|adreno (5|6)[0-9]{2}[^0-9]|powervr|vivante|broadcom|videocore|swiftshader|llvmpipe|softpipe|software|angler|inteliHD Graphics (2|3|4)\d{2}[^0-9])/i;
 const STRONG_GPU = /(rtx|gtx\s*1|radeon rx|arc\s*[aA]\d|apple\s*(m[1-9]|gpu)|apple a1[3-9]|adreno 7[0-9]{2}|mali-g7\d|immortalis)/i;
+/** Renderowanie programowe (CPU rasteryzuje piksele) – na starym PC zabójcze. */
+const SOFTWARE_GPU = /(llvmpipe|softpipe|swiftshader|software)/i;
 
 /** Wyciąga nazwę GPU z kontekstu WebGL (bez szkoda gdy brak WebGL). */
 function detectGPU(): string {
@@ -167,20 +169,34 @@ export function detectDeviceProfile(): DeviceProfile {
   }
   if (dpr >= 2.5 && mobile) score += 1; // ostre ekrany = więcej pikseli do przepchnięcia
 
-  // Desktop nigdy nie schodzi poniżej „średniego”.
-  let tier: DeviceTier;
-  if (!mobile) tier = score >= 6 ? 'mid' : 'high';
-  else tier = score >= 4 ? 'low' : score >= 1 ? 'mid' : 'high';
+  return { mobile, tier: deviceTier(mobile, score, gpu, cores, memoryGB), cores, memoryGB, gpu, dpr, minScreen };
+}
 
-  return { mobile, tier, cores, memoryGB, gpu, dpr, minScreen };
+/**
+ * 4.51.2: czysta reguła segmentu sprzętu (osobno od DOM – testy headless).
+ *
+ * Desktop nie schodzi już automatycznie poniżej „średniego”: słaby GPU
+ * (w tym renderowanie programowe llvmpipe ze starych sterowników Mesa na
+ * Ubuntu) albo bardzo skromny CPU/RAM to sygnał, że „Auto" ma wystartować
+ * z presetu „Niskie"/„Ziemniak" – inaczej60 FPS na starym PC jest nie do
+ * ustrzelenia nawet z automatyczną jakością w grze.
+ */
+export function deviceTier(mobile: boolean, score: number, gpu: string, cores: number, memoryGB: number): DeviceTier {
+  if (mobile) return score >= 4 ? 'low' : score >= 1 ? 'mid' : 'high';
+  const weakDesktop = (!!gpu && WEAK_GPU.test(gpu))
+    || (cores > 0 && cores <= 2)
+    || (memoryGB > 0 && memoryGB <= 2);
+  return score >= 6 ? (weakDesktop ? 'low' : 'mid') : 'high';
 }
 
 /** Rekomendowany preset dla urządzenia (tryb „Auto”). */
 export function recommendPreset(p: DeviceProfile): PresetName {
   if (p.tier === 'low') {
-    // Bardzo słaby telefon: mało RAM-u albo tylko cztery rdzenie i tak
-    // zgłoszony sprzęt. Wtedy nawet „Niskie” to za dużo.
-    const veryWeak = (p.memoryGB > 0 && p.memoryGB <= 2) || (p.cores > 0 && p.cores <= 4 && p.mobile);
+    // Bardzo słaby sprzęt: mało RAM-u albo tylko cztery rdzenie – wtedy
+    // nawet „Niskie” to za dużo. 4.51.2: dotyczy też desktopów z
+    // renderowaniem programowym (llvmpipe) – stare Ubuntu na starym PC.
+    const veryWeak = (p.memoryGB > 0 && p.memoryGB <= 2)
+      || (p.cores > 0 && p.cores <= 4 && (p.mobile || SOFTWARE_GPU.test(p.gpu)));
     return veryWeak ? 'potato' : 'low';
   }
   if (p.tier === 'mid') return 'medium';

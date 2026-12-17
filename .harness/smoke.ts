@@ -34,7 +34,7 @@ import { spawnBoat, stepBoat, disposeBoatMesh, type BoatEntity } from '../src/ga
  * the top of this file so the real modules can be imported unchanged.
  */
 import * as THREE from 'three';
-import { PRESETS, detectDeviceProfile, recommendPreset, describeProfile, type DeviceProfile } from '../src/utils/performance';
+import { PRESETS, detectDeviceProfile, deviceTier, recommendPreset, describeProfile, type DeviceProfile } from '../src/utils/performance';
 import { javaGuiScale } from '../src/utils/guiScale';
 import { DEFAULT_SETTINGS, applyPreset, effectiveSettings, loadSettings, normalizeSettings, SETTINGS_KEY } from '../src/utils/settings';
 import { visibleViewport, onViewportChange, applyViewportHeight, pokeLayout } from '../src/utils/viewport';
@@ -158,7 +158,7 @@ import {
 import {
   ANVIL, BREWING, CHEST, CONTAINER, ENCHANT, FURNACE, chestSlot, containerInvSlot, containerScale,
 } from '../src/game/containerLayout';
-import { FrameGovernor, chunkBuildScore, drawDistanceChunks, entityTickInterval, frameBudgetMs, lodRange, lodStepFor, profileResScale, shouldTickEntity, sortChunkOffsets, PERF_PROFILES } from '../src/game/perf';
+import { FrameGovernor, chunkBuildScore, drawDistanceChunks, drDropFps, drRaiseFps, entityTickInterval, frameBudgetMs, lodRange, lodStepFor, profileResScale, shouldTickEntity, sortChunkOffsets, PERF_PROFILES } from '../src/game/perf';
 import { LOD_TILE, buildLodTile, lodRing } from '../src/game/lod';
 import { slimeBounce } from '../src/game/physics';
 import { buildItemIcons } from '../src/game/itemIcons';
@@ -3216,9 +3216,12 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 
 section('2.8/2.8.1: wersja wydania');
 {
+  // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
+  check('release label is the current line', GAME_VERSION === '4.51.2', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Płynne 60 FPS', GAME_RELEASE_NAME);
+  check('4.51.2 highlights mention the60 FPS release', RELEASE_HIGHLIGHTS.some((h) => /4\.51\.2/.test(h.title) && /60 FPS|60 klatek/.test(h.text)));
   // 4.52.0: Walka i obrona – zaklęcia bojowe, ogień, Zaraza i dropy.
-  check('release label is the current line', GAME_VERSION === '4.52.2', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Najeźdźcy', GAME_RELEASE_NAME);
+  check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   check('4.52 highlights mention the combat release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.0/.test(h.title) && /Zaraz/.test(h.text)));
   // 2.32: skrzynia, wydajność i sterowanie hybrydowe.
   check('2.33 highlights mention the chest', RELEASE_HIGHLIGHTS.some((h) => /skrzynia 1:1|ZOMBIES 1:1|Zombies/i.test(h.title)));
@@ -6239,7 +6242,8 @@ section('2.28: teren w oddali (LOD) i automat jakości');
   eq('bardzo wolny sprzęt schodzi do profilu minimalnego', g.profile.label, 'minimalny');
   for (let i = 0; i < 700; i++) g.update(8, 1 / 60);
   eq('po ustabilizowaniu wraca do pełnej jakości', g.profile.label, 'pełny');
-  eq('profil minimalny tnie zasięg rysowania', drawDistanceChunks(6, PERF_PROFILES.minimal), 4);
+  // 4.51.2: minimalny profil rysuje3 chunki (było4) – mniej siatek do rysowania.
+  eq('profil minimalny tnie zasięg rysowania', drawDistanceChunks(6, PERF_PROFILES.minimal), 3);
   eq('profil pełny rysuje cały zasięg', drawDistanceChunks(6, PERF_PROFILES.full), 6);
   check('zasięg rysowania nigdy nie spada poniżej 2 chunków', drawDistanceChunks(3, PERF_PROFILES.minimal) >= 2);
   check('limit rozdzielczości profilu minimalnego obniża skalę', profileResScale(1, PERF_PROFILES.minimal) < 1);
@@ -11028,6 +11032,55 @@ section('4.52.2: Najeźdźcy — patrol, Zły Omen, oblężenia i chorągiewki')
   // -- Patrol przy wiosce z kapitanem.
   (Game.prototype as any).trySpawnPatrol.call(raidHost);
   check('patrol spawns pillagers with a captain', raidHost.patrol.length >= 4 && (raidHost.patrol[0] as { captain: boolean }).captain === true);
+}
+
+// =================================================================== 4.51.2
+section('4.51.2: Płynne 60 FPS – automat jakości na słabym sprzęcie');
+{
+  // Nowe progi automatu: reakcja przy ~57 FPS zamiast ~40.
+  const g56 = new FrameGovernor();
+  for (let i = 0; i < 120; i++) g56.update(17.8, 1 / 60); // ~56 FPS
+  check('automat schodzi już poniżej ~57 FPS', g56.tier !== 'full', g56.tier);
+  const gSync = new FrameGovernor();
+  for (let i = 0; i < 240; i++) gSync.update(16.7, 1 / 60); // zdrowe vsync
+  eq('zablokowane 60 FPS trzyma pełną jakość', gSync.tier, 'full');
+  const gFast = new FrameGovernor();
+  for (let i = 0; i < 120; i++) gFast.update(45, 1 / 60); // <24 FPS
+  eq('bardzo wolny sprzęt dochodzi do minimalnego w ~2 s', gFast.profile.label, 'minimalny');
+  const gCap = new FrameGovernor();
+  gCap.setFpsCap(30);
+  for (let i = 0; i < 300; i++) gCap.update(33, 1 / 30);
+  eq('przy limicie30 FPS automat nie spada', gCap.tier, 'full');
+
+  // Dynamiczna rozdzielczość: progi pod60 FPS i idące za limitem klatek.
+  eq('bez limitu redukcja przy58 FPS', drDropFps(0), 58);
+  eq('bez limitu powrót od59 FPS', drRaiseFps(0), 59);
+  eq('limit30: redukcja poniżej28', drDropFps(30), 28);
+  eq('limit30: powrót od29', drRaiseFps(30), 29);
+
+  // Profil minimalny dociska wszystkie dźwignie.
+  check('minimalny profil wyłącza chmury', PERF_PROFILES.minimal.clouds === false && PERF_PROFILES.full.clouds === true);
+  check('pośrednie profile zostawiają chmury', PERF_PROFILES.balanced.clouds && PERF_PROFILES.eco.clouds);
+  check('minimalny profil ma niższy limit rozdzielczości', PERF_PROFILES.minimal.resScale < PERF_PROFILES.eco.resScale);
+
+  // Słaby desktop: „Auto" startuje niżej niż „Średnie".
+  eq('stary PC z llvmpipe dostaje segment niski', deviceTier(false, 6, 'llvmpipe', 4, 4), 'low');
+  eq('mocny desktop bez zmian', deviceTier(false, 3, 'NVIDIA RTX 4070', 16, 32), 'high');
+  eq('desktop ze słabym wynikiem, ale dobrym GPU zostaje średni', deviceTier(false, 6, 'Intel UHD630', 8, 8), 'mid');
+  eq('dwurdzeniowy desktop schodzi niżej', deviceTier(false, 6, '', 2, 4), 'low');
+  eq('telefony bez zmian', deviceTier(true, 5, 'Adreno 506', 4, 2), 'low');
+  eq('bardzo słaby desktop → ziemniak', recommendPreset({ mobile: false, tier: 'low', cores: 4, memoryGB: 4, gpu: 'llvmpipe', dpr: 1, minScreen: 1366 }), 'potato');
+  eq('słaby desktop bez renderowania programowego → niskie', recommendPreset({ mobile: false, tier: 'low', cores: 4, memoryGB: 4, gpu: 'Intel HD 4600', dpr: 1, minScreen: 1366 }), 'low');
+
+  // Auto na komputerze: bez bateriowego limitu30 FPS, wybór gracza szanowany.
+  const weakDesk: DeviceProfile = { mobile: false, tier: 'low', cores: 4, memoryGB: 4, gpu: 'llvmpipe', dpr: 1, minScreen: 1366 };
+  const deskAuto = effectiveSettings({ ...DEFAULT_SETTINGS, quality: 'auto' }, weakDesk);
+  eq('auto na starym PC zdejmuje limit30 FPS', deskAuto.fpsCap, 0);
+  eq('auto na starym PC startuje od ziemniaka', deskAuto.renderDistance, PRESETS.potato.renderDistance);
+  const deskCapped = effectiveSettings({ ...DEFAULT_SETTINGS, quality: 'auto', fpsCap: 30, fpsCapUserSet: true }, weakDesk);
+  eq('ręczny limit klatek gracza zostaje', deskCapped.fpsCap, 30);
+  const phoneAuto = effectiveSettings({ ...DEFAULT_SETTINGS, quality: 'auto' }, { mobile: true, tier: 'low', cores: 4, memoryGB: 2, gpu: 'Adreno 506', dpr: 2, minScreen: 360 });
+  eq('telefon zachowuje limit30 z presetu', phoneAuto.fpsCap, PRESETS.potato.fpsCap);
 }
 
 // =================================================================== report
