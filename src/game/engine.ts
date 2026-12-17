@@ -56,7 +56,7 @@ import { autoJumpAhead, stepBody, aabbIntersectsBlock, slimeBounce, type Body } 
 import { fallPath, isFallBreaker, isCrushable, isFallingBlock, isPassableForFall } from './gravity';
 import { findUnsupportedNeighbors } from './support';
 import { isFarmland, isHydrated, updateFarmland } from './farmland';
-import { FrameGovernor, drawDistanceChunks, entityTickInterval, lodRange, lodStepFor, profileResScale, sortChunkOffsets, type PerfProfile } from './perf';
+import { FrameGovernor, drawDistanceChunks, drDropFps, drRaiseFps, entityTickInterval, lodRange, lodStepFor, profileResScale, sortChunkOffsets, type PerfProfile } from './perf';
 import { LOD_TILE, buildLodTile, lodRing } from './lod';
 import { Mob, mobVariantForBiome, isHostileMob, isUndeadMob, isArthropodMob, type MobType } from './mobs';
 
@@ -264,7 +264,7 @@ export interface HUDState {
   armor: (Stack | null)[];
   offhand?: Stack | null;
   /** 2.28: profil automatu wydajności (widoczny w debug-HUD). */
-  perf: 'oszczędny' | 'zrównoważony' | 'pełny';
+  perf: 'minimalny' | 'oszczędny' | 'zrównoważony' | 'pełny';
   /** 2.28: zasięg terenu w oddali w blokach (0 = LOD wyłączony). */
   lodRange: number;
   /** Sum of armor points of the equipped pieces. */
@@ -760,6 +760,9 @@ export class Game {
   fpsCap = 0;
   /** Budżety jakości ustawiane przez applyGfx(). */
   gfx = { chunkBudgetMs: 12, chunksPerFrame: 3, unloadMargin: 2, particleScale: 1, clouds: true };
+  /** 4.51.2: ustawienie gracza „chmury" – automat jakości może je na
+   * profilu minimalnym wymusić wyłączone i przy wróceniu przywrócić. */
+  private cloudsUser = true;
   /** Automatyczne wskakiwanie na 1-blokowe schodki (sterowanie mobilne). */
   autoJump = false;
   /** 2.14: automatyczne bicie wrogich mobów w zasięgu ręki. */
@@ -2625,6 +2628,9 @@ export class Game {
     this.appliedTier = this.governor.tier;
     this.drawDistance = drawDistanceChunks(this.renderDistance, p);
     this.gfx.particleScale = p.particleScale;
+    // 4.51.2: profil minimalny wyłącza chmury (duże pole półprzezroczystego
+    // wypełnienia); przy powrocie w górę wraca wybór gracza.
+    this.gfx.clouds = this.cloudsUser && p.clouds;
     if (this.rainGeo) this.rainGeo.setDrawRange(0, Math.floor(420 * p.particleScale));
     this.updateChunkVisibility(true);
     this.applyResScale();
@@ -2686,7 +2692,10 @@ export class Game {
       this.gfx.particleScale = Math.max(0, Math.min(1, o.particles));
       if (this.rainGeo) this.rainGeo.setDrawRange(0, Math.floor(420 * this.gfx.particleScale));
     }
-    if (o.clouds !== undefined) this.gfx.clouds = o.clouds;
+    if (o.clouds !== undefined) {
+      this.cloudsUser = o.clouds;
+      this.gfx.clouds = o.clouds && this.governor.profile.clouds;
+    }
     if (o.dynamicResolution !== undefined) {
       this.drEnabled = o.dynamicResolution;
       if (!this.drEnabled && this.resScale !== 1) {
@@ -2720,7 +2729,9 @@ export class Game {
   private applyResScale() {
     try {
       const scale = profileResScale(this.resScale, this.governor.profile);
-      this.renderer.setPixelRatio(Math.max(0.5, this.basePixelRatio * scale));
+      // 4.51.2: podłoga0,4 – na najwolniejszym sprzęcie liczy się każdy
+      // piksel, a profil minimalny właśnie tam schodzi.
+      this.renderer.setPixelRatio(Math.max(0.4, this.basePixelRatio * scale));
     } catch {
       /* renderer może być już zniszczony przy wyłączaniu gry */
     }
@@ -8896,14 +8907,17 @@ export class Game {
     }
 
     // 2.0: dynamiczna rozdzielczość – trzyma płynność na słabszych GPU.
+    // 4.51.2: progi idą za celem 60 FPS (58/59 zamiast 26/56) i za
+    // limitem klatek gracza; podłoga skali to40% (55% zostawiało za mało
+    // zapasu na starych GPU, żeby dobić do60).
     if (this.drEnabled && this.ui === 'playing') {
       this.drCooldown -= dt;
       if (this.drCooldown <= 0 && this.fps > 0) {
-        if (this.fps < 26 && this.resScale > 0.55) {
-          this.resScale = Math.max(0.55, this.resScale - 0.15);
+        if (this.fps < drDropFps(this.fpsCap) && this.resScale > 0.4) {
+          this.resScale = Math.max(0.4, this.resScale - 0.15);
           this.applyResScale();
           this.drCooldown = 1.4;
-        } else if (this.fps > 56 && this.resScale < 1) {
+        } else if (this.fps > drRaiseFps(this.fpsCap) && this.resScale < 1) {
           this.resScale = Math.min(1, this.resScale + 0.1);
           this.applyResScale();
           this.drCooldown = 2.4;
@@ -10474,7 +10488,7 @@ export class Game {
       xpFrac: (() => { const i = this.xp.info(); return i.need > 0 ? i.inLevel / i.need : 0; })(),
       armor: this.armor.map((s) => (s ? { ...s } : null)),
       offhand: this.inventory.offhand ? { ...this.inventory.offhand } : null,
-      perf: this.perfLabel as 'oszczędny' | 'zrównoważony' | 'pełny',
+      perf: this.perfLabel as 'minimalny' | 'oszczędny' | 'zrównoważony' | 'pełny',
       lodRange: Math.round(this.lodFar()),
       armorPoints: armorPoints(this.armor),
       mobHint: this.mobHint(),

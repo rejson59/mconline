@@ -150,8 +150,16 @@ export function applyPreset(s: Settings, name: PresetName, keepAuto = false): Se
  */
 export function effectiveSettings(s: Settings, profile: DeviceProfile): Settings {
   if (s.quality !== 'auto') return s;
-  const preset = applyPreset(s, recommendPreset(profile), true);
-  return s.fpsCapUserSet ? { ...preset, fpsCap: s.fpsCap } : preset;
+  const name = recommendPreset(profile);
+  const preset = applyPreset(s, name, true);
+  const withUserCap = s.fpsCapUserSet ? { ...preset, fpsCap: s.fpsCap } : preset;
+  // 4.51.2: presety „potato/low” mają limit30 FPS pod baterię telefonu,
+  // ale na komputerze celem jest zawsze60 klatek – limit tylko
+  // przeszkadza w walce o płynność. Ręczny wybór gracza ma pierwszeństwo.
+  if (!profile.mobile && !s.fpsCapUserSet && (name === 'potato' || name === 'low')) {
+    return { ...withUserCap, fpsCap: 0 };
+  }
+  return withUserCap;
 }
 
 export function manualVideoSettings(s: Settings, patch: Partial<Settings>, profile: DeviceProfile): Settings {
