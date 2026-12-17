@@ -108,6 +108,9 @@ export const T = {
   azalea: 370, azalea_leaves: 371, flowering_azalea: 372, glow_lichen: 373,
   cave_vine: 374, cave_vine_berries: 375, tinted_glass: 376, lightning_rod: 377,
   budding_amethyst: 378, amethyst_cluster: 379, raw_copper_block: 380,
+  // 4.52.6: Deep Dark (1.19) – rodzina skulków, kafelki od381
+  sculk: 381, sculk_vein: 382, sculk_catalyst: 383, sculk_shrieker: 384,
+  sculk_sensor: 385, calibrated_sculk_sensor: 386,
 } as const;
 
 export const B = {
@@ -252,6 +255,9 @@ export const B = {
   AZALEA: 664, AZALEA_LEAVES: 665, FLOWERING_AZALEA: 666, GLOW_LICHEN: 667,
   CAVE_VINE: 668, CAVE_VINE_BERRIES: 669, TINTED_GLASS: 670, LIGHTNING_ROD: 671,
   BUDDING_AMETHYST: 672, AMETHYST_CLUSTER: 673, RAW_COPPER_BLOCK: 674,
+  // 4.52.6 — Minecraft1.19 „Deep Dark" (append-only; ID od678)
+  SCULK: 678, SCULK_VEIN: 679, SCULK_CATALYST: 680, SCULK_SHRIEKER: 681,
+  SCULK_SENSOR: 682, CALIBRATED_SCULK_SENSOR: 683,
 } as const;
 
 export type RenderType =
@@ -674,6 +680,17 @@ def(B.BUDDING_AMETHYST, 'Kwitnący ametyst', T.budding_amethyst, { hardness: 1.5
 def(B.AMETHYST_CLUSTER, 'Skupisko ametystu', T.amethyst_cluster, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 1.5, drop: -1, sound: 'glass' });
 def(B.RAW_COPPER_BLOCK, 'Blok surowej miedzi', T.raw_copper_block, { hardness: 5, sound: 'metal' });
 
+// 4.52.6 — Minecraft1.19 „Deep Dark": rodzina skulków. Żyła to cienka warstwa
+// jak dywan; krzykacz, czujnik i katalizator to pełne bloki. Biom Głęboki
+// mrok pominięty (system biomów opisuje powierzchnię), mechanika wibracji
+// uproszczona do pulsów dźwiękowo-cząsteczkowych.
+def(B.SCULK, 'Skulk', T.sculk, { hardness: 0.6, sound: 'stone' });
+def(B.SCULK_VEIN, 'Żyła skulku', T.sculk_vein, { opaque: false, layer: 1, hardness: 0.2, sound: 'stone' });
+def(B.SCULK_CATALYST, 'Katalizator skulku', T.sculk_catalyst, { hardness: 3, sound: 'stone' });
+def(B.SCULK_SHRIEKER, 'Krzykacz skulku', T.sculk_shrieker, { hardness: 3, sound: 'stone' });
+def(B.SCULK_SENSOR, 'Czujnik skulku', T.sculk_sensor, { hardness: 3, sound: 'stone' });
+def(B.CALIBRATED_SCULK_SENSOR, 'Skalibrowany czujnik skulku', T.calibrated_sculk_sensor, { hardness: 3, sound: 'stone' });
+
 export const BLOCKS = defs;
 export const BLOCK_COUNT = defs.length;
 
@@ -865,7 +882,8 @@ export function paneConnects(id: number): boolean {
   return id === B.GLASS_PANE || id === B.GLASS || isStainedGlass(id) || (!!CULLS[id] && !IS_LEAFY[id]);
 }
 export function isCarpet(id: number): boolean {
-  return (id >= B.WHITE_CARPET && id <= B.YELLOW_CARPET) || id === B.MOSS_CARPET;
+  // 4.52.6: żyła skulku to też cienka warstwa (1/16) na podłożu.
+  return (id >= B.WHITE_CARPET && id <= B.YELLOW_CARPET) || id === B.MOSS_CARPET || id === B.SCULK_VEIN;
 }
 export function isStainedGlass(id: number): boolean {
   return id >= B.WHITE_STAINED_GLASS && id <= B.PURPLE_STAINED_GLASS;

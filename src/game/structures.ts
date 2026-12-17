@@ -5,7 +5,7 @@ import { B } from './blocks';
 import { CH, CS } from './constants';
 import { villagesOverlapping, type VillageContext } from './village';
 
-export type StructureKind = 'desert_temple' | 'jungle_ruin' | 'swamp_hut' | 'ruined_portal' | 'mineshaft' | 'crater' | 'ocean_ruin';
+export type StructureKind = 'desert_temple' | 'jungle_ruin' | 'swamp_hut' | 'ruined_portal' | 'mineshaft' | 'crater' | 'ocean_ruin' | 'ancient_city';
 export interface Structure {
   kind: StructureKind;
   x: number;
@@ -54,6 +54,20 @@ export function structureInCell(gx: number, gz: number, ctx: VillageContext): St
       if (villagesOverlapping(x - RADIUS, z - RADIUS, x + RADIUS, z + RADIUS, ctx).length) return null;
       return { kind: 'ocean_ruin', x, z, y: min,
         rotation: Math.floor(random(gx, gz, ctx.seed, 714) * 4), seed: ctx.seed };
+    }
+    // 4.52.6: Starożytne miasto (1.19) – rzadkie (12% komórek lądowych),
+    // podziemne, z dala od wsi. Jak inne rodzaje: odrzucamy klify (spread
+    // wysokości >6), żeby landmarki nie „pływały"; głębokość miasta jest
+    // sztywna (y≈10), niezależna od terenu na powierzchni.
+    if (random(gx, gz, ctx.seed, 716) < 0.12 &&
+        !villagesOverlapping(x - RADIUS, z - RADIUS, x + RADIUS, z + RADIUS, ctx).length) {
+      const heights: number[] = [];
+      for (const dx of [-12, 0, 12]) for (const dz of [-12, 0, 12]) heights.push(ctx.surface(x + dx, z + dz).h);
+      if (Math.max(...heights) - Math.min(...heights) <= 6 &&
+          Math.min(...heights) > ctx.sea + 2 && Math.max(...heights) < CH - 18) {
+        return { kind: 'ancient_city', x, z, y: surface.h,
+          rotation: Math.floor(random(gx, gz, ctx.seed, 714) * 4), seed: ctx.seed };
+      }
     }
     const kind: StructureKind = surface.biome === 'Pustynia' ? 'desert_temple'
       : surface.biome === 'Dżungla' ? 'jungle_ruin'
@@ -131,7 +145,7 @@ export function structuresOverlapping(x0: number, z0: number, x1: number, z1: nu
 export const STRUCTURE_LABELS: Record<StructureKind, string> = {
   desert_temple: 'Pustynna świątynia', jungle_ruin: 'Ruiny w dżungli', swamp_hut: 'Chatka na bagnie',
   ruined_portal: 'Zniszczony portal', mineshaft: 'Opuszczona kopalnia', crater: 'Krater',
-  ocean_ruin: 'Morskie ruiny',
+  ocean_ruin: 'Morskie ruiny', ancient_city: 'Starożytne miasto',
 };
 export function structureKindFromName(name: string): StructureKind | null {
   const key = name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -140,6 +154,8 @@ export function structureKindFromName(name: string): StructureKind | null {
     portal: 'ruined_portal', ruined_portal: 'ruined_portal', swiatynia: 'desert_temple', desert_temple: 'desert_temple',
     ruiny: 'jungle_ruin', jungle_ruin: 'jungle_ruin', chatka: 'swamp_hut', swamp_hut: 'swamp_hut',
     morskie_ruiny: 'ocean_ruin', ocean_ruin: 'ocean_ruin', ocean_ruins: 'ocean_ruin',
+    ancient_city: 'ancient_city', starozytne_miasto: 'ancient_city', stare_miasto: 'ancient_city',
+    miasto: 'ancient_city', city: 'ancient_city',
   };
   return Object.prototype.hasOwnProperty.call(names, key) ? names[key] : null;
 }
@@ -312,6 +328,39 @@ export function structureBlocks(s: Structure, ctx: VillageContext): StructureBlo
     put(-2, 1, 2, B.CRAFTING); put(2, 1, 2, B.BREWING); put(2, 1, 1, B.LOOT_CHEST);
     support(0, -5, B.LOG, -1);
     for (let y = -2; y <= 0; y++) put(0, y, -6, B.LADDER_S);
+  } else if (s.kind === 'ancient_city') {
+    // 4.52.6: Starożytne miasto (1.19) – podziemna ruina na stałej
+    // głębokości y≈10 (put() mapuje względne y na bezwzględne przez s.y).
+    const fy = 10 - s.y;
+    // Posadzka25×25 z brukowanego łupku i pustka wewnątrz murów.
+    box(-12, fy - 1, -12, 12, fy - 1, 12, B.COBBLED_DEEPSLATE);
+    box(-11, fy, -11, 11, fy + 5, 11, B.AIR);
+    // Ruinowe mury: dwie warstwy łupku z losowymi szparami.
+    for (let x = -12; x <= 12; x++) for (const z of [-12, 12]) for (let y = 0; y <= 1; y++) {
+      if (random(s.x + x, s.z + z, s.seed, 930 + y) < 0.25) continue;
+      put(x, fy + y, z, B.DEEPSLATE);
+    }
+    for (let z = -11; z <= 11; z++) for (const x of [-12, 12]) for (let y = 0; y <= 1; y++) {
+      if (random(s.x + x, s.z + z, s.seed, 940 + y) < 0.25) continue;
+      put(x, fy + y, z, B.DEEPSLATE);
+    }
+    // Filary z cegieł łupka w narożnikach i w połowie boków.
+    for (const [px, pz] of [[-8, -8], [8, -8], [-8, 8], [8, 8], [0, -8], [0, 8], [-8, 0], [8, 0]]) {
+      box(px, fy, pz, px, fy + 3, pz, B.DEEPSLATE_BRICKS);
+    }
+    // Serce miasta: skulk z katalizatorem, wokół żyły.
+    box(-3, fy, -3, 3, fy, 3, B.SCULK);
+    put(0, fy + 1, 0, B.SCULK_CATALYST);
+    for (const [vx, vz] of [[-5, -2], [4, 3], [-4, 4], [5, -4], [2, -5], [-6, 1]]) put(vx, fy, vz, B.SCULK_VEIN);
+    // Krzykacz w rogu, czujniki przy ośmiu filarach.
+    put(-9, fy, -9, B.SCULK_SHRIEKER);
+    put(6, fy, -9, B.SCULK_SENSOR);
+    put(-9, fy, 6, B.SCULK_SENSOR);
+    put(9, fy, 9, B.CALIBRATED_SCULK_SENSOR);
+    // Trzy skrzynie ze skarbem miasta (łup 'city').
+    put(-10, fy, 0, B.LOOT_CHEST);
+    put(10, fy, 0, B.LOOT_CHEST);
+    put(0, fy, 10, B.LOOT_CHEST);
   } else if (s.kind === 'ocean_ruin') {
     // 4.52.1: zalane ruiny z pryzmarynu – owalny zarys oparty na dnie oceanu.
     // Komórki bez bloku zostają zalane wodą (jawne AIR tylko tam, gdzie

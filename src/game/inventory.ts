@@ -328,6 +328,10 @@ RECIPES.push({out:{id:B.POLISHED_DEEPSLATE,count:4},inputs:[{id:B.COBBLED_DEEPSL
 RECIPES.push({out:{id:B.MOSS_CARPET,count:3},inputs:[{id:B.MOSS_BLOCK,count:2}],table:true,pattern:['MM'],key:{M:B.MOSS_BLOCK}});
 RECIPES.push({out:{id:B.MOSS_BLOCK,count:1},inputs:[{id:I.LAPIS,count:1},{id:B.STONE,count:1}],table:true,pattern:['LS'],key:{L:I.LAPIS,S:B.STONE}});
 
+// 4.52.6: Deep Dark (1.19) – skalibrowany czujnik skulku (1 czujnik +
+//4 odłamki ametystu w plusie, jak w Java).
+RECIPES.push({out:{id:B.CALIBRATED_SCULK_SENSOR,count:1},inputs:[{id:B.SCULK_SENSOR,count:1},{id:I.AMETHYST,count:4}],table:true,pattern:[' A ','ASA',' A '],key:{A:I.AMETHYST,S:B.SCULK_SENSOR}});
+
 // Explicit native coal alternatives: do not substitute charcoal in invented dye/ore shortcuts.
 for (const r of RECIPES.filter(r => r.out.id === B.TORCH || r.out.id === B.CAMPFIRE)) {
   RECIPES.push({ ...r, inputs: r.inputs.map(s => ({...s, id: s.id === I.COAL ? I.CHARCOAL : s.id})),

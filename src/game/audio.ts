@@ -10,7 +10,7 @@ import { B, BLOCKS } from './blocks';
 import { SOUND_CATEGORIES, DEFAULT_SOUND_LEVELS, type SoundCategory, type SoundLevels } from '../utils/soundSettings';
 export type { SoundCategory, SoundLevels } from '../utils/soundSettings';
 type Kind = 'stone' | 'wood' | 'grass' | 'sand' | 'glass' | 'cloth' | 'slime' | 'metal';
-export type MobVoiceKey = 'pig' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'zombie' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat';
+export type MobVoiceKey = 'pig' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'zombie' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat' | 'warden';
 export interface Listener { x: number; y: number; z: number; yaw: number }
 export interface Placed { gain: number; pan: number; dull: number }
 let listener: Listener = { x: 0, y: 0, z: 0, yaw: 0 };
@@ -142,8 +142,8 @@ export function playWind() {}
 export function playBird() {}
 export function playSplash() { sample('entity.generic.splash', 'players', .7); }
 export function playHurt() { sample('entity.player.hurt', 'players'); }
-const hostile = new Set<MobVoiceKey>(['creeper','spider','skeleton','zombie','enderman','slime','ghast','blaze','wither_skeleton','pillager','ravager']);
-const mobName = (type: MobVoiceKey) => type === 'golem' ? 'iron_golem' : type === 'wither_skeleton' ? 'skeleton' : type === 'blaze' ? 'ghast' : type === 'wandering_trader' ? 'villager' : type;
+const hostile = new Set<MobVoiceKey>(['creeper','spider','skeleton','zombie','enderman','slime','ghast','blaze','wither_skeleton','pillager','ravager','warden']);
+const mobName = (type: MobVoiceKey) => type === 'golem' ? 'iron_golem' : type === 'wither_skeleton' ? 'skeleton' : type === 'blaze' ? 'ghast' : type === 'wandering_trader' ? 'villager' : type === 'warden' ? 'iron_golem' : type;
 export function playMob(type: MobVoiceKey, kind: 'idle' | 'hurt' | 'death' = 'idle', x?: number, y?: number, z?: number) {
   // Creepers are silent at rest: never replace missing ambient events with invented voices.
   sample(`entity.${mobName(type)}.${kind === 'idle' ? 'ambient' : kind}`, hostile.has(type) ? 'hostile' : 'neutral', 1, .94 + Math.random() * .12, position(x,y,z));
@@ -170,6 +170,18 @@ export function playEnchant() { sample('block.enchantment_table.use', 'blocks');
 export function playShield() { sample('item.shield.block', 'players'); }
 export function playCave() { sample('ambient.cave', 'ambient', .7); }
 export function playThunder() { sample('entity.lightning_bolt.thunder', 'weather', .7); }
+/** 4.52.6: krzyk skulku (1.19) – przesunięty w górę jęk endermana. */
+export function playSculkShriek(x?: number, y?: number, z?: number) {
+  sample('entity.enderman.ambient', 'neutral', 1.1, 1.5, position(x, y, z));
+}
+/** 4.52.6: puls czujnika skulku – krótki dźwięczny klik. */
+export function playSculkPulse(x?: number, y?: number, z?: number) {
+  sample('block.note_block.pling', 'blocks', .5, 1.6, position(x, y, z));
+}
+/** 4.52.6: soniczny cios wardena – stłumiony huk. */
+export function playSonicBoom(x?: number, y?: number, z?: number) {
+  sample('entity.lightning_bolt.thunder', 'weather', .45, .7, position(x, y, z));
+}
 export function playPortal() { sample('block.portal.ambient', 'blocks', .5); }
 export function playSlime() { sample('entity.slime.jump', 'hostile', .5); }
 export function playClick() { sample('ui.button.click', null, .25); }

@@ -6,6 +6,7 @@ import { isLootChest } from './blocks';
 const SITE_LOOT: Record<StructureKind, ChestLootKind> = {
   desert_temple: 'temple', jungle_ruin: 'temple', swamp_hut: 'swamp',
   ruined_portal: 'portal', mineshaft: 'mine', crater: 'crater', ocean_ruin: 'ocean',
+  ancient_city: 'city',
 };
 /** Called only for an unconsumed loot marker, never for player-placed chests. */
 export function explorationLootKind(ctx: VillageContext, x: number, y: number, z: number): ChestLootKind {

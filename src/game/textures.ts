@@ -1535,6 +1535,42 @@ export function buildAtlas(): AtlasResult {
     // Blok surowej miedzi.
     storageBlock(T.raw_copper_block, [196, 118, 78], R(330));
   }
+  // 4.52.6: Deep Dark (1.19) – ciemny granat skulku z cyjanowymi żyłami.
+  {
+    const sculkBase: RGB = [22, 28, 46];
+    mottle(T.sculk, sculkBase, 0.3, 340);
+    { const r = R(341); for (let i = 0; i < 30; i++) px(T.sculk, Math.floor(r() * 16), Math.floor(r() * 16), [44, 130, 150], 0.85 + r() * 0.3); }
+    // Żyła: rzadkie cyjanowe naczynia na przezroczystym tle (warstwa jak dywan).
+    {
+      const r = R(342);
+      for (let i = 0; i < 5; i++) {
+        let x = Math.floor(r() * 16), y = Math.floor(r() * 16);
+        for (let s = 0; s < 10; s++) {
+          px(T.sculk_vein, x, y, [40, 120, 142], 0.9 + r() * 0.25);
+          x = Math.max(0, Math.min(15, x + Math.floor(r() * 3) - 1));
+          y = Math.max(0, Math.min(15, y + Math.floor(r() * 3) - 1));
+        }
+      }
+    }
+    // Katalizator: skulk z zielonymi iskrami dusz na wierzchu.
+    mottle(T.sculk_catalyst, sculkBase, 0.26, 343);
+    { const r = R(344); for (let i = 0; i < 16; i++) px(T.sculk_catalyst, Math.floor(r() * 16), Math.floor(r() * 16), [64, 200, 130], 0.9 + r() * 0.25); for (let i = 0; i < 10; i++) px(T.sculk_catalyst, Math.floor(r() * 16), Math.floor(r() * 16), [46, 140, 160], 1); }
+    // Krzykacz: otwarta „paszcza" – jasny pierścień w ciemnym bloku.
+    mottle(T.sculk_shrieker, sculkBase, 0.24, 345);
+    {
+      const r = R(346);
+      for (let y = 4; y <= 11; y++) for (let x = 4; x <= 11; x++) {
+        const d = Math.max(Math.abs(x - 7.5), Math.abs(y - 7.5));
+        if (d > 2.6 && d <= 3.8) px(T.sculk_shrieker, x, y, [188, 236, 244], 0.9 + r() * 0.2);
+        else if (d <= 2.6) px(T.sculk_shrieker, x, y, [10, 14, 26], 1);
+      }
+    }
+    // Czujnik: cyjanowe czułki; wersja skalibrowana ma ametystowe akcenty.
+    mottle(T.sculk_sensor, sculkBase, 0.26, 347);
+    { const r = R(348); for (let i = 0; i < 18; i++) px(T.sculk_sensor, Math.floor(r() * 16), Math.floor(r() * 16), [70, 190, 210], 0.9 + r() * 0.25); for (let i = 0; i < 6; i++) px(T.sculk_sensor, Math.floor(r() * 16), Math.floor(r() * 16), [232, 240, 250], 1); }
+    copyTile(T.sculk_sensor, T.calibrated_sculk_sensor);
+    { const r = R(349); for (let i = 0; i < 14; i++) px(T.calibrated_sculk_sensor, Math.floor(r() * 16), Math.floor(r() * 16), [176, 138, 228], 0.9 + r() * 0.2); }
+  }
   paintPolished(T.polished_andesite, [138, 140, 142], [116, 118, 120], [164, 166, 168], 220);
   paintPolished(T.polished_diorite, [206, 206, 210], [156, 156, 162], [234, 234, 238], 221);
   paintPolished(T.polished_granite, [160, 108, 92], [126, 82, 68], [190, 140, 124], 222);

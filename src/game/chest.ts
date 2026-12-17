@@ -14,7 +14,7 @@ export interface ChestState {
 }
 
 export const CHEST_SLOTS = 27;
-export type ChestLootKind = 'cave' | 'house' | 'smith' | 'library' | 'farm' | 'bakery' | 'apothecary' | 'watchtower' | 'mine' | 'crater' | 'portal' | 'temple' | 'swamp' | 'ocean' | 'nether';
+export type ChestLootKind = 'cave' | 'house' | 'smith' | 'library' | 'farm' | 'bakery' | 'apothecary' | 'watchtower' | 'mine' | 'crater' | 'portal' | 'temple' | 'swamp' | 'ocean' | 'nether' | 'city';
 interface LootEntry { id: number; min: number; max: number; weight: number }
 const entry = (id: number, min = 1, max = min, weight = 5): LootEntry => ({ id, min, max, weight });
 /** Weighted, distinct rewards; tools/armor/potions obey their actual stack limits. */
@@ -36,6 +36,9 @@ const TABLES: Record<Exclude<ChestLootKind, 'cave'>, LootEntry[]> = {
   // 4.52.4: skrzynie Netheru (1.16) – twierdza i bastiony: złoto, złom,
   // strzały, rzadko diament lub odłamek netherytu.
   nether: [entry(I.GOLD, 2, 6, 9), entry(I.GOLD_NUGGET, 3, 8, 8), entry(I.IRON, 1, 4, 7), entry(I.ARROW, 4, 12, 7), entry(I.STRING, 2, 5, 6), entry(I.QUARTZ, 3, 8, 6), entry(I.GLOWSTONE_DUST, 2, 5, 5), entry(I.NETHER_WART, 1, 3, 4), entry(B.GILDED_BLACKSTONE, 1, 3, 4), entry(B.OBSIDIAN, 1, 3, 3), entry(I.LEATHER, 1, 3, 4), entry(I.DIAMOND, 1, 1, 0.6), entry(I.NETHERITE_SCRAP, 1, 1, 0.3), entry(I.BLAZE_ROD, 1, 2, 2)],
+  // 4.52.6: Starożytne miasto (1.19) – ametyst, diamenty, księgi i
+  // świetliste jagody; echo-shard nie ma odpowiednika, więc go nie udajemy.
+  city: [entry(I.AMETHYST, 2, 6, 9), entry(I.GLOW_BERRIES, 2, 6, 8), entry(I.BOOK, 1, 3, 6), entry(I.IRON, 1, 4, 6), entry(I.COAL, 3, 8, 5), entry(I.LAPIS, 2, 5, 5), entry(B.SCULK_VEIN, 1, 3, 4), entry(I.DIAMOND, 1, 2, 1.5), entry(I.POTION_HEAL, 1, 1, 0.5), entry(I.ENDER_PEARL, 1, 2, 0.8)],
 };
 
 function themedLoot(seed: number, x: number, y: number, z: number, kind: Exclude<ChestLootKind, 'cave'>): Stack[] {

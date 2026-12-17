@@ -304,6 +304,12 @@
     "raw_copper": 675,
     "glow_berries": 676,
     "glow_ink_sac": 677,
+    "sculk": 678,
+    "sculk_vein": 679,
+    "sculk_catalyst": 680,
+    "sculk_shrieker": 681,
+    "sculk_sensor": 682,
+    "calibrated_sculk_sensor": 683,
     "oak_stairs": 279,
     "cobblestone_stairs": 283,
     "brick_stairs": 287,
@@ -735,6 +741,12 @@
     "671": "lightning_rod",
     "672": "budding_amethyst",
     "673": "amethyst_cluster",
-    "674": "raw_copper_block"
+    "674": "raw_copper_block",
+    "678": "sculk",
+    "679": "sculk_vein",
+    "680": "sculk_catalyst",
+    "681": "sculk_shrieker",
+    "682": "sculk_sensor",
+    "683": "calibrated_sculk_sensor"
   }
 }

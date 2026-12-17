@@ -138,7 +138,7 @@ export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 
 /** 2.4: effect a potion applies when drunk ('none' = base awkward brew).
  *  4.52: 'wither' (Zaraza – cios witherowego szkieleta) i 'hunger' (Głód –
  *  zgniłe mięso) nie mają własnych mikstur, ale żyją w tym samym systemie. */
-export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero';
+export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero' | 'darkness';
 
 export interface ItemDef {
   id: number;
@@ -646,6 +646,12 @@ export function blockDrops(blockId: number, toolId: number, opts: DropOpts = {})
   if (blockId === B.COPPER_ORE || blockId === B.DEEPSLATE_COPPER_ORE) return [{ id: I.RAW_COPPER, count: oreDropMultiplier(fortune) }];
   if (blockId === B.AMETHYST_CLUSTER) return [{ id: I.AMETHYST, count: oreDropMultiplier(fortune) }];
   if (blockId === B.CAVE_VINE_BERRIES) return [{ id: I.GLOW_BERRIES, count: 2 }];
+  // 4.52.6: rodzina skulków (1.19) – jak w Java: bez Jedwabnej Chustki nic
+  // nie wypada (skulk daje tylko doświadczenie), z chustką – sam blok.
+  if (blockId === B.SCULK || blockId === B.SCULK_CATALYST || blockId === B.SCULK_SHRIEKER ||
+      blockId === B.SCULK_SENSOR || blockId === B.CALIBRATED_SCULK_SENSOR) {
+    return opts.silk ? [{ id: blockId, count: 1 }] : [];
+  }
   // 4.52.4: ruda złota Netheru (1.16) – bryłki zamiast sztabki; pozłacany
   // czernit wypada sobą, a10% szansy dorzuca bryłkę złota.
   if (blockId === B.NETHER_GOLD_ORE) return tier >= 3 ? [{ id: I.GOLD_NUGGET, count: (2 + Math.floor(Math.random() * 4)) * oreDropMultiplier(fortune) }] : [];

@@ -398,6 +398,7 @@ const EFFECT_META: Record<Exclude<PotionEffectId, 'none'>, { icon: string; name:
   hunger: { icon: '🍖', name: 'Głód' },
   bad_omen: { icon: '👹', name: 'Zły Omen' },
   hero: { icon: '🏆', name: 'Bohater Wioski' },
+  darkness: { icon: '🌑', name: 'Ciemność' },
 };
 
 /** Polskie nazwy mobów – używane w podpowiedzi pod celownikiem. */
@@ -431,6 +432,7 @@ export const MOB_NAMES: Record<MobType, string> = {
   piglin: 'Piglin',
   hoglin: 'Hoglin',
   zombified_piglin: 'Zombifikowany piglin',
+  warden: 'Warden',
 };
 
 /** A sand/gravel block tumbling down until it lands. */
@@ -5547,6 +5549,7 @@ export class Game {
           glow_squid: 'glow_squid', swiecaca_kalamarnica: 'glow_squid', świecąca_kalamarnica: 'glow_squid',
           axolotl: 'axolotl', ambystoma: 'axolotl',
           goat: 'goat', koza: 'goat',
+          warden: 'warden',
           dolphin: 'dolphin', delfin: 'dolphin',
           pillager: 'pillager', najeźdzca: 'pillager', najezdzca: 'pillager',
           ravager: 'ravager',
@@ -5556,7 +5559,7 @@ export class Game {
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton, warden');
           break;
         }
         const d = this.lookDir();
@@ -5579,7 +5582,7 @@ export class Game {
       }
       case 'locate': case 'znajdz': {
         const kind = structureKindFromName(args[0] ?? '');
-        if (!kind) { this.message('Użycie: /locate <kopalnia|krater|portal|świątynia|ruiny|chatka>'); break; }
+        if (!kind) { this.message('Użycie: /locate <kopalnia|krater|portal|świątynia|ruiny|chatka|miasto|morskie_ruiny>'); break; }
         if (this.isInNether || this.world.flat) { this.message('Te struktury występują w naturalnym nadświecie, nie w Netherze ani na superflat.'); break; }
         const near = nearestStructure(this.body.pos.x, this.body.pos.z, this.world.villageContext(), kind);
         if (!near) { this.message('Nie znaleziono takiej struktury w promieniu 768 bloków. Spróbuj dalej od tego miejsca.'); break; }
@@ -9970,6 +9973,8 @@ export class Game {
     const p = this.body.pos;
     const dl = this.daylight();
     const peaceful = this.mode === 'creative';
+    // 4.52.6: mechaniki skulku (1.19) – krzykacz, czujniki, ciemność.
+    this.sculkTick(dt);
     for (let mi = 0; mi < this.mobs.length; mi++) {
       const m = this.mobs[mi];
       if(this.mobSimulating)this.mobCaptureRegion=m.netRegion;
@@ -10001,6 +10006,27 @@ export class Game {
       const visualPosition = interval > 1 && !this.mobSimulating ? m.group.position.clone() : null;
       const visualYaw = m.group.rotation.y;
       m.update(this.mobSimulating?dt:mdt, this.world, target, this.mobAttackPlayer, this.mobShootPlayer, peaceful, this.mobs, this.wolfBite, neighbours(m));
+      // 4.52.6: warden (1.19) – soniczny cios PRZEZ ściany (bez testu LOS)
+      // zadaje8 i odrzuca; obecność w14 blokach nakłada Ciemność.
+      if (m.type === 'warden' && !m.dead) {
+        const wdist = m.body.pos.distanceTo(p);
+        if (!peaceful && wdist < 16 && Math.abs(this.body.pos.y - m.body.pos.y) < 6 && m.attackCooldown <= 0) {
+          m.attackCooldown = 3 + Math.random();
+          Sfx.playSonicBoom(m.body.pos.x, m.body.pos.y + 1.6, m.body.pos.z);
+          this.spawnParticles(m.body.pos.x, m.body.pos.y + 1.6, m.body.pos.z, B.SCULK, 10, 0.7);
+          if (this.mobSimulating) {
+            this.mobCaptures.get(this.mobCaptureRegion)?.hits.push({ uid: crypto.randomUUID(), target: this.mobTargetId, mob: m.netId, damage: 8 });
+          } else if (this.ui !== 'dead') {
+            this.damage(8, false, false, 'normal', { kind: 'mob', name: mobDisplayName('warden') });
+            const kx = this.body.pos.x - m.body.pos.x, kz = this.body.pos.z - m.body.pos.z;
+            const kl = Math.hypot(kx, kz) || 1;
+            this.body.vel.x += (kx / kl) * 7;
+            this.body.vel.z += (kz / kl) * 7;
+            this.body.vel.y = Math.max(this.body.vel.y, 5);
+          }
+        }
+        if (wdist < 14) this.applyEffect('darkness', 5);
+      }
       if (visualPosition) { m.group.position.copy(visualPosition); m.group.rotation.y = visualYaw; this.presentMob(m, dt, mdt); }
       // 4.52: płonący mob rzuca iskrami ognia.
       if (!m.dead && m.fireTime > 0 && Math.random() < dt * 8) {
@@ -10492,7 +10518,9 @@ export class Game {
     const lin = nether ? 0.78 : 0.16 + 0.84 * Math.pow(dl, 2.4);
     // 2.4: nocne widzenie podnosi podłogę światła, więc jaskinie nie są już czarne.
     const night = this.hasEffect('night');
-    const light = night ? Math.max(lin, 0.55) : lin;
+    let light = night ? Math.max(lin, 0.55) : lin;
+    // 4.52.6: Ciemność (1.19) od wardena/krzykaczu zgniata jasność do0.12.
+    if (this.hasEffect('darkness')) light = Math.min(light, 0.12);
     this.uDay.value = light;
     this.handMat.color.setScalar(Math.max(0.35, light));
     this.ambient.intensity = nether ? 0.55 : night ? Math.max(0.3 + dl * 1.0, 0.72) : 0.3 + dl * 1.0;
@@ -10870,8 +10898,105 @@ export class Game {
     return RECIPES;
   }
 
+  /** 4.52.6: stan krzykaczy skulku (1.19): liczba krzyków w oknie i czas. */
+  private shriekState = new Map<string, { count: number; last: number; window: number }>();
+  private sensorPulseCd = 0;
+  private sculkPrevX = Number.NaN;
+  private sculkPrevZ = Number.NaN;
+
+  /**
+   * 4.52.6: Deep Dark (1.19) – stojąc na krzykaczu gracz go uruchamia
+   * (co8 s): krzyk, ciemność i cząstki; trzeci krzyk w oknie30 s przyzywa
+   * wardena. Czujniki (8, skalibrowane12) pulsną przy RUCHU gracza – bez
+   * zmiany bloku w zapisie świata.
+   */
+  private sculkTick(dt: number) {
+    if (!this.world) return;
+    const px = Math.floor(this.body.pos.x), pz = Math.floor(this.body.pos.z);
+    const feetY = Math.floor(this.body.pos.y);
+    const now = performance.now() / 1000;
+    // peekBlock nie generuje brakujących chunków (jak świat w teście).
+    const feet = this.world.peekBlock(px, feetY, pz);
+    const under = this.world.peekBlock(px, feetY - 1, pz);
+    const shriekY = feet === B.SCULK_SHRIEKER ? feetY : under === B.SCULK_SHRIEKER ? feetY - 1 : -1;
+    if (shriekY >= 0) {
+      const key = `${px},${shriekY},${pz}`;
+      const st = this.shriekState.get(key) ?? { count: 0, last: -1e9, window: -1e9 };
+      if (now - st.last > 8) {
+        st.last = now;
+        if (now - st.window > 30) { st.count = 0; st.window = now; }
+        st.count++;
+        this.shriekState.set(key, st);
+        Sfx.playSculkShriek(px + 0.5, shriekY + 0.5, pz + 0.5);
+        this.spawnParticles(px + 0.5, shriekY + 0.8, pz + 0.5, B.SCULK_SHRIEKER, 12, 0.5);
+        this.applyEffect('darkness', 4);
+        if (st.count >= 3) {
+          st.count = 0;
+          st.window = now;
+          this.spawnMob('warden', px + 0.5, shriekY + 1.2, pz + 0.5);
+          this.message('Coś wygrzebało się spod skulku – to Warden.');
+        }
+      }
+    }
+    // Czujnik reaguje tylko na ruch gracza (jak wibracje w Java).
+    this.sensorPulseCd = Math.max(0, this.sensorPulseCd - dt);
+    const moved = Number.isNaN(this.sculkPrevX) ||
+      Math.hypot(this.body.pos.x - this.sculkPrevX, this.body.pos.z - this.sculkPrevZ) > 0.4;
+    this.sculkPrevX = this.body.pos.x;
+    this.sculkPrevZ = this.body.pos.z;
+    if (!moved || this.sensorPulseCd > 0) return;
+    for (let dx = -8; dx <= 8; dx++) {
+      for (let dz = -8; dz <= 8; dz++) {
+        const dist = Math.hypot(dx, dz);
+        if (dist < 1) continue;
+        for (let dy = -4; dy <= 4; dy++) {
+          const id = this.world.peekBlock(px + dx, feetY + dy, pz + dz);
+          const range = id === B.CALIBRATED_SCULK_SENSOR ? 12 : id === B.SCULK_SENSOR ? 8 : 0;
+          if (range && dist <= range) {
+            this.sensorPulseCd = 1;
+            Sfx.playSculkPulse(px + dx + 0.5, feetY + dy + 0.5, pz + dz + 0.5);
+            this.spawnParticles(px + dx + 0.5, feetY + dy + 0.6, pz + dz + 0.5, id, 6, 0.4);
+            return;
+          }
+        }
+      }
+    }
+  }
+
+  /** 4.52.6: katalizator skulku (1.19) – śmierć moba w8 blokach rozsiewa
+   *  skulk po naturalnym podłożu (do6 bloków na śmierć). */
+  private sculkSpread(x: number, y: number, z: number) {
+    if (!this.world) return;
+    const cx = Math.floor(x), cy = Math.floor(y), cz = Math.floor(z);
+    let near = false;
+    for (let dx = -8; dx <= 8 && !near; dx++) {
+      for (let dz = -8; dz <= 8 && !near; dz++) {
+        for (let dy = -4; dy <= 4; dy++) {
+          if (this.world.peekBlock(cx + dx, cy + dy, cz + dz) === B.SCULK_CATALYST) { near = true; break; }
+        }
+      }
+    }
+    if (!near) return;
+    let placed = 0;
+    for (let i = 0; i < 14 && placed < 6; i++) {
+      const rx = cx + Math.floor(Math.random() * 9) - 4;
+      const rz = cz + Math.floor(Math.random() * 9) - 4;
+      const ry = cy + Math.floor(Math.random() * 5) - 2;
+      const cur = this.world.peekBlock(rx, ry, rz);
+      if (cur === B.GRASS || cur === B.DIRT || cur === B.STONE || cur === B.COBBLE ||
+          cur === B.DEEPSLATE || cur === B.COBBLED_DEEPSLATE || cur === B.GRAVEL ||
+          cur === B.SAND || cur === B.SANDSTONE) {
+        this.world.setBlock(rx, ry, rz, Math.random() < 0.7 ? B.SCULK : B.SCULK_VEIN);
+        placed++;
+      }
+    }
+    if (placed > 0) this.spawnParticles(x, y + 0.5, z, B.SCULK_CATALYST, placed * 3, 0.8);
+  }
+
   private mobLoot(m: Mob) {
     const x = m.body.pos.x, y = m.body.pos.y + 0.4, z = m.body.pos.z;
+    // 4.52.6: katalizator skulku rozsiewa skulk po śmierci moba (1.19).
+    this.sculkSpread(x, y, z);
     if (m.type === 'pig') this.spawnDrop(I.RAW_PORK, 1, x, y, z);
     else if (m.type === 'cow') {
       this.spawnDrop(I.RAW_BEEF, 1, x, y, z);
