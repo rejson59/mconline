@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.51.3';
-export const GAME_RELEASE_NAME = 'Stabilny serwer';
+export const GAME_VERSION = '4.52.5';
+export const GAME_RELEASE_NAME = 'Jaskinie i klify';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.5: Jaskinie i klify',
+    text: 'Pierwsza partia Minecrafta 1.17–1.18: ruda miedzi i osiem rud w łupku wydają surowe metale (miedź wypala się na sztabkę, blok surowej miedzi z9 odłamków), a z łupku robimy polerowany i rzeźbiony łupek. Receptury jak w grze: piorunochwyt z3 sztabek miedzi, przyciemnione szkło (4 szkła + odłamek ametystu =2 szyby), blok nacieków z4 ostrych nacieków i mechowy dywan (mchu nie trzeba szukać – powstaje z lazurytu i kamienia). W jaskiniach rosną pnącza ze świecącymi jagodami i świetlisty porost (dają światło), na powierzchni azalie: zwykła, liściasta i kwitnąca; do tego gładki bazalt i ametyst – kwitnący blok oraz skupisko kryształów z odłamkami. Trzy nowe moby: koza na lądzie, ambystoma w wodach i świecąca kałamarnica zostawiająca świetlistą torebkę atramentu; piorunochwyt przyciąga wyładowania z burzy. Świadomie bez światogenów1.18 (geodie, akwifery i nowe jaskinie na później), bez stalaktytów, utleniania miedzi i świec.',
+  },
   {
     title: '4.51.3: Stabilny serwer',
     text: 'Serwer wieloosobowy przestaje się zacinać: usunęliśmy globalny zamek, przez który każdy zapis profilu (średnio 180 ms) blokował kolejkę wszystkich pollingów pozycji – odczyty, moby i profile idą teraz równolegle, a zamek należy już tylko do wiadomości. Rezerwacja sesji wydłużona do 120 sekund i natychmiastowe odpytanie po powrocie karty chronią tła przeglądarki przed fałszywym wylogowaniem, a przejęcie połączenia nie kasuje już obecności – koniec z duchowymi klonami graczy i komunikatami „dołączył/opuścił” bez zmiany. Działa znowu /tpa. Zapisy w chmurze nie mają limitów 8 światów / 8 MiB / 32 MiB, a błędy zapisu pokazują prawdziwą przyczynę zamiast ogólnego komunikatu o sieci.',

@@ -182,8 +182,8 @@ function voronoi(tile: number, rand: () => number, n: number, colorFn: (cell: nu
     }
 }
 
-function ore(tile: number, color: RGB, rand: () => number) {
-  copyTile(T.stone, tile);
+function ore(tile: number, color: RGB, rand: () => number, base: number = T.stone) {
+  copyTile(base, tile);
   const clusters = 3 + Math.floor(rand() * 2);
   for (let c = 0; c < clusters; c++) {
     const cx = 2.5 + rand() * 10, cy = 2.5 + rand() * 10;
@@ -1446,6 +1446,94 @@ export function buildAtlas(): AtlasResult {
     voronoi(T.cobbled_deepslate, R(217), 11, (c, e) => e ? [46, 48, 54] : shade([80, 82, 90], 0.82 + (c % 5) * 0.08));
     bricksPattern(T.deepslate_bricks, [74, 76, 84], [46, 48, 54], 8, 4, R(218));
     bricksPattern(T.deepslate_tiles, [62, 64, 70], [38, 40, 44], 4, 4, R(219));
+  }
+  // 4.52.5: Jaskinie i klify (1.17–1.18) – rudy w kamieniu i łupku, kamienie
+  // jaskiniowe, mech/azalia, pnącza i ametyst.
+  {
+    // Ruda miedzi na kamieniu + rodzina rud w łupku (baza = deepslate_top).
+    ore(T.copper_ore, [216, 127, 51], R(300));
+    ore(T.deepslate_copper_ore, [216, 127, 51], R(301), T.deepslate_top);
+    ore(T.deepslate_coal_ore, [40, 40, 44], R(302), T.deepslate_top);
+    ore(T.deepslate_iron_ore, [206, 168, 142], R(303), T.deepslate_top);
+    ore(T.deepslate_gold_ore, [250, 220, 74], R(304), T.deepslate_top);
+    ore(T.deepslate_diamond_ore, [98, 226, 236], R(305), T.deepslate_top);
+    ore(T.deepslate_lapis_ore, [36, 66, 190], R(306), T.deepslate_top);
+    ore(T.deepslate_redstone_ore, [200, 30, 30], R(307), T.deepslate_top);
+    ore(T.deepslate_emerald_ore, [42, 214, 106], R(308), T.deepslate_top);
+    // Polerowany łupek i rzeźbiony (pierścień wokół środka).
+    paintPolished(T.polished_deepslate, [88, 90, 98], [70, 72, 80], [106, 108, 116], 309);
+    {
+      copyTile(T.polished_deepslate, T.chiseled_deepslate);
+      const r = R(310);
+      for (let i = 2; i < 14; i++) {
+        px(T.chiseled_deepslate, i, 2, [52, 54, 62], 0.9 + r() * 0.2);
+        px(T.chiseled_deepslate, i, 13, [52, 54, 62], 0.9 + r() * 0.2);
+        px(T.chiseled_deepslate, 2, i, [52, 54, 62], 0.9 + r() * 0.2);
+        px(T.chiseled_deepslate, 13, i, [52, 54, 62], 0.9 + r() * 0.2);
+      }
+    }
+    // Naciek (stalagmit) i gładki bazalt.
+    rockTile(T.dripstone_block, [132, 108, 84], R(311), 0.16, 0.3);
+    rockTile(T.pointed_dripstone, [126, 102, 80], R(312), 0.2, 0.35);
+    rockTile(T.smooth_basalt, [74, 74, 80], R(313), 0.08, 0.12);
+    // Mech: miękki zielony kobierzec + ciemniejsze kępki.
+    mottle(T.moss_carpet, [96, 134, 54], 0.16, 314);
+    { const r = R(315); for (let i = 0; i < 26; i++) px(T.moss_carpet, Math.floor(r() * 16), Math.floor(r() * 16), [78, 116, 44], 0.9 + r() * 0.2); }
+    // Azalia / liście azalii / kwitnąca azalia.
+    leaves(T.azalea, [74, 112, 44], R(316));
+    leaves(T.azalea_leaves, [76, 124, 46], R(317));
+    {
+      leaves(T.flowering_azalea, [74, 112, 44], R(318));
+      const r = R(319);
+      for (let i = 0; i < 14; i++) px(T.flowering_azalea, Math.floor(r() * 16), Math.floor(r() * 16), [238, 130, 180], 1);
+      for (let i = 0; i < 8; i++) px(T.flowering_azalea, Math.floor(r() * 16), Math.floor(r() * 16), [250, 190, 214], 1);
+    }
+    // Świetlisty porost: szaronzielone płaty z jaśniejszymi żyłkami.
+    mottle(T.glow_lichen, [128, 148, 136], 0.22, 320);
+    { const r = R(321); for (let i = 0; i < 20; i++) px(T.glow_lichen, Math.floor(r() * 16), Math.floor(r() * 16), [168, 188, 172], 0.9 + r() * 0.25); }
+    // pnącza jaskiniowe: wiszący pęd, wariant z owocami ma żółte jagody.
+    {
+      const drawVine = (tile: number, seed: number) => {
+        const r = R(seed);
+        for (let y = 0; y < 16; y++) {
+          const sway = Math.round(Math.sin(y * 0.55 + seed) * 1.6);
+          const x = 7 + sway;
+          px(tile, x, y, [72, 108, 46], 0.9 + r() * 0.2);
+          px(tile, x + 1, y, [92, 132, 60], 0.85 + r() * 0.2);
+          if (y % 4 === 2) px(tile, x - 1, y, [86, 124, 56], 1);
+        }
+      };
+      drawVine(T.cave_vine, 322);
+      drawVine(T.cave_vine_berries, 323);
+      const r = R(324);
+      for (const [bx, by] of [[6, 4], [9, 7], [7, 11], [10, 13]] as const) {
+        for (let dy = 0; dy < 2; dy++) for (let dx = 0; dx < 2; dx++)
+          px(T.cave_vine_berries, bx + dx, by + dy, [226, 232, 96], 0.95 + r() * 0.15);
+      }
+    }
+    // Przyciemnione szkło: ciemna tafla w jasnej ramce (blokuje światło przez
+    // `opaque: true`, a warstwa1 rysuje teksturę z alfą).
+    {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        const frame = x === 0 || y === 0 || x === 15 || y === 15;
+        px(T.tinted_glass, x, y, frame ? [128, 132, 142] : [44, 48, 58], frame ? 1 : 0.98, frame ? 235 : 175);
+      }
+    }
+    // Piorunochwyt: miedziany pręt na przezroczystym tle.
+    {
+      for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
+        if (x < 6 || x > 9) { px(T.lightning_rod, x, y, [0, 0, 0], 1, 0); continue; }
+        const f = x === 6 ? 0.82 : x === 7 ? 1.1 : x === 8 ? 1.0 : 0.78;
+        px(T.lightning_rod, x, y, [216, 127, 51], f * (0.94 + hash2(x, y, 325) * 0.1));
+      }
+    }
+    // Ametyst: kwitnący blok i jaśniejsze skupisko kryształów.
+    mottle(T.budding_amethyst, [138, 100, 198], 0.2, 326);
+    { const r = R(327); for (let i = 0; i < 12; i++) px(T.budding_amethyst, Math.floor(r() * 16), Math.floor(r() * 16), [176, 140, 230], 1); }
+    mottle(T.amethyst_cluster, [176, 138, 228], 0.24, 328);
+    { const r = R(329); for (let i = 0; i < 10; i++) px(T.amethyst_cluster, Math.floor(r() * 16), Math.floor(r() * 16), [222, 200, 246], 1); for (let i = 0; i < 6; i++) px(T.amethyst_cluster, Math.floor(r() * 16), Math.floor(r() * 16), [128, 92, 186], 1); }
+    // Blok surowej miedzi.
+    storageBlock(T.raw_copper_block, [196, 118, 78], R(330));
   }
   paintPolished(T.polished_andesite, [138, 140, 142], [116, 118, 120], [164, 166, 168], 220);
   paintPolished(T.polished_diorite, [206, 206, 210], [156, 156, 162], [234, 234, 238], 221);

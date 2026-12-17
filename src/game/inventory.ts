@@ -314,6 +314,20 @@ RECIPES.push({out:{id:B.SHULKER_BOX,count:1},inputs:[{id:B.CHEST,count:1},{id:I.
 RECIPES.push({out:{id:B.JUKEBOX,count:1},inputs:[{id:B.PLANKS,count:8},{id:I.DIAMOND,count:1}],table:true,pattern:['PPP','PDP','PPP'],key:{P:B.PLANKS,D:I.DIAMOND}});
 RECIPES.push({out:{id:I.CROSSBOW,count:1},inputs:[{id:I.STICK,count:3},{id:I.IRON,count:1},{id:I.STRING,count:2}],table:true,pattern:['SIS','T T',' S '],key:{S:I.STICK,I:I.IRON,T:I.STRING}});
 
+// 4.52.5: Jaskinie i klify (1.17–1.18) – przepisy zgodne z BP/Java
+// (wzorce pobrane z bridge-core/bridge. vanilla BP recipes).
+RECIPES.push({out:{id:B.COPPER_BLOCK,count:1},inputs:[{id:I.COPPER,count:9}],table:true,pattern:['CCC','CCC','CCC'],key:{C:I.COPPER}});
+RECIPES.push({out:{id:B.RAW_COPPER_BLOCK,count:1},inputs:[{id:I.RAW_COPPER,count:9}],table:true,pattern:['RRR','RRR','RRR'],key:{R:I.RAW_COPPER}});
+RECIPES.push({out:{id:I.RAW_COPPER,count:9},inputs:[{id:B.RAW_COPPER_BLOCK,count:1}],table:false});
+RECIPES.push({out:{id:B.TINTED_GLASS,count:2},inputs:[{id:I.AMETHYST,count:4},{id:B.GLASS,count:1}],table:true,pattern:[' A ','ABA',' A '],key:{A:I.AMETHYST,B:B.GLASS}});
+RECIPES.push({out:{id:B.LIGHTNING_ROD,count:1},inputs:[{id:I.COPPER,count:3}],table:true,pattern:['C','C','C'],key:{C:I.COPPER}});
+RECIPES.push({out:{id:B.DRIPSTONE_BLOCK,count:1},inputs:[{id:B.POINTED_DRIPSTONE,count:4}],table:true,pattern:['PP','PP'],key:{P:B.POINTED_DRIPSTONE}});
+RECIPES.push({out:{id:B.POLISHED_DEEPSLATE,count:4},inputs:[{id:B.COBBLED_DEEPSLATE,count:4}],table:true,pattern:['CC','CC'],key:{C:B.COBBLED_DEEPSLATE}});
+// Rzeźbiony łupek pochodzi z płyt (brak płyt w grze) – tylko kreacja, jak
+// schody/płyty deepslate (OUT zakresu).
+RECIPES.push({out:{id:B.MOSS_CARPET,count:3},inputs:[{id:B.MOSS_BLOCK,count:2}],table:true,pattern:['MM'],key:{M:B.MOSS_BLOCK}});
+RECIPES.push({out:{id:B.MOSS_BLOCK,count:1},inputs:[{id:I.LAPIS,count:1},{id:B.STONE,count:1}],table:true,pattern:['LS'],key:{L:I.LAPIS,S:B.STONE}});
+
 // Explicit native coal alternatives: do not substitute charcoal in invented dye/ore shortcuts.
 for (const r of RECIPES.filter(r => r.out.id === B.TORCH || r.out.id === B.CAMPFIRE)) {
   RECIPES.push({ ...r, inputs: r.inputs.map(s => ({...s, id: s.id === I.COAL ? I.CHARCOAL : s.id})),
