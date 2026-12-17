@@ -1737,6 +1737,28 @@ for (const [id, color] of [
   [I.TEMPLATE_WARD, '#4a9078'], [I.TEMPLATE_WILD, '#7aa05a'],
 ] as const) ART[id] = [shardPal(color), TEMPLATE_ROWS];
 ART[I.BRUSH] = [{ W: '#f4f4f0', C: '#c87f45', D: '#8a4f28', S: '#b5834a' }, BRUSH_ROWS];
+// 4.52.8: torba (1.20.5) – skórzany worek ze sznurkiem.
+ART[I.BUNDLE] = [
+  { W: '#e8e4dc', b: '#7a4e2c', c: '#96684a' },
+  [
+    '................',
+    '................',
+    '......WW.WW.....',
+    '.......WW.......',
+    '....bbbbbbbb....',
+    '...bbccccccbb...',
+    '..bbccccccccbb..',
+    '..bbccccccccbb..',
+    '..bbccccccccbb..',
+    '..bbbbbbbbbbbb..',
+    '..bbbbbbbbbbbb..',
+    '..bbbbbbbbbbbb..',
+    '...bbbbbbbbbb...',
+    '....bbbbbbbb....',
+    '.....bbbbbb.....',
+    '................',
+  ],
+];
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */
 function potionArt(liquid: string, light: string, dark: string): [Record<string, string>, string[]] {

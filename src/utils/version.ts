@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.7';
-export const GAME_RELEASE_NAME = 'Ślady i opowieści';
+export const GAME_VERSION = '4.52.8';
+export const GAME_RELEASE_NAME = 'Paczki odwagi';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.8: Paczki odwagi',
+    text: 'Aktualizacja1.20.5–1.20.6 „Bundles of Bravery": jest nowa torba – mieści8 różnych stosów do64 sztuk łącznie, zrobisz ją z sznurka i skóry, a otwierasz PPM trzymając ją w ręce. Klikasz slot torby, żeby wyciągnąć zawartość, i klikasz przedmiot w ekwipunku, żeby go włożyć; torby nie da się schować do torby, a pełna torba nie przyjmie więcej. Torby z zawartością nie scalą się z pustymi (jak i trimy zbroi – każdy trim to osobny stos). Receptury z wieloma sztukami tego samego składnika też już działają. Świadomie bez: automatycznego wypełniania torby przy podnoszeniu przedmiotów, otwierania torby z ekwipunku i pełnego systemu komponentów1.20.5.',
+  },
   {
     title: '4.52.7: Ślady i opowieści',
     text: 'Aktualizacja1.20 „Trails & Tales": rusza archeologia – w posadzkach świątyń pustynnych i morskich ruin leży podejrzany piasek i żwir, a nowa szczotka (pierze + miedź + patyk) odsłania z nich skorupy naczyń (8 wzorów) i drobiazgi. Ozdobny garnek zrobisz z4 cegieł. Pojawił się też wielbłąd (1.20): rodzi się na piasku pustyni, ma50 HP, da się go osiodłać i dosiąść jak konia. Dla zbroi są trzy typy: jedenastu szablonów trimów (znajdziesz je w skrzyniach świątyń, kopalni, portali, ruin i Starożytnych miast) + pancerz + materiał (miedź, żelazo, złoto, szmaragd, diament, netheryt) na stole kowalskim – trim widać jako kolorowy pas na ikonie. Sadzonki wiśni rosną w wiśniowe drzewa z różowymi liśćmi. Świadomie bez: biomu wiśniowego, snifera, wiszących tabliczek i wzoru trimów na modelu gracza.',

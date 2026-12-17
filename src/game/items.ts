@@ -140,6 +140,8 @@ export const I = {
   TEMPLATE_COAST: 697, TEMPLATE_DUNE: 698, TEMPLATE_EYE: 699, TEMPLATE_SENTRY: 700,
   TEMPLATE_SILENCE: 701, TEMPLATE_SNOUT: 702, TEMPLATE_SPIRE: 703, TEMPLATE_TIDE: 704,
   TEMPLATE_VEX: 705, TEMPLATE_WARD: 706, TEMPLATE_WILD: 707,
+  // 4.52.8: paczki odwagi (1.20.5–1.20.6) – torba.
+  BUNDLE: 708,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident' | 'brush';
@@ -272,6 +274,7 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.GLOW_INK_SAC, name: 'Świetlista torebka atramentu', keys: ['swietlista_torebka_atramentu', 'swietlista torebka atramentu', 'glow_ink_sac'], kind: 'material', color: '#3fa8b8' },
   // 4.52.7: Ślady i opowieści (1.20).
   { id: I.BRUSH, name: 'Szczotka', keys: ['szczotka', 'brush'], kind: 'tool', tool: 'brush', durability: 64, color: '#b0703c' },
+  { id: I.BUNDLE, name: 'Torba', keys: ['torba', 'bundle'], kind: 'material', stack: 1, color: '#8a5a34' },
   { id: I.SHARD_BLADE, name: 'Skorupa: Ostrze', keys: ['skorupa_ostrze', 'shard_blade'], kind: 'material', color: '#9a6a4f' },
   { id: I.SHARD_ARCHER, name: 'Skorupa: Łucznik', keys: ['skorupa_lucznik', 'shard_archer'], kind: 'material', color: '#a87452' },
   { id: I.SHARD_PRIZE, name: 'Skorupa: Nagroda', keys: ['skorupa_nagroda', 'shard_prize'], kind: 'material', color: '#b07a55' },

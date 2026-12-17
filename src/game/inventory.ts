@@ -19,6 +19,8 @@ export interface Stack {
   charged?: boolean;
   /** 4.52.7: trim zbroi (1.20) – szablon (t) + materiał (m). */
   trim?: { t: number; m: number };
+  /** 4.52.8: zawartość torby (1.20.5) – do8 slotów, max64 jednostek. */
+  bundle?: (Stack | null)[];
 }
 
 /** True when two stacks can merge (same id, metadata-compatible, identical custom names). */
@@ -29,10 +31,58 @@ export function mergeable(a: Stack, b: Stack): boolean {
     !a.ench && !b.ench &&
     !a.shulker && !b.shulker &&
     !a.charged && !b.charged &&
+    !a.bundle && !b.bundle &&
     (a.trim?.t ?? -1) === (b.trim?.t ?? -1) &&
     (a.trim?.m ?? -1) === (b.trim?.m ?? -1) &&
     a.name === b.name
   );
+}
+
+// 4.52.8: torby (1.20.5) – limit64 jednostek na torbę, jak w Java.
+export const BUNDLE_SLOTS = 8;
+export const BUNDLE_UNITS = 64;
+
+/** Suma sztuk we wszystkich slotach torby. */
+export function bundleUnits(bundle: (Stack | null)[] | undefined): number {
+  if (!bundle) return 0;
+  return bundle.reduce((n, s) => n + (s ? s.count : 0), 0);
+}
+
+/**
+ * Wkłada stack do torby: scala równe id, respektuje limit64 jednostek
+ * i odmawia torby w torbie (jak w Java). Zwraca resztę albo null.
+ */
+export function bundleInsert(bundle: (Stack | null)[] | undefined, incoming: Stack): Stack | null {
+  if (!bundle) return incoming;
+  if (incoming.id === I.BUNDLE) return incoming;
+  let left: Stack | null = { ...incoming };
+  for (let i = 0; i < bundle.length && left; i++) {
+    const b = bundle[i];
+    if (!b || b.id !== left.id || !mergeable(b, left)) continue;
+    const room = Math.min(
+      stackLimit(b.id) - b.count,
+      BUNDLE_UNITS - bundleUnits(bundle),
+      left.count,
+    );
+    if (room > 0) {
+      b.count += room;
+      left.count -= room;
+      if (left.count <= 0) left = null;
+    }
+  }
+  for (let i = 0; i < bundle.length && left; i++) {
+    if (bundle[i]) continue;
+    const room = Math.min(
+      stackLimit(left.id),
+      BUNDLE_UNITS - bundleUnits(bundle),
+      left.count,
+    );
+    if (room <= 0) return left;
+    bundle[i] = { ...left, count: room };
+    left.count -= room;
+    if (left.count <= 0) left = null;
+  }
+  return left;
 }
 
 export const MAX_STACK = 64;
@@ -42,6 +92,7 @@ export function copyStack(stack: Stack): Stack {
     ...stack,
     ...(stack.ench ? { ench: { ...stack.ench } } : {}),
     ...(stack.trim ? { trim: { ...stack.trim } } : {}),
+    ...(stack.bundle ? { bundle: stack.bundle.map((s) => (s ? copyStack(s) : null)) } : {}),
     ...(stack.shulker ? { shulker: stack.shulker.map((s) => (s ? copyStack(s) : null)) } : {}),
   };
 }
@@ -340,6 +391,9 @@ RECIPES.push({out:{id:B.CALIBRATED_SCULK_SENSOR,count:1},inputs:[{id:B.SCULK_SEN
 // 4.52.7: Ślady i opowieści (1.20) – szczotka (wzór jak w Java: pierze,
 // miedź, patyk) i ozdobny garnek (4 cegły w romb – kwadrat to blok ceglany).
 RECIPES.push({out:{id:I.BRUSH,count:1},inputs:[{id:I.FEATHER,count:1},{id:I.COPPER,count:1},{id:I.STICK,count:1}],table:true,pattern:['F','C','S'],key:{F:I.FEATHER,C:I.COPPER,S:I.STICK}});
+
+// 4.52.8: torba (1.20.5) – jak w Java: sznurek nad skórą.
+RECIPES.push({out:{id:I.BUNDLE,count:1},inputs:[{id:I.STRING,count:1},{id:I.LEATHER,count:1}],table:true,pattern:['X','#'],key:{X:I.STRING,'#':I.LEATHER}});
 RECIPES.push({out:{id:B.DECORATED_POT,count:1},inputs:[{id:I.BRICK_ITEM,count:4}],table:true,pattern:[' B ','B B',' B '],key:{B:I.BRICK_ITEM}});
 
 // Explicit native coal alternatives: do not substitute charcoal in invented dye/ore shortcuts.

@@ -92,7 +92,7 @@ import {
   pickHint, mineSeconds, toolHelps, attackDamage, blockDrops, smeltResult, fuelSeconds, resolveId, canHarvest,
   displayName,
 } from '../src/game/items';
-import { Inventory, RECIPES, LOG_IDS, MAX_STACK, type Stack } from '../src/game/inventory';
+import { Inventory, RECIPES, LOG_IDS, MAX_STACK, BUNDLE_SLOTS, BUNDLE_UNITS, bundleInsert, bundleUnits, type Stack } from '../src/game/inventory';
 import {
   SKINS, DEFAULT_SKIN_ID, SKIN_KEY, skinById, loadSkinId, saveSkinId, nextSkinId, fallbackSkin,
 } from '../src/game/skins';
@@ -3218,8 +3218,18 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.7', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Ślady i opowieści', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.8', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Paczki odwagi', GAME_RELEASE_NAME);
+  check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
+  // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
+  {
+    const arr: (Stack | null)[] = new Array(BUNDLE_SLOTS).fill(null);
+    bundleInsert(arr, { id: B.GRASS, count: 60 });
+    const left = bundleInsert(arr, { id: B.GRASS, count: 10 });
+    check('bundle caps at64 units', bundleUnits(arr) === 64 && left?.count === 6, `${bundleUnits(arr)}+${left?.count ?? 0}`);
+    check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
+    check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
+  }
   check('4.52.7 highlights mention the trails release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.7/.test(h.title) && /wielbłąd/i.test(h.text)));
   check('4.52.6 highlights mention the deep dark release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.6/.test(h.title) && /warden/i.test(h.text)));
   check('4.52.5 highlights mention the caves release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.5/.test(h.title) && /jaskini/i.test(h.text)));

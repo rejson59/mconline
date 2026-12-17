@@ -150,13 +150,13 @@ import {
 } from './endDimension';
 
 export type GameMode = 'survival' | 'creative';
-export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots' | 'sign' | 'stonecutter' | 'smithing';
+export type UIState = 'playing' | 'paused' | 'inventory' | 'chat' | 'dead' | 'furnace' | 'chest' | 'enchant' | 'trade' | 'journal' | 'waypoints' | 'anvil' | 'brewing' | 'plots' | 'sign' | 'stonecutter' | 'smithing' | 'bundle';
 /** Exhaustive so a new container cannot accidentally freeze the whole world. */
 const SIMULATING_UI: Record<UIState, boolean> = {
   playing: true, paused: false, inventory: true, chat: true, dead: true,
   furnace: true, chest: true, enchant: true, trade: true, journal: false,
   waypoints: false, anvil: true, brewing: true, plots: true, sign: true,
-  stonecutter: true, smithing: true,
+  stonecutter: true, smithing: true, bundle: true,
 };
 export function worldSimulationActive(ui: UIState, multiplayer = false): boolean {
   return multiplayer || SIMULATING_UI[ui];
@@ -3596,6 +3596,18 @@ export class Game {
     if (id === B.HOPPER) return 'Lej';
     if (id === B.SHULKER_BOX) return 'Shulkerowa skrzynia';
     return 'Skrzynia';
+  }
+
+  /** 4.52.8: indeks torby otwartej w UI (1.20.5); -1 = brak. */
+  bundleSlot = -1;
+
+  /** 4.52.8: torba (1.20.5) – PPM z torbą w ręce otwiera jej zawartość. */
+  openBundle() {
+    const idx = this.inventory.slots.findIndex((s) => s && s.id === I.BUNDLE);
+    if (idx < 0) return;
+    this.bundleSlot = idx;
+    Sfx.playChest(true);
+    this.setUI('bundle');
   }
 
   openChest(x: number, y: number, z: number) {
@@ -7927,6 +7939,12 @@ export class Game {
       if (t.id === B.ANVIL) { this.openAnvil(t.x, t.y, t.z); return; }
       // 2.4: statyw alchemiczny – PPM otwiera kocioł, a woda leci do fiolki.
       if (t.id === B.BREWING) { this.openBrewing(t.x, t.y, t.z); return; }
+    }
+    // 4.52.8: torba (1.20.5) – trzymanie torby i PPM otwiera jej zawartość
+    // (po interakcjach z blokami, przed mobami i przedmiotami).
+    if (this.selectedStack()?.id === I.BUNDLE) {
+      this.openBundle();
+      return;
     }
     // Mounts & pets interaction (Horse saddle/tame/mount, Cat fish taming)
     {
