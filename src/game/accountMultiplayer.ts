@@ -114,13 +114,19 @@ class AccountChannel {
   private messages: RecordData[] = [];
   private stopped = false;
   private timer?: ReturnType<typeof setTimeout>;
+  private inFlight = false;
   private subscribed = false;
   private failures = 0;
   onRevisions?: (rev: { blockRev: number; plotRev: string; dropRev: string }) => void;
   onPing?: (ms: number) => void;
   constructor(private request: (op: string, args?: unknown) => Promise<any>, private cursor: number) {}
   on(kind: string, _filter: unknown, callback: (value?: any) => void) { this.listeners.push({ kind, callback }); return this; }
-  subscribe(callback: (status: string) => void) { this.status = callback; void this.poll(); return this; }
+  subscribe(callback: (status: string) => void) {
+    this.status = callback;
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', this.onVisible);
+    void this.poll();
+    return this;
+  }
   presenceState() { return this.roster; }
   async track(value: RecordData) { this.presence = value; return 'ok'; }
   async untrack() { return 'ok'; }
@@ -132,8 +138,28 @@ class AccountChannel {
     if (this.messages.length >= 400) throw new Error('Kolejka serwera jest pełna.');
     this.messages.push({ ...packet.payload, _mid: crypto.randomUUID() }); return 'ok';
   }
-  close() { this.stopped = true; clearTimeout(this.timer); }
+  close() {
+    this.stopped = true;
+    clearTimeout(this.timer);
+    if (typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.onVisible);
+  }
+  /** A throttled background tab polls once a minute; poll immediately on wake
+   * so the lease, roster and inbox never sit stale while the game is visible. */
+  private onVisible = () => {
+    if (this.stopped || document.visibilityState !== 'visible') return;
+    clearTimeout(this.timer);
+    if (!this.inFlight) void this.poll();
+  };
   private async poll() {
+    if (this.stopped || this.inFlight) return;
+    this.inFlight = true;
+    try {
+      await this.pollOnce();
+    } finally {
+      this.inFlight = false;
+    }
+  }
+  private async pollOnce() {
     const batch = this.messages.slice(0, 40);
     const started = performance.now();
     try {

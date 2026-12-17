@@ -53,8 +53,8 @@ export class AccountWorlds {
     const result = await r.json();
     if (this.stopped) throw new Error('Konto zmieniono.');
     if (!r.ok) {
-      const error = new Error(result.code === '40001' ? 'Konflikt wersji. Świat zmieniono na innym urządzeniu.' : result.message || 'Nie można zsynchronizować świata.') as Error & { conflict?: boolean };
-      error.conflict = result.code === '40001'; throw error;
+      const error = new Error(result.code === '40001' ? 'Konflikt wersji. Świat zmieniono na innym urządzeniu.' : result.message || 'Nie można zsynchronizować świata.') as Error & { conflict?: boolean; server?: boolean };
+      error.conflict = result.code === '40001'; error.server = true; throw error;
     }
     return result;
   }
@@ -136,7 +136,8 @@ export class AccountWorlds {
         if ((error as { conflict?: boolean }).conflict) {
           const current = readSaveJournal(this.owner); current.conflicts = [...new Set([...current.conflicts, id])]; writeSaveJournal(this.owner, current);
           this.emit('conflict', 'Świat zmieniono na innym urządzeniu. Niczego nie nadpisano; zachowano kopię lokalną.');
-        } else this.emit('error', 'Brak potwierdzenia zapisu w chmurze (sieć, sesja lub limit: 8 światów, 8 MiB/świat, 32 MiB/konto). Postęp jest w kopii lokalnej. Ponów zapis.');
+        } else if ((error as { server?: boolean }).server) this.emit('error', `Zapis w chmurze odrzucony: ${(error as Error).message} Postęp jest w kopii lokalnej, ponów zapis.`);
+        else this.emit('error', 'Brak potwierdzenia zapisu w chmurze (sieć lub sesja). Postęp jest w kopii lokalnej. Ponów zapis.');
         return;
       }
     }
