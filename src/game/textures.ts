@@ -1554,6 +1554,47 @@ export function buildAtlas(): AtlasResult {
     }
   }
 
+  // 4.52.3: bambus, rusztowanie i wykuta lada (1.14)
+  {
+    // Bambus: pionowy trzpn z węzłami co4 px, dwa tony zieleni.
+    for (let y = 0; y < 16; y++) {
+      const node = y % 4 === 3;
+      for (let x = 0; x < 16; x++) {
+        const edge = x === 0 || x === 15;
+        const c: RGB = node ? [96, 132, 52] : edge ? [58, 96, 40] : [82 + ((x * 7) % 3) * 12, 148, 66];
+        px(T.bamboo_stalk, x, y, c, 0.9 + fbm(x, y, 247, 2) * 0.2);
+      }
+    }
+    // Rusztowanie: krata z tyczek – nie malujemy wszystkiego, więc kratki
+    // zostają przezroczyste (cutout jak w grze).
+    for (const tile of [T.scaffolding_side, T.scaffolding_top]) {
+      for (let y = 0; y < 16; y++) {
+        for (let x = 0; x < 16; x++) {
+          const frame = x === 0 || x === 15 || y === 0 || y === 15;
+          const bar = x === 7 || x === 8 || y === 7 || y === 8;
+          if (!frame && !bar) continue;
+          const c: RGB = frame ? [176, 158, 88] : [156, 138, 74];
+          px(tile, x, y, c, 0.92 + fbm(x, y, 249, 2) * 0.16);
+        }
+      }
+    }
+    // Wykuta lada: dębowy blat z pochylonym stojakiem na książkę i kartką.
+    paintPlanks(T.lectern_top, [104, 74, 42], [82, 58, 32], 248);
+    for (let y = 2; y < 10; y++) {
+      const inset = ((10 - y) >> 1);
+      for (let x = 2 + inset; x <= 13 - inset; x++) {
+        px(T.lectern_top, x, y, [154, 120, 70], 0.94 + fbm(x, y, 250, 2) * 0.12);
+      }
+    }
+    for (let y = 5; y <= 9; y++) for (let x = 6; x <= 9; x++) px(T.lectern_top, x, y, [232, 228, 210]);
+    // Boki lady: deski z pionowymi panelami.
+    paintPlanks(T.lectern_side, [104, 74, 42], [82, 58, 32], 248);
+    for (let y = 0; y < 16; y++) {
+      px(T.lectern_side, 3, y, [70, 50, 30]);
+      px(T.lectern_side, 12, y, [70, 50, 30]);
+    }
+  }
+
   // Moss, Calcite & Tuff
   {
     const r = R(246);

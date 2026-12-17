@@ -109,6 +109,9 @@
     "glass_pane": 452,
     "fire": 491,
     "soul_fire": 492,
+    "bamboo": 644,
+    "scaffolding": 645,
+    "lectern": 646,
     "bread": 109,
     "stick": 100,
     "coal": 101,
@@ -670,6 +673,9 @@
     "596": "smoker",
     "597": "stonecutter",
     "598": "shulker_box",
-    "599": "jukebox"
+    "599": "jukebox",
+    "644": "bamboo",
+    "645": "scaffolding",
+    "646": "lectern"
   }
 }

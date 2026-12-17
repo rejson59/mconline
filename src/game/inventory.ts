@@ -148,6 +148,10 @@ export const RECIPES: Recipe[] = [
   { out: { id: B.CHEST, count: 1 }, inputs: [{ id: B.PLANKS, count: 8 }], table: true, pattern: ['PPP', 'P P', 'PPP'], key: { P: B.PLANKS } },
   { out: { id: B.DOOR_N, count: 3 }, inputs: [{ id: B.PLANKS, count: 6 }], table: true, pattern: ['PP', 'PP', 'PP'], key: { P: B.PLANKS } },
   { out: { id: B.LADDER_N, count: 3 }, inputs: [{ id: I.STICK, count: 7 }], table: false, pattern: ['S S', 'SSS', 'S S'], key: { S: I.STICK } },
+  // 4.52.3: reszta1.14 – wykuta lada i rusztowanie (wzorce z danych vanilli:
+  // lada =4 półki + biblioteczka, rusztowanie =6 bambusów + struna →6 sztuk).
+  { out: { id: B.LECTERN, count: 1 }, inputs: [{ id: B.OAK_SLAB, count: 4 }, { id: B.BOOKSHELF, count: 1 }], table: true, pattern: ['###', ' B ', ' # '], key: { '#': B.OAK_SLAB, 'B': B.BOOKSHELF } },
+  { out: { id: B.SCAFFOLDING, count: 6 }, inputs: [{ id: B.BAMBOO, count: 6 }, { id: I.STRING, count: 1 }], table: true, pattern: ['I~I', 'I I', 'I I'], key: { I: B.BAMBOO, '~': I.STRING } },
   { out: { id: B.FENCE, count: 3 }, inputs: [{ id: B.PLANKS, count: 4 }, { id: I.STICK, count: 2 }], table: false, pattern: ['PSP', 'PSP'], key: { P: B.PLANKS, S: I.STICK } },
   { out: { id: B.TRAP, count: 2 }, inputs: [{ id: B.PLANKS, count: 6 }], table: true, pattern: ['PPP', 'PPP'], key: { P: B.PLANKS } },
   { out: { id: B.CAMPFIRE, count: 1 }, inputs: [{ id: I.STICK, count: 3 }, { id: I.COAL, count: 1 }, { id: B.LOG, count: 3 }], table: true, pattern: [' S ', 'SCS', 'LLL'], key: { S: I.STICK, C: I.COAL, L: B.LOG } },

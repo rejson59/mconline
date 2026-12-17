@@ -348,6 +348,10 @@ export const MOB_MODELS: Readonly<Record<string, MobModel>> = {
     ],
   },
   villager: { skin: 'villager0', scale: 0.9375, parts: villagerModel() },
+  // 4.52.3: wędrujący kupiec – ta sama sylwetka co mieszkaniec; skórka
+  // „wandering_trader" wróci do gry, gdy pack art dorzuci teksturę (na
+  // razie działa kolorowy fallback szaty, jak dla mieszkańca bez wariantu).
+  wandering_trader: { skin: 'wandering_trader', scale: 0.9375, parts: villagerModel() },
   golem: {
     skin: 'golem',
     parts: [

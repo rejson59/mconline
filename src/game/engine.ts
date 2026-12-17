@@ -53,7 +53,7 @@ import {
 } from './brewing';
 import { getAtlas, tileUV, tileUVInset, tileUVRect, AVG_COLOR, ATLAS_ROWS, ATLAS_TILES } from './textures';
 import { autoJumpAhead, stepBody, aabbIntersectsBlock, slimeBounce, type Body } from './physics';
-import { fallPath, isFallBreaker, isCrushable, isFallingBlock, isPassableForFall } from './gravity';
+import { fallPath, isFallBreaker, isCrushable, isFallingBlock, isPassableForFall, scaffoldingSupported } from './gravity';
 import { findUnsupportedNeighbors } from './support';
 import { isFarmland, isHydrated, updateFarmland } from './farmland';
 import { FrameGovernor, drawDistanceChunks, drDropFps, drRaiseFps, entityTickInterval, lodRange, lodStepFor, profileResScale, sortChunkOffsets, type PerfProfile } from './perf';
@@ -411,6 +411,7 @@ export const MOB_NAMES: Record<MobType, string> = {
   spider: 'Pająk',
   skeleton: 'Szkielet',
   villager: 'Mieszkaniec',
+  wandering_trader: 'Wędrujący kupiec',
   golem: 'Żelazny golem',
   enderman: 'Enderman',
   slime: 'Slime',
@@ -1120,6 +1121,8 @@ export class Game {
     alive: Mob[];
     timer: number;
   } | null = null;
+  /** 4.52.3: zegar wędrującego kupca – jeden gość co10–20 min real. */
+  private traderTimer = 300;
   private gliding = false;
   private glideSpaceWasDown = false;
   private thrownProjectiles: ThrownProjectile[] = [];
@@ -2772,7 +2775,7 @@ export class Game {
       this.touchAim = prev;
       return;
     }
-    if (mob && dist < blockDist && mob.type === 'villager' && !mob.dead) {
+    if (mob && dist < blockDist && (mob.type === 'villager' || mob.type === 'wandering_trader') && !mob.dead) {
       this.openTrade(mob);
     } else if (mob && dist < blockDist && mob.type === 'wolf' && !mob.tamed && !mob.dead && held?.id === I.BONE) {
       this.placeCooldown = 0;
@@ -3312,7 +3315,7 @@ export class Game {
   // ---------- Handel z mieszkańcami (1.6) ----------
 
   openTrade(mob: Mob) {
-    if (mob.type !== 'villager' || mob.dead) return;
+    if ((mob.type !== 'villager' && mob.type !== 'wandering_trader') || mob.dead) return;
     if (!mob.trade) mob.trade = createVillagerState(mob.profession, this.nowSeconds());
     this.tradeMob = mob;
     this.setUI('trade');
@@ -4367,7 +4370,7 @@ export class Game {
 
   /** Mobs drop XP worth their type: hostiles 3–7, passives 1–3, wolves 2–5. */
   private mobXp(m: Mob, x: number, y: number, z: number) {
-    if (m.type === 'villager') return; // wieśniak nie daje doświadczenia
+    if (m.type === 'villager' || m.type === 'wandering_trader') return; // wieśniak i kupiec nie dają doświadczenia
     const total = m.type === 'golem'
       ? 5 + Math.floor(Math.random() * 4)
       : m.type === 'wolf'
@@ -5512,6 +5515,7 @@ export class Game {
           villager: 'villager', mieszkaniec: 'villager', wieśniak: 'villager', wiesniak: 'villager',
           golem: 'golem', zelazny_golem: 'golem', 'żelazny_golem': 'golem',
           enderman: 'enderman', endermen: 'enderman', enderman_pl: 'enderman',
+          wandering_trader: 'wandering_trader', kupiec: 'wandering_trader', wędrujący: 'wandering_trader', wandering: 'wandering_trader',
           slime: 'slime', szlam: 'slime',
           ghast: 'ghast',
           horse: 'horse', kon: 'horse', koń: 'horse',
@@ -5525,7 +5529,7 @@ export class Game {
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, golem, enderman, slime, ghast, blaze, wither_skeleton');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, cat, squid, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, golem, enderman, slime, ghast, blaze, wither_skeleton');
           break;
         }
         const d = this.lookDir();
@@ -6416,6 +6420,34 @@ export class Game {
         captain = true;
       }
     }
+  }
+
+  /**
+   * 4.52.3: wędrujący kupiec (1.14) – rzadki gość przy graczu. Spawn co
+   * 10–20 min real (jak udokumentowane przybliżenie „70 dni gry"), znika
+   * po dwóch dniach gry. Poza netherem/endem i sieciowym miastem.
+   */
+  private updateTrader(dt: number) {
+    if (this.isInNether || this.isInEnd || this.net?.city) return;
+    for (const m of this.mobs) {
+      if (m.type === 'wandering_trader' && !m.dead && this.day >= m.despawnDay) {
+        m.dead = true;
+        m.looted = true; // bez łupów i bez komunikatu – po prostu odchodzi
+      }
+    }
+    this.traderTimer -= dt;
+    if (this.traderTimer > 0) return;
+    this.traderTimer = 600 + Math.random() * 600; // jedna próba co10–20 min real
+    if (this.mobs.some((m) => m.type === 'wandering_trader' && !m.dead)) return;
+    const pt = ringPoint(this.body.pos.x, this.body.pos.z, 32, 48);
+    if (!this.world.hasChunk(Math.floor(pt.x / CS), Math.floor(pt.z / CS))) return;
+    const info = this.world.surface(Math.floor(pt.x), Math.floor(pt.z));
+    if (info.h < SEA) return; // wyłącznie ląd
+    // Zawód (a więc szata i handel) losowany jak dla mieszkańca – kupiec
+    // wypada na indeks swojego wpisu w PROFESSIONS.
+    const idx = PROFESSIONS.findIndex((p) => p.id === 'kupiec');
+    const m = this.spawnMob('wandering_trader', pt.x + 0.5, info.h + 1, pt.z + 0.5, (idx + 0.5) / PROFESSIONS.length);
+    if (m) m.despawnDay = this.day + 2;
   }
 
   private useFireworkRocket() {
@@ -7819,9 +7851,9 @@ export class Game {
     const inPlace = t && ((isFire(t.id) && (held?.id === I.WATER_BUCKET || held?.id === I.LAVA_BUCKET)) || (held?.id === I.FLINT_STEEL && (t.id === B.TNT || t.id === B.CAMPFIRE || t.id === B.CAMPFIRE_OFF)) || (ITEMS[held?.id ?? 0]?.tool === 'shovel' && t.id === B.CAMPFIRE));
     if (t && (!this.canModify(t.x, t.z) || (!inPlace && !this.canModify(t.x + t.nx, t.z + t.nz)))) { this.message('Ten teren jest chroniony działką.'); return; }
     const sneaking = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    // Mieszkaniec ma pierwszeństwo – PPM otwiera okno handlu.
+    // Mieszkaniec albo wędrujący kupiec – PPM otwiera okno handlu.
     const vt = this.findMobTarget(4.5);
-    if (vt.mob && vt.mob.type === 'villager' && !vt.mob.dead) {
+    if (vt.mob && (vt.mob.type === 'villager' || vt.mob.type === 'wandering_trader') && !vt.mob.dead) {
       this.openTrade(vt.mob);
       return;
     }
@@ -8170,6 +8202,13 @@ export class Game {
         this.message('Trzcyna chce wody w pobliżu.');
         return;
       }
+    } else if (id === B.BAMBOO) {
+      // 4.52.3: bambus (1.14) – rośnie na trawie, ziemi, piasku i mchu
+      // BEZ wymogu wody (inaczej niż trzcina).
+      if (below !== B.GRASS && below !== B.DIRT && below !== B.SAND && below !== B.MOSS_BLOCK && below !== B.BAMBOO) {
+        this.message('Bambus rośnie na trawie, ziemi, piasku lub mchu.');
+        return;
+      }
     } else if (id === B.LILY_PAD) {
       // 2.21: lilia rośnie tylko na tafli wody, jak w wanilii.
       if (!isWater(below) && below !== B.ICE) { this.message('Lilię kładzie się na wodzie.'); return; }
@@ -8249,7 +8288,7 @@ export class Game {
     this.fallGravity(px, py, pz);
     // redstone update
     this.onBlockChanged(px, py, pz);
-    if (finalId === B.SAPLING || finalId === B.BIRCH_SAPLING || finalId === B.SUGARCANE || (finalId >= B.CROP0 && finalId <= B.CROP2)) this.growables.set(`${px},${py},${pz}`, performance.now());
+    if (finalId === B.SAPLING || finalId === B.BIRCH_SAPLING || finalId === B.SUGARCANE || finalId === B.BAMBOO || (finalId >= B.CROP0 && finalId <= B.CROP2)) this.growables.set(`${px},${py},${pz}`, performance.now());
     if (finalId === B.TORCH || finalId === B.REDSTONE_TORCH) this.unlock('torch');
     if (finalId === B.NETHER_BRICKS || finalId === B.QUARTZ_BLOCK) this.unlock('nether');
     Sfx.playPlace(BLOCKS[finalId].sound, px + 0.5, py + 0.5, pz + 0.5);
@@ -8371,10 +8410,67 @@ export class Game {
    * tumbling blocks; further away it is resolved instantly (nobody can see it).
    */
   fallGravity(x: number, y: number, z: number) {
-    if (!isFallingBlock(this.world.getBlock(x, y, z))) return;
+    const fid = this.world.getBlock(x, y, z);
+    // 4.52.3: rusztowanie bez podparcia spada całą połączoną siecią (1.14).
+    if (fid === B.SCAFFOLDING) {
+      if (!scaffoldingSupported(this.world, x, y, z)) this.fallScaffolding(x, y, z);
+      return;
+    }
+    if (!isFallingBlock(fid)) return;
     const dx = x + 0.5 - this.body.pos.x, dz = z + 0.5 - this.body.pos.z;
     const near = Math.hypot(dx, dz) < 40 && Math.abs(y - this.body.pos.y) < 22;
     this.fallColumn(x, y, z, near);
+  }
+
+  /**
+   * 4.52.3: cała niepodparta sieć rusztowania osiada jak sypki blok (1.14).
+   * Komórki spadają kolumnami od dołu, żeby wieża nie układała się w powietrzu.
+   */
+  private fallScaffolding(x: number, y: number, z: number) {
+    // Zbiór połączonej sieci (BFS po6 kierunkach od punktu wyjścia).
+    const cells: [number, number, number][] = [];
+    const seen = new Set<string>([`${x},${y},${z}`]);
+    const stack: [number, number, number][] = [[x, y, z]];
+    while (stack.length) {
+      const [cx, cy, cz] = stack.pop()!;
+      cells.push([cx, cy, cz]);
+      for (const [dx, dy, dz] of [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, 1, 0], [0, -1, 0]]) {
+        const nx = cx + dx;
+        const ny = cy + dy;
+        const nz = cz + dz;
+        const k = `${nx},${ny},${nz}`;
+        if (this.world.getBlock(nx, ny, nz) === B.SCAFFOLDING && !seen.has(k)) {
+          seen.add(k);
+          stack.push([nx, ny, nz]);
+        }
+      }
+    }
+    const bad = cells.filter(([cx, cy, cz]) => !scaffoldingSupported(this.world, cx, cy, cz));
+    if (!bad.length) return;
+    const near = Math.hypot(x + 0.5 - this.body.pos.x, z + 0.5 - this.body.pos.z) < 40
+      && Math.abs(y - this.body.pos.y) < 22;
+    // Kolumnami (x,z), od najniższej komórki – jak filar piasku.
+    const cols = new Map<string, [number, number, number][]>();
+    for (const c of bad) {
+      const k = `${c[0]},${c[2]}`;
+      const list = cols.get(k) ?? [];
+      list.push(c);
+      cols.set(k, list);
+    }
+    for (const list of cols.values()) {
+      list.sort((a, b) => a[1] - b[1]);
+      const [bx, , bz] = list[0];
+      const path = fallPath(this.world, bx, list[0][1], bz);
+      for (let i = 0; i < list.length; i++) {
+        const [cx, cy, cz] = list[i];
+        this.world.setBlock(cx, cy, cz, B.AIR);
+        let target = path.to + i;
+        // Nie wsadzamy rusztowania w twardy blok nad miejscem lądowania.
+        while (target < 319 && !isPassableForFall(this.world.getBlock(cx, target, cz))) target++;
+        if (near && this.falling.length < 64) this.spawnFalling(cx, cy, cz, B.SCAFFOLDING, target);
+        else this.world.setBlock(cx, target, cz, B.SCAFFOLDING);
+      }
+    }
   }
 
   private updateFalling(dt: number) {
@@ -8609,6 +8705,9 @@ export class Game {
       this.breakBlock(nx, ny, nz, silent);
     }
     this.fallGravity(x, y + 1, z);
+    // 4.52.3: rusztowanie trzyma się też ścian z boku – po zbiciu bloku
+    // sprawdzamy4 sąsiadów poziomo (spadanie piaska dalej działa po staremu).
+    for (const [nx, nz] of [[x + 1, z], [x - 1, z], [x, z + 1], [x, z - 1]]) this.fallGravity(nx, y, nz);
     return true;
   }
 
@@ -8962,6 +9061,7 @@ export class Game {
       this.updateBrewings(dt);
       this.updateEffects(dt);
       this.updateRaids(dt);
+      this.updateTrader(dt);
       this.updateFishing(dt);
       this.updateRedstone(dt);
       this.updateEndAndEyes(dt);
@@ -10799,6 +10899,8 @@ export class Game {
       if (m.captain) this.spawnDrop(I.OMINOUS_BANNER, 1, x, y, z);
     } else if (m.type === 'ravager') {
       // Ravager poza XP nic nie zostawia (jak w Java).
+    } else if (m.type === 'wandering_trader') {
+      this.message('Wędrujący kupiec nic nie zostawia – znika tak szybko, jak się pojawił.');
     } else if (m.type === 'villager') {
       this.message('Mieszkańcy nie zostawiają po sobie niczego. Golem zapamięta ten cios.');
     }
@@ -11040,7 +11142,7 @@ export class Game {
         updateFarmland(this.world, ox + lx, ly, oz + lz);
         continue;
       }
-      if (id !== B.SAPLING && id !== B.BIRCH_SAPLING && id !== B.SUGARCANE && id !== B.CACTUS && (id < B.CROP0 || id > B.CROP2)) continue;
+      if (id !== B.SAPLING && id !== B.BIRCH_SAPLING && id !== B.SUGARCANE && id !== B.CACTUS && id !== B.BAMBOO && (id < B.CROP0 || id > B.CROP2)) continue;
       const y = (i / (CS * CS)) | 0;
       const rem = i % (CS * CS);
       const z = (rem / CS) | 0;
@@ -11087,6 +11189,21 @@ export class Game {
         for (let k = 0; k <= 6 && this.world.getBlock(ox + x, base + k, oz + z) === B.SUGARCANE; k++) height++;
         if (height >= 3) continue;
         this.world.setBlock(ox + x, y + 1, oz + z, B.SUGARCANE);
+        this.growables.set(`${ox + x},${y + 1},${oz + z}`, performance.now());
+        Sfx.playPlace('grass');
+      } else if (id === B.BAMBOO) {
+        // 4.52.3: bambus rośnie szybko i wysoko – do16 segmentów, bez wody.
+        if (elapsed < 5 + ((x * 7 + z) % 6)) continue;
+        this.growables.delete(key);
+        if (this.world.getBlock(ox + x, y + 1, oz + z) !== B.AIR) continue;
+        let base = y;
+        for (let k = 1; k <= 16 && this.world.getBlock(ox + x, base - 1, oz + z) === B.BAMBOO; k++) base--;
+        const ground = this.world.getBlock(ox + x, base - 1, oz + z);
+        if (ground !== B.GRASS && ground !== B.DIRT && ground !== B.SAND && ground !== B.MOSS_BLOCK) continue;
+        let height = 0;
+        for (let k = 0; k <= 16 && this.world.getBlock(ox + x, base + k, oz + z) === B.BAMBOO; k++) height++;
+        if (height >= 16) continue;
+        this.world.setBlock(ox + x, y + 1, oz + z, B.BAMBOO);
         this.growables.set(`${ox + x},${y + 1},${oz + z}`, performance.now());
         Sfx.playPlace('grass');
       } else if (elapsed > (this.cropWatered(ox + x, y, oz + z) ? 9 : 18)) {

@@ -38,7 +38,7 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader';
 
 export function isHostileMob(type: MobType): boolean {
   return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager';
@@ -121,6 +121,8 @@ export class Mob {
   hurtTime = 0;
   dead = false;
   deathTime = 0;
+  /** 4.52.3: dzień gry, w którym wędrujący kupiec znika (jak w Java). */
+  despawnDay = Infinity;
   aiTimer = 0;
   walking = false;
   walkPhase = 0;
@@ -271,7 +273,7 @@ export class Mob {
       pig: [0.9, 0.9], cow: [0.9, 1.4], sheep: [0.9, 1.3], chicken: [0.4, 0.7],
       wolf: [0.6, 0.85], villager: [0.6, 1.95], zombie: [0.6, 1.95],
       skeleton: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
-      pillager: [0.6, 1.95], ravager: [1.9, 1.9],
+      pillager: [0.6, 1.95], ravager: [1.9, 1.9], wandering_trader: [0.6, 1.95],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
@@ -297,9 +299,12 @@ export class Mob {
                                     : type === 'blaze' || type === 'wither_skeleton' ? 20
                                       : type === 'pillager' ? 24
                                         : type === 'ravager' ? 100
+                                          : type === 'wandering_trader' ? 20
                                           : type === 'squid' ? 10 : 10;
-    this.profession = type === 'villager' ? professionFor(profession) : 0;
-    if (type === 'villager') this.trade = createVillagerState(this.profession, 0);
+    // 4.52.3: wędrujący kupiec dziedziczy handel mieszkańca (zawód = jego własny).
+    const isTrader = type === 'wandering_trader';
+    this.profession = type === 'villager' || isTrader ? professionFor(profession) : 0;
+    if (type === 'villager' || isTrader) this.trade = createVillagerState(this.profession, 0);
     this.build();
     if (type === 'skeleton') this.installBow();
     if (type === 'pillager') this.installCrossbow();
@@ -759,8 +764,9 @@ export class Mob {
       this.addLeg(0.16, legH, 0.32, 0.16, legH, 0.16, furDk, this.legs);
       this.addLeg(-0.16, legH, -0.32, 0.16, legH, 0.16, fur, this.legs);
       this.addLeg(0.16, legH, -0.32, 0.16, legH, 0.16, fur, this.legs);
-    } else if (this.type === 'villager') {
-      // Mieszkaniec: długa szata w kolorze zawodu, duży nos, złożone ręce.
+    } else if (this.type === 'villager' || this.type === 'wandering_trader') {
+      // Mieszkaniec albo wędrujący kupiec: długa szata w kolorze zawodu, duży nos,
+      // złożone ręce (kupiec dostaje szatę swojego „zawodu kupca").
       const robe = parseInt(PROFESSIONS[this.profession]?.color.slice(1) ?? '4f8a3a', 16);
       const skin = 0xa8785a;
       const skinDk = 0x8a5f45;
@@ -1271,7 +1277,7 @@ export class Mob {
       this.aiTimer = 3;
       this.walking = true;
       this.yaw = Math.atan2(dx, dz);
-      if (this.type === 'villager') {
+      if (this.type === 'villager' || this.type === 'wandering_trader') {
         this.panic = 4;
         // 2.27: mieszkaniec ucieka w jednym kierunku (z dala od napastnika),
         // a nie losowo co klatkę – to właśnie trzęsło modelem.
@@ -1652,7 +1658,7 @@ export class Mob {
       this.updateTamed(dt, world, player, allies, onBite);
       return;
     }
-    if (this.type === 'villager') {
+    if (this.type === 'villager' || this.type === 'wandering_trader') {
       this.updateVillager(dt, world, player, allies);
       return;
     }
@@ -2023,7 +2029,7 @@ export class Mob {
     const hy = Math.floor(b.pos.y);
     const front = world.peekBlock(fx, hy, fz);
     // Wanilia: mieszkaniec i żelazny golem nie skaczą – omijają przeszkodę.
-    const canHop = this.type !== 'villager' && this.type !== 'golem';
+    const canHop = this.type !== 'villager' && this.type !== 'wandering_trader' && this.type !== 'golem';
     // A climbing spider keeps its heading: it must not turn away mid-wall.
     if (!inWater && (b.hitWall || wasWall) && b.onGround && this.walking && !(this.type === 'spider' && this.climbing)) {
       if (!canHop) {

@@ -11,7 +11,7 @@
 4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.3**
    (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.3/`).
 
-## Uczciwa mapa (stan na 4.52.1)
+## Uczciwa mapa (stan na 4.52.3)
 
 | Warstwa | Poziom | Dowód |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ etykiety, dopóki treść jej nie dogoni.
 | # | Aktualizacja Minecrafta | Status gry |
 | --- | --- | --- |
 | 1 | **1.13 – Ocean** (łódki, delfiny, kałamarnice, Lojalność, morskie ruiny) | ✅ **4.52.1** (biom `Ocean` i kałamarnice już były — dołożone braki) |
-| 2 | **1.14 – Najeźdźcy** (pillager, patrol, Zły Omen, oblężenia wioski, chorągiewki, ravager, Bohater Wioski) | ✅ **4.52.2** (pozostałe bloki 1.14: wykuta lada, bambus, rusztowanie → osobny patch 4.52.3) |
+| 2 | **1.14 – Najeźdźcy** (pillager, patrol, Zły Omen, oblężenia wioski, chorągiewki, ravager, Bohater Wioski) | ✅ **4.52.2 + 4.52.3** (wykuta lada, bambus, rusztowanie, wędrujący kupiec) |
 | 3 | **1.16 – Netheryt i Pigliny** (bastiony, pigliny, hogliny, zombifikacja) | ⬜ częściowo: netherite jest |
 | 4 | **1.17–1.18 – Jaskinie i klify** (dripstone, lush caves, ametyst, nowe warstwy świata) | ⬜ częściowo: ametyst jest |
 | 5 | **1.19 – Deep Dark** (warden, sculk, Ancient City) | ⬜ |
