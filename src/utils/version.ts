@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.3';
-export const GAME_RELEASE_NAME = 'Bambus i kupiec';
+export const GAME_VERSION = '4.52.4';
+export const GAME_RELEASE_NAME = 'Pigliny i bastiony';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.4: Pigliny i bastiony',
+    text: 'Nether żyje: pigliny handlują sztabkami złota (za szmaragdy kupisz u kupca, u piglina barterujesz złotem – sadzonki, lazuryt, perły, brodawki), atakują bez złotego pancerza, a po pięciu minutach w Overworldie zmieniają się w zombifikowanych piglinów. Zombifikowani są nieumarli i nie czują ognia – po jednym trafieniu całe stado wpada w gniew. Hogliny atakują w Netherze i padają z wieprzowiny ze skóry. Na siatce chunków wyrastają bastiony z czernitu z pozłacanymi akcentami i dwiema skrzyniami skarbów (własny łup Netheru – złoto, bryłki, rzadko diament lub odłamek netherytu). Do tego ruda złota Netheru (bryłki zamiast sztabki) i pozłacany czernit. Receptury i łupy oparte na danych gry, tabela barteru i układ bastionu to przybliżenie.',
+  },
   {
     title: '4.52.3: Bambus i kupiec',
     text: 'Reszta aktualizacji1.14: bambus rośnie na trawie, ziemi, piasku i mchu bez wody (do16 segmentów), z niego robi się rusztowanie – wspina się je jak drabina, stoi się na jego blacie, a niepodparta cała sieć spada jak sypki blok. Wykuta lada powstaje z4 półek i biblioteczki (jak w grze). Wędrujący kupiec pojawia się rzadko przy graczu (co10–20 minut), sprzedaje za szmaragdy sadzonki, kwiaty, trzcinę, kaktusy, lilię, bambus i kule szlamu, a po dwóch dniach gry znika – zabici nic nie zostawiają. Receptury sprawdzone z danych vanilli (6 bambusów + struna =6 rusztowań).',

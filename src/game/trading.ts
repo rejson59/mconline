@@ -229,3 +229,42 @@ export function villagerProgress(state: VillagerState): number {
   const hi = VILLAGER_LEVEL_XP[level];
   return Math.max(0, Math.min(1, (state.xp - lo) / (hi - lo)));
 }
+
+/** 4.52.4: pojedynczy towar z barteru piglina (1.16). */
+export interface BarterDrop {
+  id: number;
+  count: number;
+  weight: number;
+}
+
+/**
+ * Przybliżona tabela barteru (1.16): piglin przyjmuje sztabkę złota
+ * i rzuca losowy towar. Tylko przedmioty, które istnieją w grze.
+ */
+export const BARTER: BarterDrop[] = [
+  { id: I.LAPIS, count: 3, weight: 8 },
+  { id: I.STRING, count: 2, weight: 8 },
+  { id: I.GLOWSTONE_DUST, count: 4, weight: 8 },
+  { id: I.QUARTZ, count: 4, weight: 6 },
+  { id: I.NETHER_WART, count: 2, weight: 5 },
+  { id: I.ENDER_PEARL, count: 2, weight: 5 },
+  { id: I.LEATHER, count: 3, weight: 6 },
+  { id: I.ARROW, count: 6, weight: 6 },
+  { id: I.BONE, count: 3, weight: 5 },
+  { id: I.NETHER_BRICK_ITEM, count: 4, weight: 5 },
+  { id: I.GOLD_NUGGET, count: 4, weight: 5 },
+  { id: B.OBSIDIAN, count: 1, weight: 4 },
+  { id: B.GRAVEL, count: 6, weight: 5 },
+  { id: B.SOUL_SAND, count: 2, weight: 4 },
+];
+
+/** Losowy towar barteru (ważona tabela). */
+export function rollBarter(rand: () => number = Math.random): BarterDrop {
+  const total = BARTER.reduce((sum, b) => sum + b.weight, 0);
+  let roll = rand() * total;
+  for (const b of BARTER) {
+    roll -= b.weight;
+    if (roll < 0) return b;
+  }
+  return BARTER[BARTER.length - 1];
+}

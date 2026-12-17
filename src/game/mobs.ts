@@ -38,18 +38,18 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader';
+export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin';
 
 export function isHostileMob(type: MobType): boolean {
-  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager';
+  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager' || type === 'piglin' || type === 'hoglin' || type === 'zombified_piglin';
 }
 
-/** 4.52: Blaze nie czuje ognia – ani podpalenia, ani płomiennej kuli. */
-export const FIRE_IMMUNE: ReadonlySet<MobType> = new Set<MobType>(['blaze']);
+/** 4.52: Blaze nie czuje ognia – ani podpalenia, ani płomiennej kuli. 4.52.4: zombifikowany piglin też. */
+export const FIRE_IMMUNE: ReadonlySet<MobType> = new Set<MobType>(['blaze', 'zombified_piglin']);
 
 /** Nieumarli – cel Zaklęcia Kara (4.52). */
 export function isUndeadMob(type: MobType): boolean {
-  return type === 'zombie' || type === 'skeleton' || type === 'wither_skeleton';
+  return type === 'zombie' || type === 'skeleton' || type === 'wither_skeleton' || type === 'zombified_piglin';
 }
 
 /** Stawonogi – cel Klątwy stawonogów (4.52). */
@@ -123,6 +123,14 @@ export class Mob {
   deathTime = 0;
   /** 4.52.3: dzień gry, w którym wędrujący kupiec znika (jak w Java). */
   despawnDay = Infinity;
+  /** 4.52.4: sekundy spędzone w Overworldie – po300 piglin się zombifikuje (1.16). */
+  overworldTime = 0;
+  /** 4.52.4: sekundy gniewu stadnego zombifikowanego piglina (1.16). */
+  anger = 0;
+  /** 4.52.4: czy już obudził sąsiadów w tym gniewie. */
+  angerAlerted = false;
+  /** 4.52.4: gracz ma złoty pancerz – piglin neutralny i chętny do barteru. */
+  goldSafe = false;
   aiTimer = 0;
   walking = false;
   walkPhase = 0;
@@ -277,6 +285,7 @@ export class Mob {
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
       blaze: [0.6, 1.8], wither_skeleton: [0.7, 2.4],
+      piglin: [0.6, 1.95], zombified_piglin: [0.6, 1.95], hoglin: [1.4, 1.4],
     };
     const [w, h] = dims[type] ?? [0.9, 0.9];
     this.body = { pos: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), w, h, onGround: false, hitWall: false };
@@ -300,7 +309,9 @@ export class Mob {
                                       : type === 'pillager' ? 24
                                         : type === 'ravager' ? 100
                                           : type === 'wandering_trader' ? 20
-                                          : type === 'squid' ? 10 : 10;
+                                            : type === 'piglin' ? 20
+                                              : type === 'zombified_piglin' ? 20
+                                                : type === 'hoglin' ? 40 : type === 'squid' ? 10 : 10;
     // 4.52.3: wędrujący kupiec dziedziczy handel mieszkańca (zawód = jego własny).
     const isTrader = type === 'wandering_trader';
     this.profession = type === 'villager' || isTrader ? professionFor(profession) : 0;
@@ -764,18 +775,20 @@ export class Mob {
       this.addLeg(0.16, legH, 0.32, 0.16, legH, 0.16, furDk, this.legs);
       this.addLeg(-0.16, legH, -0.32, 0.16, legH, 0.16, fur, this.legs);
       this.addLeg(0.16, legH, -0.32, 0.16, legH, 0.16, fur, this.legs);
-    } else if (this.type === 'villager' || this.type === 'wandering_trader') {
-      // Mieszkaniec albo wędrujący kupiec: długa szata w kolorze zawodu, duży nos,
-      // złożone ręce (kupiec dostaje szatę swojego „zawodu kupca").
-      const robe = parseInt(PROFESSIONS[this.profession]?.color.slice(1) ?? '4f8a3a', 16);
-      const skin = 0xa8785a;
-      const skinDk = 0x8a5f45;
+    } else if (this.type === 'villager' || this.type === 'wandering_trader' || this.type === 'piglin' || this.type === 'zombified_piglin') {
+      // Mieszkaniec, kupiec albo piglin (1.16): humanoid z dużym nosem;
+      // piglin ma świński ryj i kłapy, zombifikowany – wyblakłą różową skórę.
+      const pig = this.type === 'piglin';
+      const zomb = this.type === 'zombified_piglin';
+      const robe = pig ? 0x9a6a4a : zomb ? 0x8a5a62 : parseInt(PROFESSIONS[this.profession]?.color.slice(1) ?? '4f8a3a', 16);
+      const skin = pig ? 0xd8a288 : zomb ? 0xc08894 : 0xa8785a;
+      const skinDk = pig ? 0xa8705a : zomb ? 0x8a5f6a : 0x8a5f45;
       const legH = 0.45;
       const body = box(0.62, 0.92, 0.36, robe, sharedMats, 'robe');
       body.position.set(0, legH + 0.46, 0);
       g.add(body);
       this.meshes.push(body);
-      const apron = box(0.3, 0.62, 0.04, 0xf0e6d2, sharedMats);
+      const apron = box(0.3, 0.62, 0.04, pig || zomb ? robe : 0xf0e6d2, sharedMats);
       apron.position.set(0, legH + 0.42, 0.19);
       g.add(apron);
       this.meshes.push(apron);
@@ -788,6 +801,15 @@ export class Mob {
       nose.position.set(0, -0.06, 0.3);
       head.add(nose);
       this.meshes.push(nose);
+      if (pig || zomb) {
+        // Kłapy piglina (1.16) – duże, płate uszy z boku głowy.
+        const earL = box(0.1, 0.2, 0.05, skinDk, sharedMats);
+        earL.position.set(-0.3, 0.1, 0);
+        const earR = earL.clone();
+        earR.position.x = 0.3;
+        head.add(earL, earR);
+        this.meshes.push(earL, earR);
+      }
       const brow = box(0.52, 0.12, 0.52, 0x3a2a1a, sharedMats);
       brow.position.set(0, 0.24, 0);
       head.add(brow);
@@ -1183,6 +1205,43 @@ export class Mob {
       sword.rotation.x = Math.PI * 0.36;
       this.arms[1]?.add(sword);
       this.meshes.push(sword);
+    } else if (this.type === 'hoglin') {
+      // 4.52.4: Hoglin (1.16) – krępy czworobok z kłami i płaskim ryjem.
+      const fur = 0xa8684a;
+      const furDk = 0x7a4a34;
+      const light = 0xd8b48c;
+      const legH = 0.5;
+      const body = box(0.72, 0.6, 1.1, fur, sharedMats);
+      body.position.set(0, legH + 0.3, 0);
+      g.add(body);
+      this.meshes.push(body);
+      const head = new THREE.Group();
+      head.position.set(0, legH + 0.66, 0.68);
+      const hm = box(0.5, 0.46, 0.44, fur, sharedMats);
+      head.add(hm);
+      this.meshes.push(hm);
+      const snout = box(0.26, 0.2, 0.18, light, sharedMats);
+      snout.position.set(0, -0.1, 0.3);
+      head.add(snout);
+      this.meshes.push(snout);
+      const tuskL = box(0.07, 0.16, 0.07, 0xe8e4d8, sharedMats);
+      tuskL.position.set(-0.16, -0.2, 0.32);
+      const tuskR = tuskL.clone();
+      tuskR.position.x = 0.16;
+      head.add(tuskL, tuskR);
+      this.meshes.push(tuskL, tuskR);
+      const eyeL = box(0.07, 0.07, 0.02, 0x1a1210, sharedMats);
+      eyeL.position.set(-0.14, 0.08, 0.23);
+      const eyeR = eyeL.clone();
+      eyeR.position.x = 0.14;
+      head.add(eyeL, eyeR);
+      this.meshes.push(eyeL, eyeR);
+      g.add(head);
+      this.head = head;
+      this.addLeg(-0.24, legH, 0.36, 0.2, legH, 0.2, furDk, this.legs);
+      this.addLeg(0.24, legH, 0.36, 0.2, legH, 0.2, furDk, this.legs);
+      this.addLeg(-0.24, legH, -0.36, 0.2, legH, 0.2, fur, this.legs);
+      this.addLeg(0.24, legH, -0.36, 0.2, legH, 0.2, fur, this.legs);
     }
     g.traverse((o) => {
       if ((o as THREE.Mesh).isMesh) {
@@ -1272,6 +1331,13 @@ export class Mob {
       this.walking = true;
       return true;
     }
+    if (this.type === 'zombified_piglin') {
+      // 4.52.4: stadny gniew (1.16) – trafiony piglin wzywa całą okolicę
+      // (alert rozchodzi się przez update sąsiadów), zamiast uciekać.
+      this.anger = 8;
+      this.angerAlerted = false;
+      return true;
+    }
     if (this.type !== 'zombie' && !this.tamed) {
       // panic
       this.aiTimer = 3;
@@ -1286,6 +1352,15 @@ export class Mob {
       }
     }
     return true;
+  }
+
+  /** 4.52.4: piglin w Overworldie zmienia się w zombifikowanego piglina (1.16). */
+  zombify() {
+    if (this.type !== 'piglin' || this.dead) return;
+    this.type = 'zombified_piglin';
+    this.anger = 0;
+    this.goldSafe = false;
+    this.build();
   }
 
   /**
@@ -1747,10 +1822,23 @@ export class Mob {
       }
     }
 
-    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : 1.2;
+    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : this.type === 'piglin' ? 2.4 : this.type === 'hoglin' ? 2.4 : this.type === 'zombified_piglin' ? 2.15 : 1.2;
     const dx = player.x - b.pos.x, dz = player.z - b.pos.z;
     const dist = Math.hypot(dx, dz);
-    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager';
+    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || (this.type === 'zombified_piglin' && this.anger > 0);
+    if (this.type === 'zombified_piglin') {
+      // 4.52.4: stadny gniew (1.16) – rozchodzi się falą na10 bloków.
+      if (this.anger > 0) {
+        this.anger -= dt;
+        if (!this.angerAlerted) {
+          this.angerAlerted = true;
+          for (const o of allies) {
+            if (o === this || o.dead || o.type !== 'zombified_piglin') continue;
+            if (o.body.pos.distanceTo(b.pos) < 10) o.anger = Math.max(o.anger, 8);
+          }
+        }
+      } else this.angerAlerted = false;
+    }
 
     if (this.fuse > 0) {
       // Keep sensing during the fuse. A solid wall or a retreat must allow
@@ -1768,7 +1856,7 @@ export class Mob {
         this.deathTime = 0;
         this.group.scale.setScalar(1);
       }
-    } else if (hostile && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'pillager' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
+    } else if (hostile && !(this.type === 'piglin' && this.goldSafe) && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'pillager' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
       this.yaw = Math.atan2(dx, dz);
       if (this.type === 'skeleton' || this.type === 'pillager' || this.type === 'ghast' || this.type === 'blaze') {
         // ranged: keep its distance and shoot when it has a clear line
@@ -1798,9 +1886,9 @@ export class Mob {
           this.attackCooldown = 1;
           onAttack(3, this);
         }
-        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton' || this.type === 'ravager') && dist < (this.type === 'ravager' ? 2.6 : 1.8) && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
+        if ((this.type === 'zombie' || this.type === 'enderman' || this.type === 'slime' || this.type === 'wither_skeleton' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || this.type === 'zombified_piglin') && dist < (this.type === 'ravager' ? 2.6 : 1.8) && Math.abs(player.y - b.pos.y) < 2.4 && this.attackCooldown <= 0) {
           this.attackCooldown = this.type === 'ravager' ? 1.6 : this.type === 'enderman' ? 0.8 : 1;
-          onAttack(this.type === 'ravager' ? 12 : this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : 3, this);
+          onAttack(this.type === 'ravager' ? 12 : this.type === 'enderman' ? 6 : this.type === 'wither_skeleton' ? 5 : this.type === 'slime' ? 2 : this.type === 'hoglin' ? 4 : 3, this);
           if (this.type === 'enderman' && Math.random() < 0.3) {
             // Reject an obstructed/unloaded destination, not the collision world.
             const before = b.pos.clone();

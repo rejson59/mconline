@@ -125,6 +125,9 @@ const names: Record<string, number> = {
   bamboo: B.BAMBOO,
   scaffolding: B.SCAFFOLDING,
   lectern: B.LECTERN,
+  // 4.52.4: Nether (1.16)
+  gilded_blackstone: B.GILDED_BLACKSTONE,
+  nether_gold_ore: B.NETHER_GOLD_ORE,
   bread: I.BREAD,
   stick: I.STICK,
   coal: I.COAL,

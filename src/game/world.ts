@@ -1612,6 +1612,9 @@ export class World {
               const r = hash(gx, y, gz, s + 99);
               if (r < 0.014) id = B.QUARTZ_ORE;
               else if (y < 20 && r > 0.02 && r < 0.028) id = B.MAGMA;
+              // 4.52.4: ruda złota Netheru (1.16) – ~1% na64 głębokości,
+              // poza zakresami kwarcu, magmy i pradawnych zgliszczy.
+              else if (y < 64 && r >= 0.019 && r < 0.029) id = B.NETHER_GOLD_ORE;
             }
           } else if (y < ch) {
             id = B.AIR;                                    // olbrzymia jaskinia
@@ -1629,7 +1632,7 @@ export class World {
           const r = hash(gx, 0, gz, s + 31);
           if (r < 0.05) d[idx(x, fh, z)] = B.SOUL_SAND;
           else if (r < 0.075) d[idx(x, fh, z)] = B.SOUL_SOIL;
-          else if (r < 0.095) d[idx(x, fh, z)] = B.BLACKSTONE;
+          else if (r < 0.095) d[idx(x, fh, z)] = hash(gx, 1, gz, s + 32) < 0.12 ? B.GILDED_BLACKSTONE : B.BLACKSTONE;
           else if (r < 0.105) d[idx(x, fh, z)] = B.MAGMA;
         }
 
@@ -1659,6 +1662,40 @@ export class World {
       const fh = this.netherFloorH(ox + px, oz + pz);
       const ch = this.netherCeilH(ox + px, oz + pz);
       for (let y = fh + 1; y < ch; y++) d[idx(px, y, pz)] = B.BASALT;
+    }
+
+    // 4.52.4: Bastion (1.16) – czernitowa twierdza piglinów. Siada na siatce
+    //9×9 chunków w polu (7,7) – fortecę trzyma (3, 2..5), więc nie kolidują.
+    const bmx = ((c.cx % 9) + 9) % 9;
+    const bmz = ((c.cz % 9) + 9) % 9;
+    if (bmx === 7 && bmz === 7) {
+      const deckY = 36;
+      const bf = this.netherFloorH(ox + 8, oz + 8);
+      if (bf < deckY - 2) {
+        for (let z = 2; z <= 13; z++) {
+          for (let x = 2; x <= 13; x++) {
+            const gx = ox + x, gz = oz + z;
+            const fh = this.netherFloorH(gx, gz);
+            // Czernitowy fundament od podłogi po taras.
+            for (let y = fh; y <= deckY; y++) d[idx(x, y, z)] = B.BLACKSTONE;
+            // Wnętrze: powietrze, mury z krenelacją i pozłacanymi akcentami.
+            const border = x === 2 || x === 13 || z === 2 || z === 13;
+            if (border) {
+              for (let y = deckY + 1; y <= deckY + 4; y++) {
+                d[idx(x, y, z)] = hash(gx, y, gz, s + 71) < 0.12 ? B.GILDED_BLACKSTONE : B.BLACKSTONE;
+              }
+              if ((x + z) % 2 === 0) d[idx(x, deckY + 5, z)] = B.BLACKSTONE;
+            } else {
+              for (let y = deckY + 1; y <= deckY + 5; y++) d[idx(x, y, z)] = B.AIR;
+            }
+          }
+        }
+        // Skarbiec: dwie skrzynie ze skarbem + kopiec czernitu w środku.
+        d[idx(6, deckY + 1, 6)] = B.LOOT_CHEST;
+        d[idx(10, deckY + 1, 10)] = B.LOOT_CHEST;
+        for (let x = 7; x <= 8; x++) for (let z = 7; z <= 8; z++) d[idx(x, deckY + 1, z)] = B.BLACKSTONE;
+        d[idx(7, deckY + 2, 7)] = B.GILDED_BLACKSTONE;
+      }
     }
 
     // 4.51: Pradawne zgliszcza (Ancient Debris) — jak w Java Edition (discard_chance_on_air_exposure = 1.0):

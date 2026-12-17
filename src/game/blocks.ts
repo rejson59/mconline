@@ -97,6 +97,8 @@ export const T = {
   bamboo_stalk: 348,
   scaffolding_top: 349, scaffolding_side: 350,
   lectern_top: 351, lectern_side: 352,
+  // 4.52.4: Nether (1.16)
+  gilded_blackstone: 353, nether_gold_ore: 354,
 } as const;
 
 export const B = {
@@ -230,6 +232,8 @@ export const B = {
   // 4.52.3: reszta1.14. UWAGA: bloki i itemy dzielą jedną przestrzeń ID,
   // a itemy złota zajmują600-643, więc nowe bloki startują od644.
   BAMBOO: 644, SCAFFOLDING: 645, LECTERN: 646,
+  // 4.52.4: Nether (1.16) – za itemami (do643)
+  GILDED_BLACKSTONE: 647, NETHER_GOLD_ORE: 648,
 } as const;
 
 export type RenderType =
@@ -579,6 +583,10 @@ def(B.BARREL, 'Beczka', [T.barrel_top, T.barrel_bottom, T.barrel_side], { hardne
 def(B.BAMBOO, 'Bambus', T.bamboo_stalk, { solid: false, opaque: false, layer: 1, render: 'cross', hardness: 0, sound: 'grass' });
 def(B.SCAFFOLDING, 'Rusztowanie', [T.scaffolding_top, T.scaffolding_side, T.scaffolding_side], { solid: false, opaque: false, layer: 1, hardness: 0, sound: 'wood' });
 def(B.LECTERN, 'Wykuta lada', [T.lectern_top, T.lectern_side, T.lectern_side], { hardness: 2.5, sound: 'wood' });
+// 4.52.4: Nether (1.16) – ruda złota Netheru (drop bryłek w blockDrops)
+// i pozłacany czernit z bastionów (bryłka szansą jak żwir–krzemień).
+def(B.NETHER_GOLD_ORE, 'Ruda złota Netheru', T.nether_gold_ore, { hardness: 3 });
+def(B.GILDED_BLACKSTONE, 'Pozłacany czernit', T.gilded_blackstone, { hardness: 1.5, sound: 'stone' });
 def(B.MOSS_BLOCK, 'Blok mchu', T.moss_block, { hardness: 0.1, sound: 'grass' });
 def(B.CALCITE, 'Kalcyt', T.calcite, { hardness: 0.75 });
 def(B.TUFF, 'Tuf', T.tuff, { hardness: 1.5 });

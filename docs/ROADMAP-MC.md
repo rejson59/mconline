@@ -11,13 +11,13 @@
 4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.3**
    (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.3/`).
 
-## Uczciwa mapa (stan na 4.52.3)
+## Uczciwa mapa (stan na 4.52.4)
 
 | Warstwa | Poziom | Dowód |
 | --- | --- | --- |
 | UI / tekstury / modele | **1.20.4** | `MINECRAFT_TARGET`, HUD, ekrany Java — wzorzec wyglądu |
 | Głębia systemów | **~1.16–1.17** | redstone prawie pełny, wioski 1.14, netherite, Kres + Smok, enchant/brewing/kowadło |
-| Zawartość świata | **~1.14** | 4.52.1 dołożył ocean (1.13); brakuje najeźdźców (1.14), piglinów (1.16), wardena (1.19), dużej części 1.20+ |
+| Zawartość świata | **~1.14** | 4.52.1 dołożył ocean (1.13), 4.52.2+4.52.3 najeźdźców i resztę1.14, 4.52.4 pigliny (1.16); brakuje wardena (1.19), dużej części 1.20+ |
 | Cel parności | **Java 26.3** | `docs/parity-scope.json`, `docs/PARITY-PROGRESS.md` |
 
 Etykieta **„1.20.4"** w UI opisuje **wzorzec tekstur, modeli i zachowania**
@@ -31,7 +31,7 @@ etykiety, dopóki treść jej nie dogoni.
 | --- | --- | --- |
 | 1 | **1.13 – Ocean** (łódki, delfiny, kałamarnice, Lojalność, morskie ruiny) | ✅ **4.52.1** (biom `Ocean` i kałamarnice już były — dołożone braki) |
 | 2 | **1.14 – Najeźdźcy** (pillager, patrol, Zły Omen, oblężenia wioski, chorągiewki, ravager, Bohater Wioski) | ✅ **4.52.2 + 4.52.3** (wykuta lada, bambus, rusztowanie, wędrujący kupiec) |
-| 3 | **1.16 – Netheryt i Pigliny** (bastiony, pigliny, hogliny, zombifikacja) | ⬜ częściowo: netherite jest |
+| 3 | **1.16 – Netheryt i Pigliny** (bastiony, pigliny, hogliny, zombifikacja) | ✅ **4.52.4** (netherite był od4.51; zostały strider, kotwica, lodestone, soul speed i biomy krymsko-warpiane) |
 | 4 | **1.17–1.18 – Jaskinie i klify** (dripstone, lush caves, ametyst, nowe warstwy świata) | ⬜ częściowo: ametyst jest |
 | 5 | **1.19 – Deep Dark** (warden, sculk, Ancient City) | ⬜ |
 | 6 | **1.20 – Reszta** (trimy zbroi, wielbłąd, wiśnie, archeologia) | ⬜ |
