@@ -195,6 +195,22 @@ try {
     'explosion removes the physical chest',
     (await one('select block from blockcraft_blocks where x=70')).block === 0,
   );
+  // 20261218: delivered hits are consumed; ownership is sticky while the
+  // owner is still an active viewer (no epoch churn from closer passers-by).
+  const fresh = (await exchange(bob, [], refs, { d: 'o', x: 65, y: 65, z: 64 })).regions;
+  await exchange(
+    bob,
+    [update(fresh[0], { hits: [{ uid: 'hit-consumed', target: pa.pid, mob: 'entity-0', damage: 4 }] })],
+    refs,
+    { d: 'o', x: 65, y: 65, z: 64 },
+  );
+  const delivered = await exchange(alice, [], refs, { d: 'o', x: 64, y: 65, z: 64 });
+  check('a delivered mob hit reaches its target once', delivered.hits.some((h) => h.uid === 'hit-consumed'));
+  const redelivered = await exchange(alice, [], refs, { d: 'o', x: 64, y: 65, z: 64 });
+  check('delivered hits are consumed instead of piling up', !redelivered.hits.some((h) => h.uid === 'hit-consumed'));
+  const held = (await exchange(bob, [], refs, { d: 'o', x: 65, y: 65, z: 64 })).regions[0];
+  const sneak = (await exchange(alice, [], refs, { d: 'o', x: 64.2, y: 65, z: 64.2 })).regions[0];
+  check('an active owner keeps the region against a closer viewer', sneak.owner === held.owner && sneak.epoch === held.epoch);
   console.log(`${checks} shared-mob PostgreSQL checks passed`);
 } finally {
   await db.close();

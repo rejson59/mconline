@@ -325,6 +325,8 @@ export interface NetLike {
   abortPreparedSharedAction?: () => void;
   exchangeSharedMobs?(regions: {d:'o'|'n';x:number;z:number}[], updates: import('./sharedMobs').MobUpdate[], position: {x:number;y:number;z:number;d:'o'|'n'}): Promise<import('./sharedMobs').MobExchange>;
   commitSharedMobs?(profile: PlayerProfile, region: import('./sharedMobs').MobRegion, drops: unknown[], edits?: unknown[]): Promise<import('./sharedMobs').MobResult>;
+  /** Damage-only mob commit without the transfer WAL; a lost update self-heals from the next snapshot. */
+  commitMobDamage?(profile: PlayerProfile, region: import('./sharedMobs').MobRegion): Promise<import('./sharedMobs').MobResult>;
   openSharedChest?: import('./sharedState').SharedContainers['openSharedChest'];
   prepareSharedAction?: import('./sharedState').SharedContainers['prepareSharedAction'];
   commitSharedChest?: import('./sharedState').SharedContainers['commitSharedChest'];

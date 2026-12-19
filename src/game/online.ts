@@ -419,6 +419,24 @@ export class PublicServer implements NetLike {
     try{this.stateJournal.write(tx);}catch(e){this.stateBusy=false;throw e;}
     return this.resolveState(tx) as Promise<MobResult>;
   }
+  /** Damage-only mob commit: no preflight, no transfer WAL. The coalesced hit
+   * queue uses it for pure damage; the profile CAS + region revision still
+   * fence the write and a rejected/lost commit self-heals from the next
+   * simulation snapshot, so nothing durable can be duplicated. */
+  async commitMobDamage(profile: PlayerProfile, region: MobRegion): Promise<MobResult> {
+    if (this.closed || !this.checkpoint) throw Error('Połączenie zostało zakończone.');
+    const tx: MobTransaction = { kind: 'mobs', id: crypto.randomUUID(), ref: { d: region.d, x: region.x, y: 0, z: region.z }, revision: region.revision, mobs: region.mobs, drops: [], edits: [], profile: this.checkpoint.row(profile, false) };
+    const { data, error } = await this.client.rpc('mconline_mob_action', { ...tx, op: 'commit' });
+    if (error) throw Error(error.message);
+    const result = data as MobResult;
+    const saved = result?.profile ? sanitizeProfile(result.profile) : null;
+    if (saved && saved.pid === this.pid) {
+      this.checkpoint.acknowledge(result.profile, saved);
+      this.lastProfile = saved;
+      cacheProfile(this.worldId, saved);
+    }
+    return result;
+  }
   private async resolveState(tx: StateTransaction | MobTransaction): Promise<StateResult | MobResult> {
     // Send the exact durable snapshot, not live slot/drop object references.
     tx = this.stateJournal?.read() ?? tx;
@@ -687,7 +705,13 @@ export class PublicServer implements NetLike {
     this.saveProfile(profile, true);
     return true;
   }
-  sendCombat(hit: CombatEvent, to = '*') { this.send({ t: 'pvp', from: this.id, to, hit }); }
+  sendCombat(hit: CombatEvent, to = '*') {
+    // PvP rides the server-validated RPC: mconline_pvp clamps the parameters
+    // and rate-limits the sender before the event can reach any inbox. The
+    // receiver keeps validating and dedupes by hit uid, but a rejected or
+    // lost event must never fall back to the unvalidated message path.
+    void Promise.resolve(this.client.rpc('mconline_pvp', { to, hit })).catch(() => { /* transport failure only */ });
+  }
 
   sendEdits(list: NetEdit[]) {
     if (!list.length || this.closed) return;
