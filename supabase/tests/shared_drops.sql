@@ -1,7 +1,10 @@
 -- Run after the shared-drops migration. All synthetic data is rolled back.
--- Exercise the actual privileges and security-definer RPC used by the browser.
+-- Exercise the security-definer RPC the gateway calls on behalf of the browser.
+-- Since the gateway hardening the RPC is service_role-only (identity and p_actor
+-- are bound server-side), so the scenario runs as service_role and anon must be
+-- denied outright.
 begin;
-set local role anon;
+set local role service_role;
 do $$
 declare d jsonb; n integer; t bigint := floor(extract(epoch from now())*1000);
 begin
@@ -20,5 +23,7 @@ begin
  select count(*) into n from public.blockcraft_drop_op('arena-regression-20261029','p2222222222222222222','list'); assert n=0, 'delivered';
  select count(*) into n from public.blockcraft_drop_op('arena-regression-20261029','p1111111111111111111','put',d); assert n=0, 'no resurrection';
  assert not has_table_privilege('anon','public.blockcraft_drops','SELECT'), 'table protected';
+ assert not has_function_privilege('anon','public.blockcraft_drop_op(text,text,text,jsonb,text,text)','execute'), 'anon drop RPC';
+ assert not has_function_privilege('authenticated','public.blockcraft_drop_op(text,text,text,jsonb,text,text)','execute'), 'jwt drop RPC';
 end $$;
 rollback;
