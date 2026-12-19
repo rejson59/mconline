@@ -7953,7 +7953,7 @@ section('4.4: player combat validation, glass, cooldowns and arrows');
   const fire = (uid: string) => attempt(uid, h => { h.kind = 'arrow'; h.weapon = I.BOW; h.speed = 48; h.power = 9; });
   fire('physical-arrow'); g.updateArrows(0.05);
   eq('a physically colliding remote arrow removes nine health', g.health, 11);
-  check('a spent PvP arrow is removed and its damage immediately saved', g.arrows.length === 0 && savedHits === 1);
+  check('a spent PvP arrow is removed without a dedicated per-hit save', g.arrows.length === 0 && savedHits === 0);
   g.health = 20; g.inventory.offhand = { id: I.SHIELD, count: 1, dur: 50 };
   fire('physical-shield'); g.updateArrows(0.05);
   check('the offhand shield parries physical PvP arrows and wears', g.health === 20 && g.inventory.offhand.dur === 38);
@@ -11227,6 +11227,90 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   pig.dispose();
   hog.dispose();
   zp.dispose();
+}
+
+// =================================================== 4.52.5: kolejka mobów
+{
+  section('4.52.5: Wspólne moby — kolejka obrażeń, progi atomowe i potwierdzenia');
+  const { DROP_LIFETIME } = await import('../src/game/sharedDrops');
+  const mkMob = (id: string, region: string, startDead = false) => {
+    const mob: any = {
+      netId: id, netRegion: region, dead: startDead, looted: false, exploded: false,
+      snapshot: () => ({ id, type: 'zombie', pos: [1, FLAT_H + 1, 1], vel: [0, 0, 0], home: [1, FLAT_H + 1, 1], state: { health: 5, dead: mob.dead, looted: mob.looted }, trade: null }),
+    };
+    return mob;
+  };
+  const region = { d: 'o' as const, x: 0, z: 0, revision: 3, epoch: 1, owner: 'me', mobs: [] as any[] };
+  let prepares = 0, atomics = 0, loots = 0, rollbacks = 0;
+  const commits: any[] = [];
+  const fakeProfile = () => ({ pid: 'p0011223344556677889', name: 'Test', skin: 'steve', updated: Date.now(), x: 4.5, y: FLAT_H + 1, z: 4.5, dim: 'o', yaw: 0, pitch: 0, health: 20, hunger: 20, xp: 0, inv: [], armor: [], pickupReceipts: [] as string[] });
+  const rowProfile = sanitizeProfile(profileRow(fakeProfile() as any, 'mob-queue-test'))!;
+  const net = {
+    id: 'me', sharedContainers: true,
+    exchangeSharedMobs: async () => ({ regions: [], hits: [], edits: [] }),
+    commitMobDamage: async (_p: unknown, r: any) => { commits.push(r); return { committed: true, profile: rowProfile, region: r, edits: [] }; },
+    prepareSharedAction: async () => { prepares++; },
+    commitSharedMobs: async (_p: unknown, r: any, drops: any[]) => {
+      atomics++; eq('atomic commit carries the bucket drops', drops.length >= 1, true);
+      return { committed: true, profile: rowProfile, region: r, edits: [] };
+    },
+    abortPreparedSharedAction() {}, saveProfile() {},
+  };
+  const mob = mkMob('entity-0', 'o:0:0');
+  const world = new World(4452, true); world.getChunk(0, 0);
+  const g = Object.assign(Object.create(Game.prototype), {
+    net, world, mobs: [mob] as any[], mobRegions: new Map([['o:0:0', region]]),
+    mobBuckets: new Map<string, any>(), sharedMessages: [] as any[], deferredMobHits: [] as any[],
+    sharedDrops: [] as any[], pickupReceipts: new Set<string>(),
+    sharedBusy: false, mobActionBusy: false, sharedExecuting: false, sharedDisposed: false,
+    isInNether: false,
+    canModify: () => true,
+    buildProfile: () => ({ ...fakeProfile(), pickupReceipts: [...(g as any).pickupReceipts] }),
+    applySharedProfile() { rollbacks++; }, applyMobExchange() {},
+    onNetMessage() {}, message() {}, updateHand() {}, emitHud() {}, saveProfile() {},
+    mobLoot: () => {
+      loots++;
+      (g as any).sharedDrops.push({ uid: 'loot-' + loots, owner: 'me', d: 'o', stack: { id: 1, count: 1 }, pos: [1, FLAT_H + 1, 1], vel: [0, 0, 0], created: Date.now(), expires: Date.now() + DROP_LIFETIME });
+    },
+  });
+  let hits = 0;
+  const act = (fn: () => void) => (g as any).sharedMobAction(mob, fn);
+  check('shared mob action is wired on the shared path', typeof (g as any).sharedMobAction === 'function');
+  eq('damage action executes optimistically and synchronously', act(() => { hits++; }) && hits, 1);
+  eq('queueing work never freezes the input', (g as any).sharedBusy || (g as any).mobActionBusy || (g as any).sharedInputBlocked, false);
+  act(() => { hits++; });
+  await g.mobFlushTask;
+  eq('two hits in one tick coalesce into one damage commit', commits.length, 1);
+  eq('pure damage skips the atomic preflight', prepares + atomics, 0);
+  check('the tick commit carries the merged region snapshot', commits[0].mobs.length === 1);
+  // A killing blow escalates through mobLoot to the fenced atomic transfer.
+  const killable = mkMob('entity-1', 'o:0:0');
+  (g as any).mobs = [killable];
+  act(() => { killable.dead = true; });
+  await g.mobFlushTask;
+  eq('a killing blow goes through the atomic path', atomics, 1);
+  eq('loot of the dead mob is delivered once', loots, 1);
+  eq('atomic commit consumes the preflight', prepares, 1);
+  eq('the damage pipe is not used for effectful work', commits.length, 1);
+  eq('buckets drain without leaving the input frozen', (g as any).sharedBusy || (g as any).mobActionBusy, false);
+  // A failing action rolls back instead of poisoning the queue.
+  const before = hits, appliesBefore = rollbacks;
+  act(() => { hits++; throw new Error('x'); });
+  await g.mobFlushTask;
+  eq('failed action leaves no extra commit behind', commits.length + atomics, 2);
+  eq('failed action restores the pre-action profile', rollbacks - appliesBefore, 1);
+  eq('failed action does not freeze the input', (g as any).sharedBusy || (g as any).mobActionBusy, false);
+  check('failed action is announced, not swallowed silently', hits === before + 1);
+  // Pickup receipts: cap ~200 and TTL tied to the drop lifetime.
+  for (let i = 0; i < 250; i++) (g as any).notePickupReceipt('receipt-' + i);
+  const receipts = (g as any).pickupReceipts as Set<string>;
+  eq('receipt list is capped at the newest 200', receipts.size, 200);
+  check('oldest receipts are evicted first', !receipts.has('receipt-0') && receipts.has('receipt-249'));
+  ((g as any).pickupReceiptTimes as Map<string, number>).set('receipt-249', Date.now() - 2 * DROP_LIFETIME - 1000);
+  (g as any).notePickupReceipt('receipt-fresh');
+  check('expired receipts are swept on the next pickup', !receipts.has('receipt-249') && receipts.has('receipt-fresh'));
+  const restored2 = sanitizeProfile(profileRow(g.buildProfile() as any, 'mob-queue-test'))!;
+  check('receipt tail survives the profile row for the server', (restored2?.pickupReceipts ?? []).includes('receipt-fresh') && (restored2?.pickupReceipts?.length ?? 999) <= 200);
 }
 
 // =================================================================== report

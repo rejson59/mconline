@@ -109,7 +109,7 @@ try {
             ).p,
           ];
         else if (
-          ["mconline_chest", "mconline_mobs", "mconline_mob_action"].includes(
+          ["mconline_chest", "mconline_mobs", "mconline_mob_action", "mconline_pvp"].includes(
             name,
           )
         )

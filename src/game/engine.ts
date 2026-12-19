@@ -967,6 +967,8 @@ export class Game {
   tntGeo: THREE.BufferGeometry;
   drops: DropEntity[] = [];
   private pickupReceipts = new Set<string>();
+  /** Receipt ages for the TTL sweep; re-seeded to "now" when a profile loads. */
+  private pickupReceiptTimes = new Map<string, number>();
   private pendingPickups = new Map<string, SharedDrop>();
   private dropSyncTimer = 0;
   private combatPlayers = new Map<string, NetPos & { seen: number }>();
@@ -993,8 +995,15 @@ export class Game {
   private mobTargetId = '';
   private mobCaptures = new Map<string,{drops:SharedDrop[];hits:MobHit[];edits:NetEdit[]}>();
   private get sharedMobs() { return !!this.net?.sharedContainers && !!this.net?.exchangeSharedMobs; }
-  get sharedInputBlocked() { return !!(this.sharedBusy||this.mobContainerBackup)&&!this.sharedExecuting&&!this.mobSimulating; }
+  // Mob commits keep `sharedBusy` (transfer fences, save suppression, idle())
+  // but must never freeze gameplay input: only container work freezes input.
+  get sharedInputBlocked() { return !!((this.sharedBusy && !this.mobActionBusy)||this.mobContainerBackup)&&!this.sharedExecuting&&!this.mobSimulating; }
   sharedBusy = false;
+  /** True while a mob action/commit holds the shared fences. Input stays live. */
+  private mobActionBusy = false;
+  /** Coalesced optimistic mob effects: one region commit per tick, loot atomic. */
+  private mobBuckets = new Map<string, { before: PlayerProfile; original: ReturnType<Mob['snapshot']>[]; drops: SharedDrop[]; edits: NetEdit[]; effectful: boolean }>();
+  private mobFlushTask: Promise<void> | null = null;
   private sharedExecuting = false;
   private sharedDrops: SharedDrop[] = [];
   private sharedMessages: NetMessage[] = [];
@@ -1735,6 +1744,7 @@ export class Game {
     if (Array.isArray(p.armor)) for (let i = 0; i < this.armor.length; i++) this.armor[i] = p.armor[i] ?? null;
     this.inventory.offhand = cleanStacks([p.offhand], 1)[0];
     this.pickupReceipts = new Set(p.pickupReceipts ?? []);
+    this.pickupReceiptTimes = new Map((p.pickupReceipts ?? []).map((uid: string) => [uid, Date.now()]));
     for (const id of p.unlocked ?? []) if (achievementById(id)) this.unlocked.add(id);
     this.inventory.cursor = p.cursor ?? null;
     this.inventory.grid = p.grid?.slice() ?? new Array(9).fill(null);
@@ -1804,7 +1814,7 @@ export class Game {
       grid: this.inventory.grid.map((st) => st ? structuredClone(st) : null),
       enchantItem: this.enchantItem ? structuredClone(this.enchantItem) : null,
       offhand: this.inventory.offhand ? structuredClone(this.inventory.offhand) : null,
-      pickupReceipts: [...(this.pickupReceipts ?? [])].slice(-10000),
+      pickupReceipts: [...(this.pickupReceipts ?? [])].slice(-200),
       unlocked: [...(this.unlocked ?? [])],
       inv: this.inventory.slots.map((st) => (st ? { ...st, ench: st.ench ? { ...st.ench } : undefined } : null)),
       armor: this.armor.map((st) => (st ? { ...st, ench: st.ench ? { ...st.ench } : undefined } : null)),
@@ -3081,7 +3091,7 @@ export class Game {
 
   private onKeyDown(e: KeyboardEvent) {
     if (this.orientationBlocked || portraitGameplayBlocked()) return;
-    if(this.sharedBusy){if(e.code==='Escape'){e.preventDefault();this.setUI('paused');}return;}
+    if(this.sharedBusy&&!this.mobActionBusy){if(e.code==='Escape'){e.preventDefault();this.setUI('paused');}return;}
     if (this.ui === 'chat') return;
     // 2.5: Escape działa nawet, gdy fokus ma pole tekstowe (szukanie w
     // dzienniku, suwak w opcjach) – bez tego Esc „nic nie robił”, dopóki
@@ -3245,7 +3255,7 @@ export class Game {
 
   setUI(s: UIState) {
     if ((this.orientationBlocked || portraitGameplayBlocked()) && s !== 'paused' && s !== 'dead') return;
-    if (this.sharedBusy && !this.sharedExecuting) { if (s === 'paused') { this.ui = s; this.onUI(s); } return; }
+    if (this.sharedBusy && !this.sharedExecuting && !this.mobActionBusy) { if (s === 'paused') { this.ui = s; this.onUI(s); } return; }
     this.wheelRemainder = 0;
     const prev = this.ui;
     this.ui = s;
@@ -3317,8 +3327,9 @@ export class Game {
   }
 
   closeInventory() {
-    if (this.sharedBusy) return;
+    if (this.sharedBusy && !this.mobActionBusy) return;
     if(this.inventory.cursor&&this.ui==='chest'&&this.net?.sharedContainers){
+      if (this.sharedBusy) return; // a mob commit holds the transfer fence; the cursor returns after it lands
       const c=this.currentChest();if(c?.revision!==undefined)void this.performSharedChestAction({...c,d:this.isInNether?'n':'o',revision:c.revision,destroyed:false},()=>this.returnHeldStack()).then(ok=>{if(ok&&!this.sharedDisposed)this.closeInventory();});return;
     }
     this.returnHeldStack();
@@ -3686,6 +3697,7 @@ export class Game {
     this.inventory.grid = p.grid ?? Array(9).fill(null); this.enchantItem = p.enchantItem ?? null;
     this.health = p.health; Object.assign(this, foodState(p.hunger, p.saturation, p.exhaustion));
     this.xp = new Xp(p.xp); this.pickupReceipts = new Set(p.pickupReceipts ?? []);
+    this.pickupReceiptTimes = new Map((p.pickupReceipts ?? []).map((uid: string) => [uid, Date.now()]));
     this.unlocked=new Set(p.unlocked??[]);this.restoreStatus(p.status);
   }
   private async performSharedChestAction(ref: SharedChest, action: () => void, destroy = false, dropBlock = false) {
@@ -5344,7 +5356,7 @@ export class Game {
   }
 
   command(input: string) {
-    if(this.sharedBusy&&!this.sharedExecuting)return;
+    if(this.sharedBusy&&!this.sharedExecuting&&!this.mobActionBusy)return;
     const txt = input.trim();
     if (!txt) return;
     if (!txt.startsWith('/')) {
@@ -6179,7 +6191,7 @@ export class Game {
       const kb = (shielded ? 2 : 5) * knockbackFactor(hit.knockback);
       this.body.vel.x += dir.x * kb; this.body.vel.z += dir.z * kb; this.body.vel.y = shielded ? 2 : 4;
     }
-    this.saveProfileNow();
+    // Health changes ride the regular autosave; a save per hit is pure waste.
   }
 
   private raycastTarget(fluids: boolean | 'sources' = false) {
@@ -7212,7 +7224,7 @@ export class Game {
   }
 
   tryAttack() {
-    if(this.sharedBusy&&!this.sharedExecuting)return;
+    if(this.sharedBusy&&!this.sharedExecuting&&!this.mobActionBusy)return;
     // Mouse movement can arrive between frames: never destroy a cached floor
     // voxel after the player has already turned towards another block.
     this.target = this.raycastTarget();
@@ -7738,7 +7750,6 @@ export class Game {
               this.body.vel.x += dir.x * 2.5;
               this.body.vel.z += dir.z * 2.5;
             }
-            if (a.pvpOwner) this.saveProfileNow();
             spent = true;
             break;
           }
@@ -7818,7 +7829,7 @@ export class Game {
 
   tryUse() {
     if(this.mobContainerBackup)return;
-    if(this.sharedBusy&&!this.sharedExecuting)return;
+    if(this.sharedBusy&&!this.sharedExecuting&&!this.mobActionBusy)return;
     const main = this.inventory.slots[this.selected];
     const off = this.inventory.offhand;
     const usable = (id: number) => !isItem(id) || ITEMS[id]?.tool === 'shovel' || id === I.SHIELD || isFood(id) || isPotion(id) || isHoe(id) ||
@@ -9038,7 +9049,7 @@ export class Game {
     // 2.0: limit klatek – klatka jest po prostu pomijana, liczniki czasu
     // ruszają dopiero przy realnym renderze (ruch zostaje prawidłowy).
     if (this.fpsCap > 0 && now - this.lastTime < 1000 / this.fpsCap - 0.6) return;
-    if (this.sharedBusy) {
+    if (this.sharedBusy && !this.mobActionBusy) {
       this.lastTime = now;
       this.renderer.render(this.scene, this.camera);
       return;
@@ -9871,10 +9882,9 @@ export class Game {
     for(const hit of result.hits??[]) {
       const uid='mob:'+hit.uid;if(this.pickupReceipts.has(uid)||hit.at!==undefined&&Date.now()-hit.at>2500)continue;
       if(this.sharedBusy) { this.deferredMobHits.push(hit);continue; }
-      this.pickupReceipts.add(uid);
+      this.notePickupReceipt(uid);
       const mob=this.mobs.find(m=>m.netId===hit.mob);
       if(mob) { if(hit.shoot)this.mobShootPlayer(mob);else if(hit.explosion)this.damage(hit.damage);else if(mob.body.pos.distanceTo(this.body.pos)<5)this.mobAttackPlayer(hit.damage,mob); }
-      this.saveProfileNow(false);
     }
   }
   private deferredMobHits: MobHit[]=[];
@@ -9936,12 +9946,108 @@ export class Game {
   }
   private sharedMobAction(mob: Mob,action:()=>void): boolean {
     if(!this.sharedMobs||this.sharedExecuting||this.mobSimulating)return false;
-    if(this.sharedBusy)return true;
-    void this.performSharedMobAction(mob.netRegion,action);return true;
+    if(this.sharedDisposed)return true;
+    this.runSharedMobAction(mob.netRegion,action);return true;
+  }
+  /** Optimistic damage with per-tick coalescing. The action runs now (input
+   * stays live); its effect decides the commit: damage-only region states are
+   * pushed without a preflight round-trip, loot/edit effects escalate to the
+   * fenced atomic transfer. One commit per region per tick, one per death. */
+  private runSharedMobAction(key: string, action: () => void) {
+    let bucket = this.mobBuckets.get(key);
+    if (!bucket) {
+      const region = this.mobRegions.get(key);
+      if (!region) { void this.performSharedMobAction(key, action); return; }
+      bucket = { before: this.buildProfile(), original: this.mobs.filter(m => m.netRegion === key).map(m => m.snapshot()), drops: [], edits: [], effectful: false };
+      this.mobBuckets.set(key, bucket);
+    }
+    const world = this.world, changes = new Map<string, number>(), proxy = Object.create(world) as World;
+    proxy.getBlock = (x, y, z) => changes.get(`${x},${y},${z}`) ?? world.getBlock(x, y, z);
+    proxy.peekBlock = (x, y, z) => changes.get(`${x},${y},${z}`) ?? world.peekBlock(x, y, z);
+    proxy.setBlock = (x, y, z, id) => { if (!this.canModify(x, z)) return; changes.set(`${x},${y},${z}`, id); bucket.edits.push({ x, y, z, id, d: this.isInNether ? 'n' : 'o' }); };
+    const previousDrops = this.sharedDrops;
+    this.world = proxy; this.sharedDrops = bucket.drops; this.sharedExecuting = true;
+    try {
+      action();
+      for (const mob of this.mobs.filter(m => m.netRegion === key && m.dead && !m.looted)) { mob.looted = true; if (!mob.exploded) this.mobLoot(mob); }
+    } catch (error) {
+      // The fenced rollback semantics of performSharedMobAction also apply to
+      // queued effects: never commit a half-applied local action.
+      this.mobBuckets.delete(key);
+      this.applySharedProfile(bucket.before);
+      const region = this.mobRegions.get(key);
+      if (region && bucket.original.length) this.applyMobExchange({ regions: [...this.mobRegions.values()].map(r => r === region ? { ...r, mobs: bucket.original } : r), hits: [], edits: [] });
+      this.message(error instanceof Error ? error.message : 'Nie potwierdzono operacji moba.');
+      return;
+    } finally {
+      this.sharedExecuting = false; this.world = world; this.sharedDrops = previousDrops;
+    }
+    if (bucket.drops.length || bucket.edits.length) bucket.effectful = true;
+    if (!this.mobFlushTask) this.mobFlushTask = this.flushMobBuckets().finally(() => { this.mobFlushTask = null; if (this.mobBuckets.size && !this.sharedDisposed) this.mobFlushTask = this.flushMobBuckets().finally(() => { this.mobFlushTask = null; }); });
+  }
+  private async flushMobBuckets() {
+    // Same-tick hits merge into one bucket before the first commit starts.
+    await Promise.resolve();
+    while (this.mobBuckets.size && !this.sharedDisposed) {
+      if (this.sharedBusy && !this.mobActionBusy) { await new Promise(r => setTimeout(r, 50)); continue; }
+      const entry = this.mobBuckets.entries().next().value as [string, typeof this.mobBuckets extends Map<string, infer V> ? V : never] | undefined;
+      if (!entry) break;
+      const [key, bucket] = entry;
+      this.mobBuckets.delete(key);
+      this.sharedBusy = true; this.mobActionBusy = true;
+      try {
+        if (bucket.effectful) await this.commitMobBucket(key, bucket);
+        else await this.commitMobDamageBucket(key);
+      } finally {
+        this.sharedBusy = false; this.mobActionBusy = false;
+        if (this.sharedDisposed) { this.mobBuckets.clear(); return; }
+        this.updateHand(); this.emitHud();
+        for (const packet of this.sharedMessages.splice(0)) this.onNetMessage(packet);
+        if (this.deferredMobHits.length) this.applyMobExchange({ regions: [...this.mobRegions.values()], hits: this.deferredMobHits.splice(0), edits: [] });
+      }
+    }
+  }
+  /** Damage-only: one `mconline_mob_action` commit without the preflight/WAL.
+   * A rejected/lost commit self-heals through the next region snapshot. */
+  private async commitMobDamageBucket(key: string) {
+    const net = this.net;
+    const region = this.mobRegions.get(key);
+    if (!net?.commitMobDamage || !region) return;
+    try {
+      const result = await net.commitMobDamage(this.buildProfile(), { ...region, mobs: this.mobs.filter(m => m.netRegion === key).map(m => m.snapshot()) });
+      if (this.sharedDisposed) return;
+      const regions = [...this.mobRegions.values()].map(r => mobRegionKey(r.d, r.x, r.z) === key ? result.region : r);
+      this.applyMobExchange({ regions, hits: [], edits: result.edits ?? [] });
+    } catch { /* optimistic damage self-heals from the next snapshot */ }
+  }
+  /** Loot/edit effects keep the fenced transfer: preflight first, then the
+   * already-applied optimistic result is committed (or rolled back) whole. */
+  private async commitMobBucket(key: string, bucket: { before: PlayerProfile; original: ReturnType<Mob['snapshot']>[]; drops: SharedDrop[]; edits: NetEdit[]; effectful: boolean }) {
+    const net = this.net;
+    if (!net?.commitSharedMobs || !net.prepareSharedAction) return;
+    try {
+      await net.prepareSharedAction(bucket.before);
+      if (this.sharedDisposed) { net.abortPreparedSharedAction?.(); return; }
+      const region = this.mobRegions.get(key);
+      if (!region) throw Error('Mob opuścił aktywny region.');
+      const result = await net.commitSharedMobs(this.buildProfile(), { ...region, mobs: this.mobs.filter(m => m.netRegion === key).map(m => m.snapshot()) }, bucket.drops, bucket.edits);
+      if (this.sharedDisposed) return;
+      const profile = sanitizeProfile(result.profile); if (!profile) throw Error('Nieprawidłowe potwierdzenie ekwipunku.');
+      this.applySharedProfile(profile);
+      const regions = [...this.mobRegions.values()].map(r => mobRegionKey(r.d, r.x, r.z) === key ? result.region : r);
+      this.applyMobExchange({ regions, hits: [], edits: result.edits ?? [] });
+      if (!result.committed) this.message('Stan moba zmienił się. Operacja nie zabrała przedmiotów; spróbuj ponownie.');
+    } catch (error) {
+      net.abortPreparedSharedAction?.();
+      this.applySharedProfile(bucket.before);
+      const region = this.mobRegions.get(key);
+      if (region && bucket.original.length) this.applyMobExchange({ regions: [...this.mobRegions.values()].map(r => r === region ? { ...r, mobs: bucket.original } : r), hits: [], edits: [] });
+      this.message(error instanceof Error ? error.message : 'Nie potwierdzono operacji moba.');
+    }
   }
   private async performSharedMobAction(key:string,action:()=>void) {
     const net=this.net;if(!net?.commitSharedMobs||!net.prepareSharedAction||this.sharedBusy||this.sharedDisposed)return;
-    this.sharedBusy=true;const before=this.buildProfile();let original:ReturnType<Mob['snapshot']>[]=[];
+    this.sharedBusy=true;this.mobActionBusy=true;const before=this.buildProfile();let original:ReturnType<Mob['snapshot']>[]=[];
     try {
       await this.mobTask;await this.flushSharedMobs();
       if(this.sharedDisposed)return;
@@ -9971,7 +10077,7 @@ export class Game {
       if(region&&original.length)this.applyMobExchange({regions:[...this.mobRegions.values()].map(r=>r===region?{...r,mobs:original}:r),hits:[],edits:[]});
       this.message(error instanceof Error?error.message:'Nie potwierdzono operacji moba.');
     } finally {
-      this.sharedBusy=false;this.sharedExecuting=false;this.sharedDrops=[];if(this.sharedDisposed)return;this.updateHand();this.emitHud();
+      this.sharedBusy=false;this.mobActionBusy=false;this.sharedExecuting=false;this.sharedDrops=[];if(this.sharedDisposed)return;this.updateHand();this.emitHud();
       for(const packet of this.sharedMessages.splice(0))this.onNetMessage(packet);
       if(this.deferredMobHits.length)this.applyMobExchange({regions:[...this.mobRegions.values()],hits:this.deferredMobHits.splice(0),edits:[]});
     }
@@ -11190,6 +11296,20 @@ export class Game {
       entity.age = age;
     }
   }
+  /** Receipts are bounded (~200) and expire well after drop lifetime: the cap
+   * keeps profiles small while the TTL keeps old uniques from pinning slots. */
+  private notePickupReceipt(uid: string) {
+    const times = this.pickupReceiptTimes ??= new Map<string, number>();
+    this.pickupReceipts.add(uid);
+    times.set(uid, Date.now());
+    const cutoff = Date.now() - 2 * DROP_LIFETIME;
+    for (const [id, at] of times) if (at < cutoff) { times.delete(id); this.pickupReceipts.delete(id); }
+    while (this.pickupReceipts.size > 200) {
+      const oldest = this.pickupReceipts.values().next().value as string | undefined;
+      if (oldest === undefined) break;
+      this.pickupReceipts.delete(oldest); times.delete(oldest);
+    }
+  }
   private deliverPickups() {
     const net = this.net;
     if (!net || this.ui === 'dead' || this.sharedBusy) return;
@@ -11202,7 +11322,7 @@ export class Game {
         const before = structuredClone(this.inventory.slots);
         if(experience)this.xp.add(s.count);
         else if (!this.inventory.add(s.id, s.count, s.dur, s.ench, s.name)) continue;
-        this.pickupReceipts.add(d.uid);
+        this.notePickupReceipt(d.uid);
         // Save inventory + receipt together BEFORE acknowledging delivery.
         // A lost response or refresh can replay the grant, not the inventory.
         if (net.public && !net.checkpointPickup?.(this.buildProfile())) {

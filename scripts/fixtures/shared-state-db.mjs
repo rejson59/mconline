@@ -46,5 +46,11 @@ export async function fixtureDB() {
       'utf8',
     ),
   );
+  await db.exec(
+    await fs.readFile(
+      new URL('../../supabase/migrations/202612180001_pvp_and_mob_polish.sql', import.meta.url),
+      'utf8',
+    ),
+  );
   return db;
 }

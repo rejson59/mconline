@@ -370,6 +370,89 @@ try {
   ).rows[0].r;
   check('trusted member builds on city parcel while road remains protected', bobCityWrite.accepted.length === 1 && bobCityWrite.rejected.length === 1);
 
+  // ---- 202612180001: poll allowlist, receipts cap, server-clamped PvP ----
+  await db.exec(
+    await fsMod.readFile(new URL('../supabase/migrations/202612180001_pvp_and_mob_polish.sql', import.meta.url), 'utf8'),
+  );
+  checks++; // migration applies cleanly with the multiplayer tables present
+
+  const tradeSign = (
+    await sql(`select public.mconline_poll($1,$2,'public','{"hue":1,"skin":"classic"}'::jsonb,$3,0) r`, [
+      alice,
+      pollSess,
+      JSON.stringify([
+        { t: 'trade', _mid: crypto.randomUUID(), to: 'pbob0000000000000000', kind: 'offer', offer: { id: 1, count: 1 } },
+        { t: 'sign', _mid: crypto.randomUUID(), x: 1, y: 2, z: 3, d: 'o', lines: ['a', 'b', 'c', 'd'] },
+      ]),
+    ])
+  ).r;
+  check(
+    'trade and sign messages pass the inbox allowlist and round-trip',
+    tradeSign.messages.some((m) => m.payload.t === 'trade' && m.payload.from === 'palice00000000000000') &&
+      tradeSign.messages.some((m) => m.payload.t === 'sign' && m.payload.name === 'Alice'),
+  );
+  await assert.rejects(
+    sql(`select public.mconline_poll($1,$2,'public','{"hue":1,"skin":"classic"}'::jsonb,$3,0) r`, [
+      alice,
+      pollSess,
+      JSON.stringify([{ t: 'evil', _mid: crypto.randomUUID() }]),
+    ]),
+    /Nieprawidłowa wiadomość/,
+  );
+  checks++;
+
+  const pvpHit = (uid, patch = {}) => ({
+    uid,
+    kind: 'melee',
+    d: 'o',
+    weapon: 5,
+    sharpness: 1,
+    knockback: 0,
+    sprint: true,
+    strength: false,
+    origin: [64, 65, 64],
+    direction: [0, 0, 1],
+    at: Date.now(),
+    ...patch,
+  });
+  const sendPvp = (args) => sql(`select public.mconline_pvp($1,$2,$3,$4,$5) r`, [alice, 'Fixture', pollSess, 'public', args]);
+  const accepted = (await sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-valid-1') })).r;
+  const stamped = await sql(`select payload from public.mconline_messages where message_id='pvp-valid-1'`);
+  check(
+    'a clamped PvP hit lands in the inbox with server-stamped identity',
+    accepted.ok === true && stamped.payload.t === 'pvp' && stamped.payload.from === pa.pid && stamped.payload.name === 'Fixture',
+  );
+  await assert.rejects(sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-bad-weapon', { weapon: 70000 }) }), /Nieprawidłowa broń/);
+  await assert.rejects(sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-bad-dir', { direction: [0, 0, 2] }) }), /Nieprawidłowy kierunek/);
+  await assert.rejects(sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-stale', { at: Date.now() - 10000 }) }), /Nieaktualne/);
+  await assert.rejects(sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-bad-speed', { kind: 'arrow', speed: 5, power: 9 }) }), /prędkość/);
+  await assert.rejects(sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('bad uid!') }), /Nieprawidłowe trafienie/);
+  checks += 5;
+  for (let i = 0; i < 11; i++) await sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-flood-' + i) });
+  checks++; // burst below the ceiling is accepted
+  await assert.rejects(sendPvp({ to: 'pbob0000000000000000', hit: pvpHit('pvp-flood-over') }), /Zbyt wiele trafień/);
+  checks++;
+
+  const receipts = Array.from({ length: 300 }, (_, i) => 'receipt-' + i);
+  const inv = Array(52).fill(null);
+  inv[48] = receipts;
+  await save(alice, { ...profile(), inv: JSON.stringify(inv) });
+  const stored = await sql(`select inv from public.blockcraft_players where world='public' and pid=$1`, [pa.pid]);
+  const tail = JSON.parse(stored.inv)[48];
+  check(
+    'pickup receipts are capped server-side to the newest 200',
+    tail.length === 200 && tail[199] === 'receipt-299' && !tail.includes('receipt-0'),
+  );
+  const badInv = Array(52).fill(null);
+  badInv[48] = ['ok-receipt', 'bad receipt!'];
+  await assert.rejects(save(alice, { ...profile(), inv: JSON.stringify(badInv) }), /Nieprawidłowe potwierdzenia/);
+  checks++;
+
+  const idx = await sql(
+    `select count(*)::int n from pg_indexes where indexname in ('mconline_messages_world_created','mconline_messages_sender_created','blockcraft_blocks_world_version')`,
+  );
+  check('inbox/rate/revision lookup indexes installed', idx.n === 3);
+
   console.log(`${checks} shared-container PostgreSQL checks passed`);
 } finally {
   await db.close();

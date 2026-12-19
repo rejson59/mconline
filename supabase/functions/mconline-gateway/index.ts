@@ -74,7 +74,7 @@ export function gateway(worldURL: string, serviceKey: string, request: typeof fe
       if (!['join','replace','leave','poll','read','profile','rpc'].includes(b.op)) return response({ error: 'Nieznana operacja.' }, 400);
       const saveProfile = async (profile: Obj, leave = false) => {
         const row: Obj = {};
-        for (const field of ['x','y','z','yaw','pitch','health','hunger','inv','armor','xp','skin','dim']) if (Object.prototype.hasOwnProperty.call(profile,field)) row[field] = profile[field];
+        for (const field of ['x','y','z','yaw','pitch','health','hunger','inv','armor','xp','skin','dim','saturation','exhaustion','cursor','grid','enchantItem','offhand','status','unlocked','pickupReceipts']) if (Object.prototype.hasOwnProperty.call(profile,field)) row[field] = profile[field];
         return rpc('mconline_profile', { p_account: identity.id, p_username: identity.username, p_session: b.session, p_world: b.world, p_profile: row, p_guard: profile.mconline_guard === true, p_expected: profile.mconline_base ?? null, p_save: profile.mconline_save ?? null, p_leave: leave });
       };
       // A final checkpoint and leave MUST share one fenced SQL transaction.
@@ -86,7 +86,7 @@ export function gateway(worldURL: string, serviceKey: string, request: typeof fe
         const data = await rpc('mconline_poll', { p_account: identity.id, p_session: b.session, p_world: b.world, p_presence: isPlainObject(args.presence) ? args.presence : {}, p_messages: Array.isArray(args.messages) ? args.messages : [], p_since: Math.max(0, Math.trunc(Number(args.since) || 0)) });
         return response({ data });
       }
-      if (b.op === 'rpc' && ['mconline_chest', 'mconline_mobs', 'mconline_mob_action'].includes(args.name)) {
+      if (b.op === 'rpc' && ['mconline_chest', 'mconline_mobs', 'mconline_mob_action', 'mconline_pvp'].includes(args.name)) {
         const a = isPlainObject(args.params) ? args.params : {};
         const data = await rpc(args.name, { p_account: identity.id, p_username: identity.username, p_session: b.session, p_world: b.world, p_args: a });
         return response({ data });

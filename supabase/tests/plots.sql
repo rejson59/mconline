@@ -10,11 +10,22 @@ do $$ begin
 end $$;
 set local role anon;
 do $$
-declare a text:=repeat('1',64); b text:=repeat('2',64); r jsonb; version_before bigint; blocked boolean;
+declare blocked boolean;
 begin
   assert not has_table_privilege(current_user,'public.blockcraft_blocks','INSERT');
   assert not has_table_privilege(current_user,'public.blockcraft_blocks','UPDATE');
   assert not has_table_privilege(current_user,'public.blockcraft_blocks','DELETE');
+  blocked:=false;
+  begin insert into public.blockcraft_blocks(world,dim,x,y,z,block) values('public','o',24000000,255,-24000000,0);
+  exception when insufficient_privilege then blocked:=true; end;
+  assert blocked, 'Direct table writes cannot bypass the RPC';
+end $$;
+-- The world RPCs are service_role-only since the gateway hardening (identity and
+-- capability are bound server-side), so the scenario itself runs as service_role.
+set local role service_role;
+do $$
+declare a text:=repeat('1',64); b text:=repeat('2',64); r jsonb; version_before bigint; blocked boolean;
+begin
   r:=public.blockcraft_plot('public',a,'claim',1500000,-1500000,'Owner A');
   assert r->>'owner'=encode(sha256(convert_to(a,'UTF8')),'hex');
   assert jsonb_array_length(r->'plots')>=1;
@@ -34,10 +45,6 @@ begin
   assert (r->'accepted'->0->>'version')::bigint>version_before;
   r:=public.blockcraft_write_blocks('public',b,'[{"x":24000000,"y":10,"z":-24000000,"id":3,"d":"n"}]');
   assert jsonb_array_length(r->'accepted')=1, 'Plots protect only the overworld';
-  blocked:=false;
-  begin insert into public.blockcraft_blocks(world,dim,x,y,z,block) values('public','o',24000000,255,-24000000,0);
-  exception when insufficient_privilege then blocked:=true; end;
-  assert blocked, 'Direct table writes cannot bypass the RPC';
   blocked:=false;
   begin perform public.blockcraft_plot('public',b,'release',1500000,-1500000);
   exception when others then if sqlerrm like '%twoja%' then blocked:=true; else raise; end if; end;

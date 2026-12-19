@@ -916,7 +916,7 @@ Połączenie jest bezpośrednie (P2P, publiczny STUN). Jeśli sieć blokuje P2P 
 >
 > Aby postawić czystą bazę w nowym projekcie Supabase lub lokalnym Postgresie, zastosuj kolejno:
 > 1. [`supabase/schema/baseline.sql`](supabase/schema/baseline.sql) — tabele bazowe i role,
-> 2. wszystkie migracje chronologicznie z katalogu [`supabase/migrations/`](supabase/migrations/) (aż po `202612150001_security_integrity_and_indexes.sql`),
+> 2. wszystkie migracje chronologicznie z katalogu [`supabase/migrations/`](supabase/migrations/) (aż po `202612180001_pvp_and_mob_polish.sql`),
 > 3. wdróż Edge Functions z [`supabase/functions/`](supabase/functions/).
 
 ### Bezpieczeństwo
