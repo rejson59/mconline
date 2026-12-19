@@ -106,7 +106,7 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.15",
     "@tailwindcss/vite": "4.1.17",
-    "@types/node": "22.19.17",
+    "@types/node": "26.6.12",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",
     "@types/three": "^0.186.0",
