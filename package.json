@@ -99,7 +99,7 @@
     "test:browser:mobmotion": "node scripts/verify-mob-motion-browser.mjs"
   },
   "dependencies": {
-    "react": "19.2.6",
+    "react": "19.3.1",
     "react-dom": "19.2.6",
     "three": "^0.186.1"
   },
@@ -107,7 +107,7 @@
     "@electric-sql/pglite": "^0.5.15",
     "@tailwindcss/vite": "4.1.17",
     "@types/node": "22.19.17",
-    "@types/react": "19.2.7",
+    "@types/react": "19.3.3",
     "@types/react-dom": "19.2.3",
     "@types/three": "^0.186.0",
     "@vitejs/plugin-react": "5.1.1",
