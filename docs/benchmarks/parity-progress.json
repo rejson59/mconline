@@ -1,8 +1,8 @@
 {
   "schema": 1,
   "target": "26.4",
-  "runtimeVersion": "4.52.9",
-  "sourceFingerprint": "689c06be066307a5846a5af10b004acf06c985b4c82da77f112a18eed71464a2",
+  "runtimeVersion": "4.52.10",
+  "sourceFingerprint": "3a36675934189e829056e40fbf2a4c57e04291bef24f648a323278f0d7ac3771",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -123,13 +123,13 @@
     "src/game/communityAccount.ts": "8aeffc0b7224315e9331c8a51d501e8295e549fb52e35fad2f083f48b44a2514",
     "src/game/constants.ts": "eba9e3e2fb47bfc7d16c51cb13158e9b6fb30c5179276e92f5435075920c6337",
     "src/game/containerLayout.ts": "60cc2aa82c276c8836ef29091cbabbb31f7fc194b84b86f6805710455ef39cbe",
-    "src/game/creativeCategories.ts": "017d4965da52f4f0e75cff33000aec0edddd1b1f5601d08bcfb128b865beb373",
+    "src/game/creativeCategories.ts": "b42f087ac6d54e682ce5ec65ef276476483b11feacecc8f35e12bb5b127c7491",
     "src/game/deathMessages.ts": "ff9eb1a7b9e9fd0c3ee1f9a31e4b0e4efd5923f34935f70eb1f3dafa3eefaba3",
     "src/game/decorationMask.ts": "89d4675ebb69cfabb92b51e2d5ba16a5fe055a3c069146bee2c1603127299e50",
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
-    "src/game/enchant.ts": "7048446d4999e05cb10331b6da75854eee58f8377c9ece9e64bf0ba241ecfd81",
+    "src/game/enchant.ts": "d07083c5386918599fab473893fc3d798899e820fec38ed132eb447b30594086",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "2c592fa12e03b337be501c6b4c45c7661d1e0fea3d9e9fe4043c2eae66b5f2e3",
+    "src/game/engine.ts": "4ffb9284f4dac0cb98645a0e95077d371144678f6b05dd0738f70b0774399b50",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "cb6f00ead66a02031515570dbca58043140d520197d0e516e482c2feaf30b521",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -146,9 +146,9 @@
     "src/game/hunger.ts": "b966ba52bb4748de4368656ae438c60ca04844f4fc721f8e17f8cc1d6e8090d6",
     "src/game/inventory.ts": "d793ddfe5f73c6833cb592efa9a180b4b999e7101e4e7ba32f45a51c1a4d4631",
     "src/game/inventoryNavigation.ts": "14b1d74681f65f49d9d72be8c0135620ee8fbfe92991c0479a29d12314f84df4",
-    "src/game/itemIcons.ts": "1b5e923ef86aa209c71dadee60293b097eab58c967d2fabab7d0271ba89bf205",
+    "src/game/itemIcons.ts": "1b237c53870180c00cb2401e150f2b8768db70751b7d090d18f069c065b00366",
     "src/game/itemShape.ts": "46e9eb619be2b3f3612b8e807477c23db8f132c1fff10ed4ef66020700d7a2d6",
-    "src/game/items.ts": "a4269b1de5086c2bcb95ae85d51b31144570005b418f549bf86d8ba06cd068a9",
+    "src/game/items.ts": "5a237dee290b537813fe7a7624dd4cd017cde7e80546e73ba80d1560fcdbaf8c",
     "src/game/landing.ts": "09adfafd2c1c20f07706fd7c0ea6c7c7855774f6c8e10ecc35b7236f0452aa7e",
     "src/game/lightMap.ts": "32a4fa9b3bf0f9c5c0dee9fcce8cc7f810779ac3a651feba0fb506810c16bfeb",
     "src/game/lighting.ts": "dc74d4371472c987a54a71d500e82c7fdae1a4687c84a463321ee27846f67cce",
@@ -217,7 +217,7 @@
     "src/utils/soundSettings.ts": "5931f8154d3ce6097a86c81d41d543bddf98d4d82b4441e640955191d7d3e519",
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
-    "src/utils/version.ts": "11670e2946d16ede57c227c7d78e80bd2c908cf0ab8c03ebbbe1c6f28d8ccfde",
+    "src/utils/version.ts": "a2c96b106edb692b1e27ed8a45816bc96d0b917fb914f812811fed8d557cba41",
     "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
   },
   "overall": {
@@ -273,11 +273,11 @@
     "meaning": "Pinned file/data inventory, not a complete behavior denominator."
   },
   "runtime": {
-    "version": "4.52.9",
+    "version": "4.52.10",
     "runtimeReference": "Minecraft: Java Edition 1.20.4",
     "registeredBlockStates": 426,
     "creativeBlockEntries": 256,
-    "registeredItems": 176,
+    "registeredItems": 177,
     "enchantments": [
       {
         "id": "aquaaffinity",

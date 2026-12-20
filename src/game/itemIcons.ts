@@ -1759,6 +1759,29 @@ ART[I.BUNDLE] = [
     '................',
   ],
 ];
+// 4.52.10: buzdygan (1.21) – ciężka głowa w prawym górnym rogu i trzon
+// ukośnie w lewo; paleta metalu i ciemnego dębu.
+ART[I.MACE] = [
+  { S: '#dfe4e8', M: '#a8b0b8', m: '#7c848c', R: '#565e66', h: '#8a6238', H: '#6b4a2b' },
+  [
+    '..........SSMMMM',
+    '.........SMMMMmM',
+    '........SMMMMmMR',
+    '.......SMMMMmMR.',
+    '......SMMMMmMR..',
+    '.....SMMMMmMR...',
+    '....hhMMmMR.....',
+    '...hhHhHmMR.....',
+    '..hhHhhHmMR.....',
+    '.hhHhhHhHR......',
+    '..hhHhhHHR......',
+    '...hhHhhHR......',
+    '....hhHhHR......',
+    '.....hhHHR......',
+    '......hhHR......',
+    '................',
+  ],
+];
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */
 function potionArt(liquid: string, light: string, dark: string): [Record<string, string>, string[]] {

@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.0 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.1 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.1 — Buzdygan (1.21)
+
+Druga partia **1.21 „Tricky Trials”**: **Buzdygan** – ciężka broń obuchowa w trybie kreatywnym ze statystykami wprost z przypiętego korpusu **26.4** (6 obrażeń, 0,6 ataku/s, 500 wytrzymałości, epicka). Jego **Smash attack** dokłada premię obrażeń za upadek i kasuje nabiegłe obrażenia od lądowania. Reguły czarów z tagów 26.4: Ogień/Kara/Klątwa/Twardość tak, Ostrość/Odpychanie/Grabież nie. Świadomie bez: receptury (w Java to `heavy_core` + `breeze_rod` – poza grą), czarów Gęstość/Przełom/Poryw wiatru, dźwięków Smash i premii w atakach sieciowych. [Zakres i granice](docs/MACE-4.46.md).
 
 ## Wersja 4.46.0 — Bagniak i cel Java 26.4
 

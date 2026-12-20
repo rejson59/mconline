@@ -6194,6 +6194,8 @@ export class Game {
     if (hit.kind === 'arrow') { this.spawnArrow(o, dir, hit.speed!, null, hit.power!, from); return; }
     const shielded = this.holdingShield();
     let amount = attackDamage(hit.weapon, hit.sprint, sharpnessDamage(hit.sharpness)) + (hit.strength ? STRENGTH_DAMAGE : 0);
+    // 4.52.10: Smash attack buzdygana działa tylko przy lokalnym trafieniu
+    // (attackMob) – wiadomość sieciowa nie niesie dystansu upadku.
     if (shielded) { amount = Math.ceil(amount / 2); this.wearShield(8); Sfx.playShield(); }
     this.damage(amount);
     if (this.health > 0) {
@@ -7313,7 +7315,19 @@ export class Game {
     }
     this.attackCooldown = attackCooldown(toolId);
     const held = this.selectedStack();
-    let dmg = attackDamage(toolId, this.sprinting, sharpnessDamage(enchLevel(held, 'sharpness')));
+    // 4.52.10 (1.21): Buzdygan – Smash attack. Premia równa liczbie bloków
+    // upadku (powyżej 1,5 bloku), a trafienie kasuje nabiegły upadek, więc
+    // po nim nie ma obrażeń od lądowania (jak w Java). Dokładny wzór premii
+    // jest poza korpusem danych – to założenie projektu, nie zgodność 26.4.
+    let smash = 0;
+    if (ITEMS[toolId]?.tool === 'mace') {
+      const fall = this.fallStart - this.body.pos.y;
+      if (fall > 1.5) {
+        smash = Math.floor(fall);
+        this.fallStart = this.body.pos.y;
+      }
+    }
+    let dmg = attackDamage(toolId, this.sprinting, sharpnessDamage(enchLevel(held, 'sharpness'))) + smash;
     // 4.52: Kara i Klątwa stawonogów dokładają płaski bonus względem rodziny celu.
     if (isUndeadMob(mob.type)) dmg += familyDamage(enchLevel(held, 'smite'));
     else if (isArthropodMob(mob.type)) dmg += familyDamage(enchLevel(held, 'bane'));

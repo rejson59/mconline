@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.9', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Bagniak', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.10', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Buzdygan', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,7 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.10 highlights mention the mace release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.10/.test(h.title) && /Buzdygan/i.test(h.text) && /Smash/i.test(h.text)));
   check('4.52.9 highlights mention the bogged release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.9/.test(h.title) && /Bagniak/i.test(h.text) && /Zatrucie/i.test(h.text)));
   check('4.52.7 highlights mention the trails release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.7/.test(h.title) && /wielbłąd/i.test(h.text)));
   check('4.52.6 highlights mention the deep dark release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.6/.test(h.title) && /warden/i.test(h.text)));
@@ -11228,6 +11229,20 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   pig.dispose();
   hog.dispose();
   zp.dispose();
+}
+
+// =================================================== 4.52.10: Buzdygan
+{
+  section('4.52.10: Buzdygan (1.21) — statystyki 26.4, Smash attack i czary');
+  const { I, ITEMS, attackDamage, attackCooldown } = await import('../src/game/items');
+  const { canEnchant } = await import('../src/game/enchant');
+  const { CREATIVE_CATEGORIES } = await import('../src/game/creativeCategories');
+  const it = ITEMS[I.MACE];
+  check('mace is Buzdygan with corpus durability and stack', it?.name === 'Buzdygan' && it?.durability === 500 && it?.stack === 1);
+  check('mace damage is 6 like the 26.4 item components', attackDamage(I.MACE, false) === 6 && attackDamage(I.MACE, true) === 8);
+  check('mace swings slowly like the 0.6 attacks/s of Java', attackCooldown(I.MACE) > attackCooldown(I.IRON_SWORD) && Math.abs(attackCooldown(I.MACE) - 1.1) < 1e-9);
+  check('mace enchant rules follow the 26.4 tags', canEnchant(I.MACE, 'fireaspect') && canEnchant(I.MACE, 'smite') && canEnchant(I.MACE, 'bane') && canEnchant(I.MACE, 'unbreaking') && !canEnchant(I.MACE, 'sharpness') && !canEnchant(I.MACE, 'knockback') && !canEnchant(I.MACE, 'looting'));
+  check('mace sits in the combat category of the creative menu', CREATIVE_CATEGORIES.some((c) => c.id === 'combat' && c.items.includes(I.MACE)));
 }
 
 // =================================================== 4.52.9: Bagniak i Zatrucie

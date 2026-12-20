@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.9';
-export const GAME_RELEASE_NAME = 'Bagniak';
+export const GAME_VERSION = '4.52.10';
+export const GAME_RELEASE_NAME = 'Buzdygan';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.10: Buzdygan',
+    text: 'Druga partia aktualizacji 1.21 „Tricky Trials”: w trybie kreatywnym czeka Buzdygan – ciężka broń obuchowa ze statystykami wprost z korpusu 26.4 (6 obrażeń, bardzo wolne tempo 0,6 ataku na sekundę, 500 wytrzymałości, nazwa w kolorze epickim). Jego popis to Smash attack: im dłużej spadasz przed ciosem, tym większa premia obrażeń, a trafienie kasuje upadek, więc nie kończy się on obrażeniami od lądowania. Z czarów pasują Ogień, Kara, Klątwa i Twardość – Ostrość, Odpychanie i Grabież nie, dokładnie jak w tagach 26.4. Świadomie bez: receptury (w Java wymaga heavy_core i breeze_rod – to wichrzyciela nie ma w grze), czarów Gęstość/Przełom/Poryw wiatru, dźwięków Smash i premii w atakach sieciowych; buzdygan można na razie zdobyć tylko z ekwipunku kreatywnego.',
+  },
   {
     title: '4.52.9: Bagniak',
     text: 'Pierwsza partia aktualizacji 1.21 „Tricky Trials”: na bagnach pojawia się Bagniak – bagienny kuzyn szkieletu (16 HP) z łukiem, którego strzały zatruwają na 4 sekundy. Zatrucie (poziom I) omija pancerz, ale nigdy nie schodzi poniżej 1 HP, więc nie zabija – dokładnie jak PoisonMobEffect w Java. Bagniak ma model szkieletu i jego głos, strzela w tym samym tempie, a po śmierci zostawia strzały i kości (po 0–2) według przypiętej tabeli łupów 26.4. Efekt Zatrucie działa też z innych źródeł i zapisuje się w profilu. Świadomie bez: buzdyganu, wichrzyka, komór próbnych, zielonej tekstury Bagniaka i Strzały zatrucia jako osobnego przedmiotu; Bagniak – jak warden i wielbłąd – nie jest jeszcze mobem współdzielonym w multiplayerze.',
