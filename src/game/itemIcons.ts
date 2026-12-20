@@ -1759,6 +1759,29 @@ ART[I.BUNDLE] = [
     '................',
   ],
 ];
+// 4.52.11: Strzała zatrucia – zwykła sylwetka strzały z zieloną, zatrutą
+// główką (jak nakładka mikstury w Java).
+ART[I.POISON_ARROW] = [
+  { S: '#8a6238', s: '#6b4a2b', G: '#7fb05a', g: '#5c8740', W: '#e8e4dc' },
+  [
+    '................',
+    '.............GG.',
+    '............GGG.',
+    '...........GGG..',
+    '..........GGG...',
+    '.....WW..GGG....',
+    '....WWW.SSS.....',
+    '...WW.SSSS......',
+    '....WSSSS.......',
+    '...WSSSS........',
+    '..WWSSS.........',
+    '..WWSS..........',
+    '.ssWW...........',
+    '.ssW............',
+    'ss..............',
+    '................',
+  ],
+];
 // 4.52.10: buzdygan (1.21) – ciężka głowa w prawym górnym rogu i trzon
 // ukośnie w lewo; paleta metalu i ciemnego dębu.
 ART[I.MACE] = [

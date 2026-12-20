@@ -173,6 +173,9 @@ export class Mob {
   private nockedArrow: THREE.Mesh | null = null;
   /** Grabież (Looting): extra drops rolled when this mob's loot is collected. */
   bonusLoot = 0;
+  /** 4.52.11: kto zadał ostatni cios ('player' = gracz) – warunki łupów
+   *  w tabelach 26.4 (np. pool killed_by_player Bagniaka). */
+  lastAttacker: Mob | 'player' | null = null;
   /** 4.52: ile sekund mob jeszcze płonie (Ogień, Płomień, płomienna kula). */
   fireTime = 0;
   private fireTickAcc = 0;
@@ -1436,6 +1439,7 @@ export class Mob {
     if(this.isTnt)return false;
     if (amount <= 0) return false;
     if (this.dead || this.hurtTime > 0) return false;
+    this.lastAttacker = attacker;
     this.health -= amount;
     this.hurtTime = 0.5;
     const dx = this.body.pos.x - fromX, dz = this.body.pos.z - fromZ;

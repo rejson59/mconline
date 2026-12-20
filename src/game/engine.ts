@@ -514,6 +514,8 @@ interface ArrowEntity {
   pearl?: boolean;
   /** 4.52: Płomień – strzała podpala trafiony cel. */
   fire?: boolean;
+  /** 4.52.11: Strzała zatrucia – po trafieniu nakłada Zatrucie. */
+  tip?: 'poison';
   /** 4.52: Cios – mnożnik odrzutu nadany przy wystrzale. */
   punch?: number;
   /** 4.52: płomienna kula blazego – leci prosto, bez grawitacji. */
@@ -4854,11 +4856,11 @@ export class Game {
       stack.count--;
       if (stack.count <= 0) chest.slots[idx] = null;
     };
-    if (stack.id === I.ARROW) {
+    if (stack.id === I.ARROW || stack.id === I.POISON_ARROW) {
       takeOne();
       const origin = new THREE.Vector3(x + 0.5 + dx * 0.7, y + 0.5 + dy * 0.7, z + 0.5 + dz * 0.7);
       const dir = new THREE.Vector3(dx, dy + 0.08, dz).normalize();
-      this.spawnArrow(origin, dir, 24, null, 5);
+      this.spawnArrow(origin, dir, 24, null, 5, undefined, stack.id === I.POISON_ARROW ? { tip: 'poison' } : undefined);
       Sfx.playBow();
     } else if (stack.id === B.TNT) {
       if (!this.net?.city && !this.world.city && this.world.peekBlock(fx, fy, fz) === B.AIR && this.canModify(fx, fz)) {
@@ -6566,28 +6568,35 @@ export class Game {
 
   private useCrossbow(s: Stack) {
     if (!s.charged) {
-      if (this.mode === 'survival' && this.inventory.countOf(I.ARROW) <= 0) {
+      // 4.52.11: kusza ładuje też Strzały zatrucia (zwykłe idą pierwsze).
+      const plainArrows = this.inventory.countOf(I.ARROW);
+      const poisonArrows = this.inventory.countOf(I.POISON_ARROW);
+      if (this.mode === 'survival' && plainArrows + poisonArrows <= 0) {
         this.message('Kusza wymaga strzał do załadowania.');
         return;
       }
-      if (this.mode === 'survival') this.inventory.remove(I.ARROW, 1);
+      const tip: 'poison' | undefined = plainArrows <= 0 && poisonArrows > 0 ? 'poison' : undefined;
+      if (this.mode === 'survival') this.inventory.remove(tip ? I.POISON_ARROW : I.ARROW, 1);
       s.charged = true;
+      s.chargedTip = tip;
       Sfx.playPop();
       this.message('Kusza załadowana! Kliknij PPM, aby błyskawicznie wystrzelić.');
       this.emitHud();
       this.swingT = 0;
       return;
     }
+    const tip = s.chargedTip;
     s.charged = false;
+    s.chargedTip = undefined;
     const eye = this.eyePos();
     const d = this.aimDir ?? this.lookDir();
     const mesh = new THREE.Mesh(
       new THREE.BoxGeometry(0.06, 0.06, 0.55),
-      new THREE.MeshBasicMaterial({ color: 0xd8c89c }),
+      new THREE.MeshBasicMaterial({ color: tip === 'poison' ? 0x7fb05a : 0xd8c89c }),
     );
     mesh.position.copy(eye);
     this.scene.add(mesh);
-    this.arrows.push({ mesh, pos: eye.clone(), vel: d.clone().multiplyScalar(36), life: 0, power: 10, from: null });
+    this.arrows.push({ mesh, pos: eye.clone(), vel: d.clone().multiplyScalar(36), life: 0, power: 10, from: null, tip });
     this.wearTool();
     Sfx.playBow();
     this.emitHud();
@@ -7428,12 +7437,17 @@ export class Game {
     const bow = this.selectedStack();
     const power = powerFactor(enchLevel(bow, 'power'));
     const infinite = enchLevel(bow, 'infinity') > 0;
-    if (this.mode === 'survival' && this.inventory.countOf(I.ARROW) <= 0) {
+    // 4.52.11: Strzała zatrucia jest amunicją łuku; zwykłe strzały idą
+    // pierwsze. Nieskończoność (jak w Java) nie dotyczy strzał efektowych.
+    const plainArrows = this.inventory.countOf(I.ARROW);
+    const poisonArrows = this.inventory.countOf(I.POISON_ARROW);
+    if (this.mode === 'survival' && plainArrows + poisonArrows <= 0) {
       this.message('Brak strzał. Wytwórz je z krzemienia, patyka i pióra.');
       return;
     }
+    const tip: 'poison' | undefined = plainArrows <= 0 && poisonArrows > 0 ? 'poison' : undefined;
     // Nieskończoność: jedna strzała w ekwipunku wystarczy na wiele wystrzałów
-    if (this.mode === 'survival' && !infinite) this.inventory.remove(I.ARROW, 1);
+    if (this.mode === 'survival' && !(infinite && !tip)) this.inventory.remove(tip ? I.POISON_ARROW : I.ARROW, 1);
     const eye = this.eyePos();
     // 2.5: na dotyku strzała leci tam, gdzie celuje palec (touchAim),
     // a nie w środek ekranu – wcześniej naciąganie łuku celowało „obok”.
@@ -7441,6 +7455,7 @@ export class Game {
     this.spawnArrow(eye.addScaledVector(d, 0.5), d, 22 + charge * 26, null, (4 + charge * 5) * power, undefined, {
       fire: enchLevel(bow, 'flame') > 0,
       punch: enchLevel(bow, 'punch'),
+      tip,
     });
     Sfx.playBow();
     this.swingT = 0;
@@ -7664,12 +7679,19 @@ export class Game {
   }
 
   /** Spawns a flying arrow. `from` is the mob that shot it (null = player). */
-  spawnArrow(origin: THREE.Vector3, dir: THREE.Vector3, speed: number, from: Mob | null, power: number, pvpOwner?: string, opts?: { fire?: boolean; punch?: number }) {
+  spawnArrow(origin: THREE.Vector3, dir: THREE.Vector3, speed: number, from: Mob | null, power: number, pvpOwner?: string, opts?: { fire?: boolean; punch?: number; tip?: 'poison' }) {
     if (this.arrows.length > 48) return;
-    const mesh = new THREE.Mesh(this.arrowGeo, this.arrowMat);
+    // 4.52.11: zatruta główka dostaje własny materiał (zielony) – geometria
+    // pozostaje wspólna dla wszystkich strzał.
+    let mat: THREE.Material = this.arrowMat;
+    if (opts?.tip === 'poison') {
+      mat = this.arrowMat.clone();
+      (mat as THREE.MeshBasicMaterial).color.set(0x7fb05a);
+    }
+    const mesh = new THREE.Mesh(this.arrowGeo, mat);
     mesh.position.copy(origin);
     this.scene.add(mesh);
-    this.arrows.push({ mesh, pos: origin.clone(), vel: dir.clone().multiplyScalar(speed), life: 0, power, from, pvpOwner, fire: opts?.fire, punch: opts?.punch });
+    this.arrows.push({ mesh, pos: origin.clone(), vel: dir.clone().multiplyScalar(speed), life: 0, power, from, pvpOwner, fire: opts?.fire, punch: opts?.punch, tip: opts?.tip });
     if (!from && !pvpOwner && this.net?.sendCombat) {
       const hit = this.combatEvent('arrow', origin, dir); hit.speed = speed; hit.power = Math.min(22.5, power);
       this.net.sendPos(this.combatPosition()); this.net.sendCombat(hit);
@@ -7687,9 +7709,13 @@ export class Game {
 
   /** Kula ma własną geometrię i materiał – usuwamy je razem z nią. */
   private disposeShot(a: ArrowEntity) {
-    if (!a.fireball) return;
-    a.mesh.geometry.dispose();
-    (a.mesh.material as THREE.Material).dispose();
+    if (a.fireball) {
+      a.mesh.geometry.dispose();
+      (a.mesh.material as THREE.Material).dispose();
+      return;
+    }
+    // 4.52.11: strzała zatrucia – geometria wspólna, materiał klonowany.
+    if (a.tip) (a.mesh.material as THREE.Material).dispose();
   }
 
   private updateArrows(dt: number) {
@@ -7772,7 +7798,10 @@ export class Game {
               this.damage(a.power, false, false, 'normal', a.pvpOwner ? { kind: 'pvp', attacker: this.netPlayers?.find((pl) => pl.id === a.pvpOwner)?.name ?? 'gracz' } : { kind: 'arrow', source: a.from ? mobDisplayName(a.from.type) : 'Szkielet' });
               // 4.52.9 (1.21): strzały Bagniaka zatruwają (4 s, Zatrucie I);
               // tarcza zablokowała już trafienie wyżej, więc efekt nie wchodzi.
-              if (!a.pvpOwner && a.from?.type === 'bogged') this.applyEffect('poison', 4, 0);
+              // 4.52.11: Strzała zatrucia (5 s) truje niezależnie od strzelca,
+              // także w PvP – jak nakładka mikstury w Java.
+              if (a.tip === 'poison') this.applyEffect('poison', 5, 0);
+              else if (!a.pvpOwner && a.from?.type === 'bogged') this.applyEffect('poison', 4, 0);
               this.body.vel.x += dir.x * 2.5;
               this.body.vel.z += dir.z * 2.5;
             }
@@ -11205,13 +11234,13 @@ export class Game {
       if (Math.random() < 0.5) this.spawnDrop(I.ARROW, 1 + Math.floor(Math.random() * 3), x, y, z);
       if (Math.random() < 0.08) this.spawnDrop(I.BOW, 1, x, y, z);
     } else if (m.type === 'bogged') {
-      // 4.52.9: dropy według przypiętej tabeli 26.4 (strzałka 0–2, kość 0–2;
-      // trzeci pool – Strzała zatrucia przy zabiciu przez gracza – bez osobnego
-      // przedmiotu w grze, na razie pominięty).
+      // 4.52.9/4.52.11: dropy według przypiętej tabeli 26.4 (strzałka 0–2,
+      // kość 0–2; trzeci pool – killed_by_player: Strzała zatrucia 0–1).
       const arrows = Math.floor(Math.random() * 3);
       if (arrows > 0) this.spawnDrop(I.ARROW, arrows, x, y, z);
       const bones = Math.floor(Math.random() * 3);
       if (bones > 0) this.spawnDrop(I.BONE, bones, x, y, z);
+      if (m.lastAttacker === 'player' && Math.random() < 0.5) this.spawnDrop(I.POISON_ARROW, 1, x, y, z);
     } else if (m.type === 'wolf') {
       if (Math.random() < 0.6) this.spawnDrop(I.BONE, 1, x, y, z);
     } else if (m.type === 'golem') {

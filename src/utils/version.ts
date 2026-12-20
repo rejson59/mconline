@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.10';
-export const GAME_RELEASE_NAME = 'Buzdygan';
+export const GAME_VERSION = '4.52.11';
+export const GAME_RELEASE_NAME = 'Zatrute strzały';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.11: Zatrute strzały',
+    text: 'Domknięcie łupów Bagniaka i jego wyglądu: w grze jest Strzała zatrucia (nazwa z przypiętego lang packa 26.4) – spada z Bagniaka zabitego przez gracza, działa jako amunicja łuku i kuszy (zwykłe strzały idą pierwsze, Nieskończoność jej nie oszczędza) i po trafieniu nakłada Zatrucie na 5 sekund, także w PvP i z podajnika. Bagniak dostał własną bagienną teksturę – zielone kości z mchem i grzybkami (grafika projektu przekolorowana ze szkieletu; kopia tekstury Mojang nie trafia do gry). Tabela łupów Bagniaka jest teraz zgodna z przypiętymi danymi 26.4 w całości. Świadomie bez: pozostałych wariantów strzał efektowych, warzenia mikstur i receptury strzał z miksturą.',
+  },
   {
     title: '4.52.10: Buzdygan',
     text: 'Druga partia aktualizacji 1.21 „Tricky Trials”: w trybie kreatywnym czeka Buzdygan – ciężka broń obuchowa ze statystykami wprost z korpusu 26.4 (6 obrażeń, bardzo wolne tempo 0,6 ataku na sekundę, 500 wytrzymałości, nazwa w kolorze epickim). Jego popis to Smash attack: im dłużej spadasz przed ciosem, tym większa premia obrażeń, a trafienie kasuje upadek, więc nie kończy się on obrażeniami od lądowania. Z czarów pasują Ogień, Kara, Klątwa i Twardość – Ostrość, Odpychanie i Grabież nie, dokładnie jak w tagach 26.4. Świadomie bez: receptury (w Java wymaga heavy_core i breeze_rod – to wichrzyciela nie ma w grze), czarów Gęstość/Przełom/Poryw wiatru, dźwięków Smash i premii w atakach sieciowych; buzdygan można na razie zdobyć tylko z ekwipunku kreatywnego.',

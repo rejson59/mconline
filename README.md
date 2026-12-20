@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.1 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.2 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.2 — Zatrute strzały
+
+Domknięcie zawartości Bagniaka: **Strzała zatrucia** (nazwa z lang packa 26.4) spada z Bagniaka zabitego przez gracza (trzeci pool przypiętej tabeli łupów), działa jako amunicja łuku i kuszy i po trafieniu nakłada **Zatrucie na 5 s** (także w PvP i z podajnika; Nieskończoność jej nie oszczędza). Bagniak ma też własną **bagienną teksturę** – zielone kości z mchem i grzybkami (grafika projektu przekolorowana ze szkieletu; kopia tekstury Mojang nie trafia do gry ani do Git). Świadomie bez: pozostałych strzał efektowych, warzenia mikstur i receptury strzał z miksturą. [Zakres](docs/BOGGED-4.46.md).
 
 ## Wersja 4.46.1 — Buzdygan (1.21)
 

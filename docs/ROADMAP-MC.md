@@ -11,13 +11,13 @@
 4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.4**
    (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.4/`).
 
-## Uczciwa mapa (stan na 4.52.10)
+## Uczciwa mapa (stan na 4.52.11)
 
 | Warstwa | Poziom | Dowód |
 | --- | --- | --- |
 | UI / tekstury / modele | **1.20.4** | `MINECRAFT_TARGET`, HUD, ekrany Java — wzorzec wyglądu |
 | Głębia systemów | **~1.16–1.17** | redstone prawie pełny, wioski 1.14, netherite, Kres + Smok, enchant/brewing/kowadło |
-| Zawartość świata | **~1.14–1.20.5** | 4.52.1 dołożył ocean (1.13), 4.52.2+4.52.3 najeźdźców i resztę1.14, 4.52.4 pigliny (1.16), 4.52.5 jaskinie i klify (1.17), 4.52.6 głęboki mrok (1.19), 4.52.7 ślady i opowieści (1.20), 4.52.8 paczki odwagi (1.20.5: torby), 4.52.9 Bagniak i 4.52.10 Buzdygan (partie 1.21); bez światogenów1.18/1.20 (biomy), brakuje dużej części 1.21+ |
+| Zawartość świata | **~1.14–1.20.5** | 4.52.1 dołożył ocean (1.13), 4.52.2+4.52.3 najeźdźców i resztę1.14, 4.52.4 pigliny (1.16), 4.52.5 jaskinie i klify (1.17), 4.52.6 głęboki mrok (1.19), 4.52.7 ślady i opowieści (1.20), 4.52.8 paczki odwagi (1.20.5: torby), 4.52.9 Bagniak, 4.52.10 Buzdygan i 4.52.11 Zatrute strzały (partie 1.21); bez światogenów1.18/1.20 (biomy), brakuje dużej części 1.21+ |
 | Cel parności | **Java 26.4** | `docs/parity-scope.json`, `docs/PARITY-PROGRESS.md`, [JAVA-26.4-MIGRATION.md](JAVA-26.4-MIGRATION.md) |
 
 Etykieta **„1.20.4"** w UI opisuje **wzorzec tekstur, modeli i zachowania**

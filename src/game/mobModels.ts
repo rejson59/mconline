@@ -311,11 +311,10 @@ export const MOB_MODELS: Readonly<Record<string, MobModel>> = {
     ],
   },
   // 4.52.9 (1.21): Bagniak korzysta z modelu szkieletu (jak w Java – ten sam
-  // szkielet, inna tekstura). Tekstura bagienna nie jest jeszcze przeniesiona,
-  // więc na razie skórka szkieletu; odróżnienie zapewnia odcień w modelu
-  // zapasowym i dźwięk.
+  // szkielet, inna tekstura). 4.52.11: tekstura 'bogged' to bagienna grafika
+  // projektu (mossify w mobSkinTexture) – nie kopia tekstury Mojang.
   bogged: {
-    skin: 'skeleton',
+    skin: 'bogged',
     scale: 0.9375,
     parts: [
       part('head', [0, 0, 0], [box([0, 0], [-4, -8, -4], [8, 8, 8])]),
@@ -490,16 +489,44 @@ export function applyBoxUv(geometry: THREE.BoxGeometry, faces: SkinUv[], texW: n
 
 const textures = new Map<string, THREE.Texture | null>();
 
+/** 4.52.11: bagienna skórka Bagniaka – grafika projektu: przekolorowany
+ *  szkielet z paczki (zielone kości, mech i grzybki). Tekstury Mojang nie
+ *  trafiają do repozytorium ani buildu, więc to nie jest kopia tekstury 26.4. */
+function mossify(img: { data: Uint8Array; width: number; height: number }): void {
+  const d = img.data;
+  for (let y = 0; y < img.height; y++) {
+    for (let x = 0; x < img.width; x++) {
+      const i = (y * img.width + x) * 4;
+      if (d[i + 3] === 0) continue;
+      // Deterministyczny szum na tekstel – ten sam efekt przy każdym starcie.
+      const n = ((x * 73856093) ^ (y * 19349663)) >>> 0;
+      const roll = n % 100;
+      if (roll < 12) {
+        d[i] = 0x74; d[i + 1] = 0x8f; d[i + 2] = 0x4e; // mech
+      } else if (roll >= 96) {
+        d[i] = 0xb0; d[i + 1] = 0x62; d[i + 2] = 0x4a; // grzyb
+      } else {
+        d[i] = Math.min(255, (d[i] * 3) >> 2);
+        d[i + 1] = Math.min(255, ((d[i + 1] * 3) >> 2) + 22);
+        d[i + 2] = Math.min(255, (d[i + 2] * 5) >> 3);
+      }
+    }
+  }
+}
+
 /** Tekstura moba z paczki (wspólna dla wszystkich egzemplarzy danego typu). */
 export function mobSkinTexture(key: string): THREE.Texture | null {
   if (textures.has(key)) return textures.get(key) ?? null;
-  const skin = MOB_SKINS[key];
+  // 4.52.11: 'bogged' bazuje na szkielecie z paczki (jak model w Java),
+  // przekolorowanym na bagienny odcień.
+  const skin = MOB_SKINS[key] ?? (key === 'bogged' ? MOB_SKINS['skeleton'] : undefined);
   if (!skin) {
     textures.set(key, null);
     return null;
   }
   try {
     const img = decodePng(skin.png);
+    if (key === 'bogged') mossify(img);
     const tex = new THREE.DataTexture(new Uint8Array(img.data), img.width, img.height, THREE.RGBAFormat);
     tex.magFilter = THREE.NearestFilter;
     tex.minFilter = THREE.NearestFilter;

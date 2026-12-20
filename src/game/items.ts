@@ -145,6 +145,9 @@ export const I = {
   // 4.52.10: Buzdygan (1.21) – tylko tryb kreatywny (receptura wymaga
   // heavy_core i breeze_rod spoza gry).
   MACE: 709,
+  // 4.52.11: Strzała zatrucia – wariant strzały z efektem (1.9+); spada
+  // z Bagniaka zabitego przez gracza (trzeci pool łupów 26.4).
+  POISON_ARROW: 710,
 } as const;
 
 export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident' | 'brush' | 'mace';
@@ -250,6 +253,9 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.BONE, name: 'Kość', keys: ['kosc', 'kość', 'bone'], kind: 'material', color: '#efe9d8' },
   { id: I.FEATHER, name: 'Pióro', keys: ['pioro', 'piórko', 'feather'], kind: 'material', color: '#f2f2f0' },
   { id: I.ARROW, name: 'Strzała', keys: ['strzala', 'strzała', 'arrow'], kind: 'material', color: '#c8b08a' },
+  // 4.52.11: nazwa z przypiętego lang packa 26.4
+  // (item.minecraft.tipped_arrow.effect.poison = „Strzała zatrucia”).
+  { id: I.POISON_ARROW, name: 'Strzała zatrucia', keys: ['strzala_zatrucia', 'strzała zatrucia', 'arrow_of_poison', 'poisoned_arrow', 'tipped_arrow'], kind: 'material', color: '#7fb05a' },
   { id: I.BOW, name: 'Łuk', keys: ['luk', 'łuk', 'bow'], kind: 'tool', tool: 'bow', durability: 384, color: '#8a5a2b' },
   { id: I.LAPIS, name: 'Lazuryt', keys: ['lazuryt', 'lapis', 'lapis_lazuli'], kind: 'material', color: '#3a5fd0' },
   { id: I.PAPER, name: 'Papier', keys: ['papier', 'paper'], kind: 'material', color: '#f2f2ee' },

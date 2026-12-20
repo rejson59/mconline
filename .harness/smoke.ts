@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.10', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Buzdygan', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.11', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Zatrute strzały', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,7 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.11 highlights mention the tipped arrow release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.11/.test(h.title) && /Strzała zatrucia/i.test(h.text) && /Bagniaka/i.test(h.text)));
   check('4.52.10 highlights mention the mace release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.10/.test(h.title) && /Buzdygan/i.test(h.text) && /Smash/i.test(h.text)));
   check('4.52.9 highlights mention the bogged release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.9/.test(h.title) && /Bagniak/i.test(h.text) && /Zatrucie/i.test(h.text)));
   check('4.52.7 highlights mention the trails release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.7/.test(h.title) && /wielbłąd/i.test(h.text)));
@@ -11231,6 +11232,20 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   zp.dispose();
 }
 
+// =================================================== 4.52.11: Strzała zatrucia
+{
+  section('4.52.11: Strzała zatrucia — amunicja efektowa i łupy Bagniaka');
+  const { I, ITEMS } = await import('../src/game/items');
+  const { mergeable } = await import('../src/game/inventory');
+  const { CREATIVE_CATEGORIES } = await import('../src/game/creativeCategories');
+  const it = ITEMS[I.POISON_ARROW];
+  check('poison arrow carries the official 26.4 Polish name', it?.name === 'Strzała zatrucia' && it?.kind === 'material' && (it?.stack ?? 64) === 64);
+  check('poison arrow has /give aliases in both languages', (it?.keys ?? []).includes('strzala_zatrucia') && (it?.keys ?? []).includes('arrow_of_poison'));
+  check('loaded crossbow bolts with a tip never merge', mergeable({ id: I.CROSSBOW, count: 1, charged: true, chargedTip: 'poison' }, { id: I.CROSSBOW, count: 1, charged: true }) === false);
+  check('plain arrows still merge', mergeable({ id: I.ARROW, count: 1 }, { id: I.ARROW, count: 1 }) === true);
+  check('poison arrows sit in the combat category of the creative menu', CREATIVE_CATEGORIES.some((c) => c.id === 'combat' && c.items.includes(I.POISON_ARROW)));
+}
+
 // =================================================== 4.52.10: Buzdygan
 {
   section('4.52.10: Buzdygan (1.21) — statystyki 26.4, Smash attack i czary');
@@ -11250,7 +11265,7 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   section('4.52.9: Bagniak (1.21) — model, klasyfikacja i efekt Zatrucie');
   const { isTimedEffect, maxAmplifier, poisonPulses, advanceEffect } = await import('../src/game/statusEffects');
   const { isHostileMob, isUndeadMob } = await import('../src/game/mobs');
-  const { MOB_MODELS } = await import('../src/game/mobModels');
+  const { MOB_MODELS, mobSkinTexture } = await import('../src/game/mobModels');
   const { MOB_NAMES } = await import('../src/game/engine');
   const { mobDisplayName } = await import('../src/game/deathMessages');
   check('bogged is a hostile undead mob', isHostileMob('bogged') && isUndeadMob('bogged'));
@@ -11261,7 +11276,12 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
     const adv = advanceEffect({ id: 'poison', ticks: 50, amplifier: 0 }, 50);
     check('poison decays to nothing and emits one pulse per interval', adv.pulses === 2 && adv.effect === undefined);
   }
-  check('bogged reuses the skeleton model like Java', MOB_MODELS.bogged?.skin === 'skeleton' && MOB_MODELS.bogged.parts.length === MOB_MODELS.skeleton.parts.length);
+  check('bogged reuses the skeleton geometry like Java with its own mossy skin', MOB_MODELS.bogged?.skin === 'bogged' && MOB_MODELS.bogged.parts.length === MOB_MODELS.skeleton.parts.length);
+  {
+    const tex = mobSkinTexture('bogged');
+    const base = mobSkinTexture('skeleton');
+    check('bogged skin is a distinct mossy repaint of the skeleton texture', !!tex && !!base && tex.image.width === base.image.width && tex.image.height === base.image.height && (tex.image.data as Uint8Array).some((v, i) => v !== (base.image.data as Uint8Array)[i]));
+  }
   check('bogged has Polish names in HUD and death messages', MOB_NAMES.bogged === 'Bagniak' && mobDisplayName('bogged') === 'Bagniak');
 }
 

@@ -1,4 +1,4 @@
-# Bagniak i Zatrucie — pierwsza partia 1.21 (4.52.9 / 4.46.0)
+# Bagniak i Zatrucie — partie 1.21 (4.52.9–4.52.11 / 4.46.0–4.46.2)
 
 Stan na **2026-12-18**. To pionowy odcinek w kolejce aktualizacji historycznych: **1.21 „Tricky Trials”** ([ROADMAP-MC.md](ROADMAP-MC.md), wiersz 8). Cel parności: **Java 26.4** ([JAVA-26.4-MIGRATION.md](JAVA-26.4-MIGRATION.md)).
 
@@ -19,9 +19,13 @@ Stan na **2026-12-18**. To pionowy odcinek w kolejce aktualizacji historycznych:
 
 ## Świadomie bez — granice
 
-- **1.21 nie jest zamknięte**: buzdygan (mace), wichrzyk (breeze), komory próbne, kowadło odnowy, vaulty, ominous i reszta aktualizacji pozostają w kolejce.
-- **Zielona tekstura Bagniaka** nie jest przeniesiona (projekt używa tekstur proceduralnych/odziedziczonych; to nie jest tekstura 26.4).
-- **Strzała zatrucia** jako przedmiot nie istnieje w grze – brak trzeciego poola łupów.
-- **Wartości 4 s trucizny i 16 HP** to wartości projektu (założenia z dokumentacji Java); nie zweryfikowano ich z uruchomionym klientem.
+- **1.21 nie jest zamknięte**: wichrzyk (breeze), komory próbne, kowadło odnowy, vaulty, ominous i reszta aktualizacji pozostają w kolejce (buzdygan: patrz [MACE-4.46.md](MACE-4.46.md)).
+- **Wartości 4 s (strzała Bagniaka) i 5 s (Strzała zatrucia)** oraz **16 HP** to wartości projektu (założenia z dokumentacji Java); nie zweryfikowano ich z uruchomionym klientem.
 - **Współdzielenie mobów**: bagniak – jak warden, wielbłąd i pozostałe moby spoza klasycznej 14 – nie jest jeszcze mobem współdzielonym w multiplayerze (`mconline_validate_mobs` dopuszcza 14 typów; rozszerzenie to osobna migracja).
 - Nie deklarujemy pełnej zgodności 1:1 z 26.4 ani identycznych obrazów z oryginalnym klientem.
+
+## 4.52.11 (4.46.2) – domknięcie granic Bagniaka
+
+1. **Strzała zatrucia** (ID 710) – nazwa z przypiętego lang packa 26.4 (`item.minecraft.tipped_arrow.effect.poison` = „Strzała zatrucia”). Amunicja łuku i kuszy (zwykłe strzały idą pierwsze; **Nieskończoność jej nie oszczędza**, jak w Java), trafienie nakłada **Zatrucie 5 s** (także w PvP i z podajnika), zielona główka pocisku. **Tabela łupów Bagniaka jest teraz zgodna z przypiętymi danymi 26.4 w całości**: strzały 0–2, kości 0–2 + pool `killed_by_player`: Strzała zatrucia 0–1.
+2. **Bagienna tekstura Bagniaka** – grafika projektu (`mossify` w `mobModels.ts`): przekolorowany szkielet z paczki (zielone kości) z deterministycznym mchem i grzybkami. **To nie jest kopia tekstury Mojang** – dane referencyjne nie trafiają do repozytorium ani buildu, więc zamknięcie granicy jest wizualne, nie 1:1 z oryginałem.
+3. Piny w `.harness/smoke.ts` (sekcja 4.52.11 + rozszerzona 4.52.9): nazwa/aliasy przedmiotu, scalanie kuszy z ładunkiem, kategoria creative, odrębna tekstura moba.
