@@ -310,6 +310,22 @@ export const MOB_MODELS: Readonly<Record<string, MobModel>> = {
       part('leftLeg', [2, 12, 0], [mir([0, 16], [-1, 0, -1], [2, 12, 2])]),
     ],
   },
+  // 4.52.9 (1.21): Bagniak korzysta z modelu szkieletu (jak w Java – ten sam
+  // szkielet, inna tekstura). Tekstura bagienna nie jest jeszcze przeniesiona,
+  // więc na razie skórka szkieletu; odróżnienie zapewnia odcień w modelu
+  // zapasowym i dźwięk.
+  bogged: {
+    skin: 'skeleton',
+    scale: 0.9375,
+    parts: [
+      part('head', [0, 0, 0], [box([0, 0], [-4, -8, -4], [8, 8, 8])]),
+      part('body', [0, 0, 0], [box([16, 16], [-4, 0, -2], [8, 12, 4])]),
+      part('rightArm', [-5, 2, 0], [box([40, 16], [-1, -2, -1], [2, 12, 2])]),
+      part('leftArm', [5, 2, 0], [mir([40, 16], [-1, -2, -1], [2, 12, 2])]),
+      part('rightLeg', [-2, 12, 0], [box([0, 16], [-1, 0, -1], [2, 12, 2])]),
+      part('leftLeg', [2, 12, 0], [mir([0, 16], [-1, 0, -1], [2, 12, 2])]),
+    ],
+  },
   spider: {
     skin: 'spider',
     parts: [

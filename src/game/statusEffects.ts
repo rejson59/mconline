@@ -1,13 +1,13 @@
 /** Timed rescue/status data, in Java's 20 Hz ticks. No wall-clock/offline decay. */
-export type TimedEffect = 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero';
+export type TimedEffect = 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero' | 'poison';
 export interface SavedEffect { id: TimedEffect; ticks: number; amplifier: number; hidden?: SavedEffect }
 export interface StatusSnapshot { effects: SavedEffect[]; absorption: number }
-const IDS = new Set<string>(['fire','speed','night','strength','regen','absorption','wither','hunger','bad_omen','hero']);
+const IDS = new Set<string>(['fire','speed','night','strength','regen','absorption','wither','hunger','bad_omen','hero','poison']);
 export function isTimedEffect(id: string): id is TimedEffect { return IDS.has(id); }
 export function maxAmplifier(id: string): number {
   // Zły Omen ma poziomy I–V (jak w Java), reszta bezpiecznych limitów jak dotychczas.
   if (id === 'bad_omen') return 4;
-  return id === 'regen' || id === 'absorption' || id === 'wither' ? 1 : 0;
+  return id === 'regen' || id === 'absorption' || id === 'wither' || id === 'poison' ? 1 : 0;
 }
 export function cleanStatus(raw: unknown): StatusSnapshot {
   const out: StatusSnapshot = { effects: [], absorption: 0 };
@@ -60,6 +60,7 @@ export function advanceEffect(effect: SavedEffect, elapsed: number): { effect?: 
     const ticks = Math.min(current.ticks, remaining);
     if (current.id === 'regen') pulses += regenerationPulses(current.ticks, ticks, current.amplifier);
     if (current.id === 'wither') pulses += witherPulses(current.ticks, ticks, current.amplifier);
+    if (current.id === 'poison') pulses += poisonPulses(current.ticks, ticks, current.amplifier);
     const hidden: SavedEffect | undefined = current.hidden && current.hidden.ticks > ticks ? { ...current.hidden, ticks: current.hidden.ticks - ticks } : undefined;
     const left: number = current.ticks - ticks;
     current = left > 0 ? { ...current, ticks: left, hidden } : hidden;
@@ -69,7 +70,7 @@ export function advanceEffect(effect: SavedEffect, elapsed: number): { effect?: 
 }
 
 /** Reverse natural ordering of positive, nonambient finite Java effects. */
-const EFFECT_COLORS: Record<string, number> = { strength: 16762624, fire: 16750848, regen: 13458603, night: 12779366, speed: 3402751, absorption: 2445989, wither: 3484199, hunger: 5797459, bad_omen: 4985434, hero: 15911756 };
+const EFFECT_COLORS: Record<string, number> = { strength: 16762624, fire: 16750848, regen: 13458603, night: 12779366, speed: 3402751, absorption: 2445989, wither: 3484199, hunger: 5797459, bad_omen: 4985434, hero: 15911756, poison: 5149456 };
 export function compareEffectIcons(a: { id: string; left: number }, b: { id: string; left: number }): number {
   const at = Math.round(a.left * 20), bt = Math.round(b.left * 20);
   return ((at <= 32147 || bt <= 32147) ? bt - at : 0) || (EFFECT_COLORS[b.id] ?? 0) - (EFFECT_COLORS[a.id] ?? 0);
@@ -88,6 +89,15 @@ export function witherPulses(before: number, elapsed: number, amplifier: number)
   const interval = 20;
   const after = Math.max(0, before - elapsed);
   return (Math.max(0, Math.floor(before / interval) - Math.floor(after / interval))) * (1 + amplifier);
+}
+
+/** 4.52.9 (1.21): Zatrucie – 1 obrażenie co `25 >> amplifier` tików (jak
+ *  PoisonMobEffect w Java), nigdy poniżej 1 HP – ten próg wymusza silnik
+ *  przy zadawaniu obrażeń, nie sama pulsacja. */
+export function poisonPulses(before: number, elapsed: number, amplifier: number): number {
+  const interval = 25 >> Math.max(0, Math.floor(amplifier));
+  const after = Math.max(0, before - elapsed);
+  return Math.max(0, Math.floor(before / interval) - Math.floor(after / interval));
 }
 export function effectClock(remainder: number, dt: number) {
   const seconds = Math.max(0, remainder) + (Number.isFinite(dt) ? Math.max(0, dt) : 0);

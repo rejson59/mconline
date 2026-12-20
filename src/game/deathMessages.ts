@@ -21,6 +21,7 @@ export type DeathCause =
 const MOB_LABELS: Record<string, string> = {
   zombie: 'Zombie',
   skeleton: 'Szkielet',
+  bogged: 'Bagniak',
   creeper: 'Creeper',
   spider: 'Pająk',
   enderman: 'Enderman',

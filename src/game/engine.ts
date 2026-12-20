@@ -73,7 +73,7 @@ const HELD_LIGHT_ITEMS: ReadonlySet<number> = new Set<number>([
 ]);
 
 /** Mobs that attack the player – used for the night/cave spawn cap. */
-const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton', 'pillager', 'ravager', 'piglin', 'hoglin', 'zombified_piglin']);
+const HOSTILE_MOBS: ReadonlySet<MobType> = new Set<MobType>(['zombie', 'creeper', 'skeleton', 'bogged', 'spider', 'enderman', 'slime', 'ghast', 'blaze', 'wither_skeleton', 'pillager', 'ravager', 'piglin', 'hoglin', 'zombified_piglin']);
 import { Inventory, RECIPES, mergeable, copyStack, type Stack } from './inventory';
 import { arraySlots, quickMove, swapSlots, collectStacks, distributeCursor, slotLimit, type StackSlot, type SlotArea, type SlotAction } from './inventoryNavigation';
 import { COMMANDS, commandByName, searchCommands } from './commands';
@@ -395,6 +395,7 @@ const EFFECT_META: Record<Exclude<PotionEffectId, 'none'>, { icon: string; name:
   regen: { icon: '✚', name: 'Regeneracja' },
   absorption: { icon: '♥', name: 'Absorpcja' },
   wither: { icon: '☠', name: 'Zaraza' },
+  poison: { icon: '🧪', name: 'Zatrucie' },
   hunger: { icon: '🍖', name: 'Głód' },
   bad_omen: { icon: '👹', name: 'Zły Omen' },
   hero: { icon: '🏆', name: 'Bohater Wioski' },
@@ -412,6 +413,7 @@ export const MOB_NAMES: Record<MobType, string> = {
   creeper: 'Creeper',
   spider: 'Pająk',
   skeleton: 'Szkielet',
+  bogged: 'Bagniak',
   villager: 'Mieszkaniec',
   wandering_trader: 'Wędrujący kupiec',
   golem: 'Żelazny golem',
@@ -4168,6 +4170,13 @@ export class Game {
       if (id === 'wither' && next.pulses > 0 && this.mode === 'survival' && this.health > 0) {
         this.damage(next.pulses, false, true, 'normal', { kind: 'wither' });
       }
+      // 4.52.9 (1.21): Zatrucie omija pancerz, ale nigdy nie zabija – jak
+      // PoisonMobEffect w Java (próg 1 HP). Przyczyna techniczna, bo zejść
+      // od trucizny nie można.
+      if (id === 'poison' && next.pulses > 0 && this.mode === 'survival' && this.health > 1) {
+        const capped = Math.min(next.pulses, this.health - 1);
+        if (capped > 0) this.damage(capped, false, true, 'normal', { kind: 'generic' });
+      }
       if (id === 'hunger' && this.mode === 'survival') this.addExhaustion(0.5 * clock.ticks / 20);
       if (next.effect) {
         this.storeEffect(next.effect);
@@ -5560,7 +5569,7 @@ export class Game {
         const map: Record<string, MobType> = {
           pig: 'pig', swinia: 'pig', świnia: 'pig', sheep: 'sheep', owca: 'sheep', zombie: 'zombie',
           cow: 'cow', krowa: 'cow', chicken: 'chicken', kurczak: 'chicken', creeper: 'creeper',
-          spider: 'spider', pająk: 'spider', pajak: 'spider', skeleton: 'skeleton', szkielet: 'skeleton',
+          spider: 'spider', pająk: 'spider', pajak: 'spider', skeleton: 'skeleton', szkielet: 'skeleton', bogged: 'bogged', bagniak: 'bogged',
           wolf: 'wolf', wilk: 'wolf', pies: 'wolf',
           villager: 'villager', mieszkaniec: 'villager', wieśniak: 'villager', wiesniak: 'villager',
           golem: 'golem', zelazny_golem: 'golem', 'żelazny_golem': 'golem',
@@ -5585,7 +5594,7 @@ export class Game {
         };
         const t = map[raw];
         if (!t) {
-          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, camel, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton, warden');
+          this.message('Moby: pig, sheep, cow, chicken, wolf, horse, camel, cat, goat, squid, glow_squid, axolotl, dolphin, pillager, ravager, zombie, creeper, spider, skeleton, bogged, villager, wandering_trader, piglin, hoglin, zombified_piglin, golem, enderman, slime, ghast, blaze, wither_skeleton, warden');
           break;
         }
         const d = this.lookDir();
@@ -7747,6 +7756,9 @@ export class Game {
               this.unlock('guardian');
             } else {
               this.damage(a.power, false, false, 'normal', a.pvpOwner ? { kind: 'pvp', attacker: this.netPlayers?.find((pl) => pl.id === a.pvpOwner)?.name ?? 'gracz' } : { kind: 'arrow', source: a.from ? mobDisplayName(a.from.type) : 'Szkielet' });
+              // 4.52.9 (1.21): strzały Bagniaka zatruwają (4 s, Zatrucie I);
+              // tarcza zablokowała już trafienie wyżej, więc efekt nie wchodzi.
+              if (!a.pvpOwner && a.from?.type === 'bogged') this.applyEffect('poison', 4, 0);
               this.body.vel.x += dir.x * 2.5;
               this.body.vel.z += dir.z * 2.5;
             }
@@ -10290,7 +10302,10 @@ export class Game {
         const pos = tryPos(18, 40);
         if (pos && IS_SOLID[pos.top] && pos.top !== B.LEAVES) {
           const roll = Math.random();
-          const type: MobType = roll < 0.25 ? 'creeper' : roll < 0.6 ? 'zombie' : 'skeleton';
+          // 4.52.9 (1.21): Bagniak pojawia się w Bagnie zamiast szkieletu
+          // (jak w Java – torfowiska to jego teren łowiecki).
+          const swamp = this.world.surface(pos.x, pos.z).biome === 'Bagno';
+          const type: MobType = roll < 0.25 ? 'creeper' : roll < 0.6 ? 'zombie' : swamp ? 'bogged' : 'skeleton';
           this.spawnMob(type, pos.x, pos.y + 0.1, pos.z);
         }
       }
@@ -11175,6 +11190,14 @@ export class Game {
       this.spawnDrop(I.BONE, 1 + (Math.random() < 0.5 ? 1 : 0), x, y, z);
       if (Math.random() < 0.5) this.spawnDrop(I.ARROW, 1 + Math.floor(Math.random() * 3), x, y, z);
       if (Math.random() < 0.08) this.spawnDrop(I.BOW, 1, x, y, z);
+    } else if (m.type === 'bogged') {
+      // 4.52.9: dropy według przypiętej tabeli 26.4 (strzałka 0–2, kość 0–2;
+      // trzeci pool – Strzała zatrucia przy zabiciu przez gracza – bez osobnego
+      // przedmiotu w grze, na razie pominięty).
+      const arrows = Math.floor(Math.random() * 3);
+      if (arrows > 0) this.spawnDrop(I.ARROW, arrows, x, y, z);
+      const bones = Math.floor(Math.random() * 3);
+      if (bones > 0) this.spawnDrop(I.BONE, bones, x, y, z);
     } else if (m.type === 'wolf') {
       if (Math.random() < 0.6) this.spawnDrop(I.BONE, 1, x, y, z);
     } else if (m.type === 'golem') {
@@ -11253,7 +11276,8 @@ export class Game {
         else if (m.type === 'skeleton') {
           this.spawnDrop(I.BONE, 1, x, y, z);
           if (Math.random() < 0.5) this.spawnDrop(I.ARROW, 1, x, y, z);
-        } else if (m.type === 'wolf') this.spawnDrop(I.BONE, 1, x, y, z);
+        } else if (m.type === 'bogged') this.spawnDrop(Math.random() < 0.5 ? I.ARROW : I.BONE, 1, x, y, z);
+        else if (m.type === 'wolf') this.spawnDrop(I.BONE, 1, x, y, z);
       };
       for (let i = 0; i < m.bonusLoot; i++) if (Math.random() < 0.6) reroll();
       m.bonusLoot = 0;

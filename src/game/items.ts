@@ -149,7 +149,7 @@ export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 
 /** 2.4: effect a potion applies when drunk ('none' = base awkward brew).
  *  4.52: 'wither' (Zaraza – cios witherowego szkieleta) i 'hunger' (Głód –
  *  zgniłe mięso) nie mają własnych mikstur, ale żyją w tym samym systemie. */
-export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero' | 'darkness';
+export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero' | 'darkness' | 'poison';
 
 export interface ItemDef {
   id: number;

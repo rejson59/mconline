@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.45.1 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.0 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.0 — Bagniak i cel Java 26.4
+
+Pierwsza partia aktualizacji **1.21 „Tricky Trials”**: na bagnach pojawia się **Bagniak** – bagienny kuzyn szkieletu (16 HP, model i głos szkieletu) z łukiem, którego strzały nakładają **Zatrucie** (4 s, poziom I; omija pancerz, ale nigdy nie schodzi poniżej 1 HP – jak PoisonMobEffect w Java). Efekt zapisuje się w profilu; dropy według przypiętej tabeli łupów 26.4 (strzały i kości po 0–2). Równolegle **cel parności podniesiono z Java 26.3 do 26.4**: przypięto korpus 2107 receptur (+65: cegły śnieżne/lodowe, kalcyt, warzenie mrozu), przejrzano różnice i przepięto audyty/receipt. Świadomie bez: buzdyganu, wichrzyka, komór próbnych, zielonej tekstury Bagniaka, Strzały zatrucia i współdzielenia Bagniaka w multiplayerze. [Zakres i granice wycinka](docs/BOGGED-4.46.md); [przypięcie referencji 26.4](docs/JAVA-26.4-MIGRATION.md).
 
 ## Wersja 4.45.1 — konsolidacja Supabase i utwardzenie bezpieczeństwa
 

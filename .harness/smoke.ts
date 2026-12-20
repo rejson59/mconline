@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.8', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Paczki odwagi', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.9', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Bagniak', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,7 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.9 highlights mention the bogged release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.9/.test(h.title) && /Bagniak/i.test(h.text) && /Zatrucie/i.test(h.text)));
   check('4.52.7 highlights mention the trails release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.7/.test(h.title) && /wielbłąd/i.test(h.text)));
   check('4.52.6 highlights mention the deep dark release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.6/.test(h.title) && /warden/i.test(h.text)));
   check('4.52.5 highlights mention the caves release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.5/.test(h.title) && /jaskini/i.test(h.text)));
@@ -4874,7 +4875,7 @@ section('2.18: moby 1:1 z Minecrafta');
 {
   // --- modele
   // 2.23: doszły modele wariantów biomowych (krowa ciepła/zimna, zimna świnia, zimowa kura)
-  eq('20 modeli mobów (15 typów + wełna + 4 warianty)', mobModelCount(), 20);
+  eq('21 modeli mobów (16 typów + wełna + 4 warianty)', mobModelCount(), 21);
   const required = ['pig', 'cow', 'sheep', 'sheep_wool', 'chicken', 'creeper', 'zombie', 'skeleton', 'spider', 'wolf', 'villager', 'golem', 'enderman', 'slime', 'ghast'];
   eq('wszystkie modele są na liście', required.filter((t) => MOB_MODELS[t]).length, required.length);
   eq('skórki mobów 1:1 z paczki', Object.keys(MOB_SKINS).length, 25);
@@ -11227,6 +11228,26 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   pig.dispose();
   hog.dispose();
   zp.dispose();
+}
+
+// =================================================== 4.52.9: Bagniak i Zatrucie
+{
+  section('4.52.9: Bagniak (1.21) — model, klasyfikacja i efekt Zatrucie');
+  const { isTimedEffect, maxAmplifier, poisonPulses, advanceEffect } = await import('../src/game/statusEffects');
+  const { isHostileMob, isUndeadMob } = await import('../src/game/mobs');
+  const { MOB_MODELS } = await import('../src/game/mobModels');
+  const { MOB_NAMES } = await import('../src/game/engine');
+  const { mobDisplayName } = await import('../src/game/deathMessages');
+  check('bogged is a hostile undead mob', isHostileMob('bogged') && isUndeadMob('bogged'));
+  check('poison is a persisted timed effect with two levels', isTimedEffect('poison') && maxAmplifier('poison') === 1);
+  check('poison pulses every 25 ticks at level I', poisonPulses(100, 25, 0) === 1 && poisonPulses(25, 25, 0) === 1 && poisonPulses(24, 24, 0) === 0);
+  check('poison pulses twice as fast at level II', poisonPulses(100, 25, 1) === 2);
+  {
+    const adv = advanceEffect({ id: 'poison', ticks: 50, amplifier: 0 }, 50);
+    check('poison decays to nothing and emits one pulse per interval', adv.pulses === 2 && adv.effect === undefined);
+  }
+  check('bogged reuses the skeleton model like Java', MOB_MODELS.bogged?.skin === 'skeleton' && MOB_MODELS.bogged.parts.length === MOB_MODELS.skeleton.parts.length);
+  check('bogged has Polish names in HUD and death messages', MOB_NAMES.bogged === 'Bagniak' && mobDisplayName('bogged') === 'Bagniak');
 }
 
 // =================================================== 4.52.5: kolejka mobów
