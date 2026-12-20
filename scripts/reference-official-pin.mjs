@@ -1,11 +1,11 @@
 /** Pinned official metadata contract, shared by CLI and server; no I/O. */
 export const PIN = Object.freeze({
-  version: "26.3",
-  manifestSHA1: "80608ff6753705b6a82e2cb86a5937d4d233abd4",
+  version: "26.4",
+  manifestSHA1: "939140a66838424aa7b3e2e2457bdfba2577f29c",
   manifestURL:
-    "https://piston-meta.mojang.com/v1/packages/80608ff6753705b6a82e2cb86a5937d4d233abd4/26.3.json",
-  clientSHA1: "e877b6a07acd633fb3bb475002175cec036e7b87",
-  clientBytes: 41483720,
+    "https://piston-meta.mojang.com/v1/packages/939140a66838424aa7b3e2e2457bdfba2577f29c/26.4.json",
+  clientSHA1: "4c2bf9e253762186ec9d85a4583ace96caa2a82e",
+  clientBytes: 42626456,
   storageURL: "https://hzbqzfimtroixnldzjeq.supabase.co/storage/v1/status",
 });
 export function validateManifest(manifest, pin = PIN) {

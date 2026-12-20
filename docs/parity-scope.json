@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "target": "26.3",
+  "target": "26.4",
   "complete": false,
   "weightPolicy": "Uncalibrated: null is unknown, never equal weights or zero effort. Do not divide completed rows by row count. Scope contains broad capabilities plus separately credited narrow comparisons; weights must avoid overlap before closure.",
   "records": [
@@ -750,7 +750,7 @@
         "docs/benchmarks/trapdoor-uv-4.35.json"
       ],
       "comparison": {
-        "target": "26.3",
+        "target": "26.4",
         "kind": "reference-data"
       }
     },
@@ -764,7 +764,7 @@
         "docs/benchmarks/trapdoor-item-4.36.json"
       ],
       "comparison": {
-        "target": "26.3",
+        "target": "26.4",
         "kind": "reference-data"
       }
     }

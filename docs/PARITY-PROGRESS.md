@@ -1,6 +1,6 @@
 # Jeden pasek postępu — audyt bazowy 2026-11-07
 
-Cel: jeden zbiorczy pasek drogi do własnej implementacji **Java 26.3**, a nie średnia z 20 równych działów, licznik aktualizacji, linii kodu czy zielonych testów. Audyt nie zmienia działającej gry **4.37.0**.
+Cel: jeden zbiorczy pasek drogi do własnej implementacji **Java 26.4**, a nie średnia z 20 równych działów, licznik aktualizacji, linii kodu czy zielonych testów. Audyt nie zmienia działającej gry **4.37.0**.
 
 ## Co rzeczywiście policzono
 
@@ -19,7 +19,7 @@ Przypięty inwentarz referencji: **1290 definicji blockstates**, **1660 definicj
 
 ## Nowe porównanie craftingu z runtime
 
-Dotychczasowy audyt 26.3 porównywał próbkę starych fixture JSON. Nowy porównuje znormalizowane dane z **rzeczywistej listy `RECIPES`** z przypiętym korpusem 26.3:
+Dotychczasowy audyt 26.3 porównywał próbkę starych fixture JSON. Nowy porównuje znormalizowane dane z **rzeczywistej listy `RECIPES`** z przypiętym korpusem 26.4:
 
 - **23 receptury: zgodny kształt/składniki i wynik danych** w części z jawną mapą nazw;
 - **1179**: brak dopasowania w tym ograniczonym mapowaniu — **nie oznacza automatycznie braku receptury w grze**;
@@ -33,7 +33,7 @@ Nie zgadujemy nazw przedmiotów po polskich etykietach. Ogólny alias `planks` n
 
 ## Rejestr prac i reguła wspólnego paska
 
-`docs/parity-scope.json` jest pierwszym otwartym rejestrem: **69 wpisów** z kryteriami i ścieżkami dowodów. Obecnie 61 to obszary częściowe, 6 jest niesprawdzonych, a 2 to wąskie porównania geometrii/UV włazu z danymi 26.3. Te dwa wpisy nie oznaczają dwóch w pełni ukończonych systemów gry. Sam plik źródłowy przy częściowym wpisie wskazuje obszar pracy, nie potwierdza zgodności.
+`docs/parity-scope.json` jest pierwszym otwartym rejestrem: **69 wpisów** z kryteriami i ścieżkami dowodów. Obecnie 61 to obszary częściowe, 6 jest niesprawdzonych, a 2 to wąskie porównania geometrii/UV włazu z danymi referencyjnymi (26.3, bajtowo identyczne w 26.4). Te dwa wpisy nie oznaczają dwóch w pełni ukończonych systemów gry. Sam plik źródłowy przy częściowym wpisie wskazuje obszar pracy, nie potwierdza zgodności.
 
 **69 nie jest nową liczbą etapów do końca.** Rejestr nie jest kompletny; duże obszary trzeba rozbić na zachowania i rozliczyć zależności. Nie wolno obliczać `2/69`, przypisywać każdemu wpisowi tej samej wagi ani podwójnie naliczać wąskiego porównania i nadrzędnego systemu.
 

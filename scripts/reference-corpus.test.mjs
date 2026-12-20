@@ -518,7 +518,7 @@ test("target stays pinned to the repo migration lock; official bytes are not fix
   );
   assert.equal(PIN.version, lock.target);
   assert.equal(lock.status, "migration-target-not-runtime-parity");
-  assert.equal(PIN.clientBytes, 41483720);
+  assert.equal(PIN.clientBytes, 42626456);
 });
 
 test("generated plans are immutable, cache-only and reject symlink destinations", async (t) => {

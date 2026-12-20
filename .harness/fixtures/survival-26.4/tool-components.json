@@ -23,6 +23,7 @@
       "speed_multiplier": "minecraft:cooking/speed_default"
     },
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 15
     },
@@ -84,6 +85,7 @@
       "speed_multiplier": "minecraft:cooking/speed_default"
     },
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 15
     },
@@ -146,6 +148,7 @@
       "speed_multiplier": "minecraft:cooking/speed_default"
     },
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 15
     },
@@ -206,6 +209,7 @@
       "speed_multiplier": "minecraft:cooking/speed_default"
     },
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 15
     },
@@ -271,6 +275,7 @@
       "speed_multiplier": "minecraft:cooking/speed_default"
     },
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 15
     },
@@ -327,6 +332,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 5
     },
@@ -384,6 +390,7 @@
     "minecraft:block_transformer": "minecraft:axe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 5
     },
@@ -442,6 +449,7 @@
     "minecraft:block_transformer": "minecraft:shovel",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 5
     },
@@ -498,6 +506,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 5
     },
@@ -559,6 +568,7 @@
     "minecraft:block_transformer": "minecraft:hoe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 5
     },
@@ -615,6 +625,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 14
     },
@@ -672,6 +683,7 @@
     "minecraft:block_transformer": "minecraft:axe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 14
     },
@@ -730,6 +742,7 @@
     "minecraft:block_transformer": "minecraft:shovel",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 14
     },
@@ -786,6 +799,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 14
     },
@@ -847,6 +861,7 @@
     "minecraft:block_transformer": "minecraft:hoe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 14
     },
@@ -903,6 +918,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 22
     },
@@ -960,6 +976,7 @@
     "minecraft:block_transformer": "minecraft:axe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 22
     },
@@ -1018,6 +1035,7 @@
     "minecraft:block_transformer": "minecraft:shovel",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 22
     },
@@ -1074,6 +1092,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 22
     },
@@ -1135,6 +1154,7 @@
     "minecraft:block_transformer": "minecraft:hoe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 22
     },
@@ -1191,6 +1211,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 10
     },
@@ -1248,6 +1269,7 @@
     "minecraft:block_transformer": "minecraft:axe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 10
     },
@@ -1306,6 +1328,7 @@
     "minecraft:block_transformer": "minecraft:shovel",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 10
     },
@@ -1362,6 +1385,7 @@
     ],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 10
     },
@@ -1423,6 +1447,7 @@
     "minecraft:block_transformer": "minecraft:hoe",
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:default",
     "minecraft:enchantable": {
       "value": 10
     },
@@ -1464,6 +1489,7 @@
     "minecraft:attribute_modifiers": [],
     "minecraft:break_sound": "minecraft:entity.item.break",
     "minecraft:damage": 0,
+    "minecraft:dispense_behavior": "minecraft:shears",
     "minecraft:enchantments": {},
     "minecraft:interact_animation": {},
     "minecraft:item_model": "minecraft:shears",

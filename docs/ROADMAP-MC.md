@@ -4,12 +4,12 @@
 
 1. **Ustalamy najbliższą wersję gry** – uczciwie, po poziomie treści, nie po etykiecie UI.
 2. **Sprawdzamy, co zmieniło się w następnej oficjalnej aktualizacji Minecrafta**
-   (kolejność historii: 1.13 → 1.14 → … → 1.21 → 26.x → 26.3).
+   (kolejność historii: 1.13 → 1.14 → … → 1.21 → 26.x → 26.3 → 26.4).
 3. **Budujemy dokładnie tę aktualizację** jako kolejny patch `4.x.y` — bez pytania
    o kierunek. Changelog prowadzimy jak u Mojanga: `RELEASE_HIGHLIGHTS`
    w `src/utils/version.ts` (kazdy wpis = jedna aktualizacja Mojang albo jej część).
-4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.3**
-   (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.3/`).
+4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.4**
+   (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.4/`).
 
 ## Uczciwa mapa (stan na 4.52.8)
 
@@ -18,7 +18,7 @@
 | UI / tekstury / modele | **1.20.4** | `MINECRAFT_TARGET`, HUD, ekrany Java — wzorzec wyglądu |
 | Głębia systemów | **~1.16–1.17** | redstone prawie pełny, wioski 1.14, netherite, Kres + Smok, enchant/brewing/kowadło |
 | Zawartość świata | **~1.14–1.20.5** | 4.52.1 dołożył ocean (1.13), 4.52.2+4.52.3 najeźdźców i resztę1.14, 4.52.4 pigliny (1.16), 4.52.5 jaskinie i klify (1.17), 4.52.6 głęboki mrok (1.19), 4.52.7 ślady i opowieści (1.20), 4.52.8 paczki odwagi (1.20.5: torby); bez światogenów1.18/1.20 (biomy), brakuje dużej części 1.21+ |
-| Cel parności | **Java 26.3** | `docs/parity-scope.json`, `docs/PARITY-PROGRESS.md` |
+| Cel parności | **Java 26.4** | `docs/parity-scope.json`, `docs/PARITY-PROGRESS.md`, [JAVA-26.4-MIGRATION.md](JAVA-26.4-MIGRATION.md) |
 
 Etykieta **„1.20.4"** w UI opisuje **wzorzec tekstur, modeli i zachowania**
 (opis w `MINECRAFT_TARGET`), **nie poziom treści gry**. Poziom treści mierzymy
@@ -37,7 +37,7 @@ etykiety, dopóki treść jej nie dogoni.
 | 6 | **1.20 – Reszta** (trimy zbroi, wielbłąd, wiśnie, archeologia) | ✅ **4.52.7** (szablony trimów+stół kowalski, wielbłąd, sadzonki wiśni, szczotka/podejrzany piasek/żwir, ozdobny garnek,8 skorup; biom wiśniowy, sniffer, wiszące tabliczki i wzór na modelu OUT) |
 | 7 | **1.20.5–1.20.6** (bundle, nowe składniki stackowania) | ✅ **4.52.8** (torba8 slotów/64 szt. z UI i limitem; auto-fill i otwieranie z ekwipunku OUT) |
 | 8 | **1.21 – Trial Chambers** (mace, breeze, bogged) | ⬜ **Następny** |
-| 9 | **1.21.x → 26.1 → 26.2 → 26.3** | ⬜ cel: **Java 26.3** |
+| 9 | **1.21.x → 26.1 → 26.2 → 26.3 → 26.4** | ⬜ cel: **Java 26.4** (cegły śnieżne/lodowe, kalcyt, mroźne warzenie, frostbite — patrz [JAVA-26.4-MIGRATION.md](JAVA-26.4-MIGRATION.md)) |
 
 Kolejne wpisy tej tabeli i wpisy `RELEASE_HIGHLIGHTS` aktualizujemy przy
 każdym wydaniu — to jest nasz changelog w stylu Mojang.

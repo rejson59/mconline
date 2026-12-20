@@ -275,7 +275,10 @@ export function audit({ offline = false } = {}) {
       "No saves, servers, backend migrations, IDs or runtime version labels changed.",
     ],
   };
-  const dest = path.join(ROOT, "docs/benchmarks/java-26.3-audit.json");
+  const dest = path.join(
+    ROOT,
+    "docs/benchmarks/java-" + lock.target + "-audit.json",
+  );
   fs.writeFileSync(dest, JSON.stringify(report, null, 2) + "\n");
   console.log(
     `Target Java ${lock.target}: ${report.assetIndex.files} file paths indexed; ${report.recipeCorpus.recipes} recipes parsed.`,

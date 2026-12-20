@@ -180,7 +180,8 @@ test("lock uses immutable commits/checksums and separates migration target from 
       new URL("../docs/java-reference.lock.json", import.meta.url),
     ),
   );
-  assert.equal(lock.target, "26.3");
+  assert.equal(lock.target, "26.4");
+  assert.equal(lock.newerRelease.id, "26.4.1");
   assert.equal(lock.runtimeReference, "1.20.4");
   assert.equal(lock.status, "migration-target-not-runtime-parity");
   for (const sha of Object.values(lock.sources))
@@ -196,7 +197,7 @@ test("lock uses immutable commits/checksums and separates migration target from 
 test("committed report includes every legacy sample without pretending boat is implemented", () => {
   const report = JSON.parse(
     fs.readFileSync(
-      new URL("../docs/benchmarks/java-26.3-audit.json", import.meta.url),
+      new URL("../docs/benchmarks/java-26.4-audit.json", import.meta.url),
     ),
   );
   const files = fs.readdirSync(
@@ -213,9 +214,9 @@ test("committed report includes every legacy sample without pretending boat is i
     report.legacySample.find((r) => r.name === "oak_boat").referenceOnly,
     false,
   );
-  assert.equal(report.target, "26.3");
-  assert.equal(report.assetIndex.files, 28111);
-  assert.equal(report.recipeCorpus.recipes, 2042);
+  assert.equal(report.target, "26.4");
+  assert.equal(report.assetIndex.files, 28964);
+  assert.equal(report.recipeCorpus.recipes, 2107);
   assert.equal(
     Object.values(report.recipeCorpus.types).reduce((a, b) => a + b, 0),
     report.recipeCorpus.recipes,

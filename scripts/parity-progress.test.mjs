@@ -255,7 +255,7 @@ test("ingredient multiplicity in shapeless recipes is preserved", () => {
 test("stored live scope keeps unknown weights and cannot publish a bogus global score", () => {
   const s = JSON.parse(fs.readFileSync("docs/parity-scope.json", "utf8"));
   validateScope(s);
-  assert.equal(s.target, "26.3");
+  assert.equal(s.target, "26.4");
   assert.equal(s.complete, false);
   assert.equal(overallProgress(s).percent, null);
   for (const row of s.records)
