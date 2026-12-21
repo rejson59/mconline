@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';
 import { fixtureDB } from './fixtures/shared-state-db.mjs';
 const db = await fixtureDB(),
   alice = crypto.randomUUID(),
@@ -211,6 +212,22 @@ try {
   const held = (await exchange(bob, [], refs, { d: 'o', x: 65, y: 65, z: 64 })).regions[0];
   const sneak = (await exchange(alice, [], refs, { d: 'o', x: 64.2, y: 65, z: 64.2 })).regions[0];
   check('an active owner keeps the region against a closer viewer', sneak.owner === held.owner && sneak.epoch === held.epoch);
+  // 4.52.13: każdy typ moba z klienta musi przejść walidator SQL – jeden
+  // nieznany typ odrzuca CAŁĄ wymianę regionu (zamarznięte moby, wycofane
+  // ciosy, spam „Nieprawidłowa encja.”). Lista jest czytana z typu MobType,
+  // nie z ręcznej kopii, więc nowy mob nie zablokuje regionów po cichu.
+  const mobSource = await fs.readFile(new URL('../src/game/mobs.ts', import.meta.url), 'utf8');
+  const union = /export type MobType = ([^;]+);/.exec(mobSource)?.[1] ?? '';
+  const clientTypes = [...union.matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  check('client MobType union is parsed', clientTypes.length >= 30 && clientTypes.includes('bogged'));
+  const validate = async (mobs) => {
+    try { await one('select mconline_validate_mobs($1) v', [JSON.stringify(mobs)]); return true; }
+    catch { return false; }
+  };
+  for (const type of clientTypes) {
+    check(`SQL mob validator accepts client type ${type}`, await validate([{ id: 'type-pin', type, state: {}, pos: [0, 0, 0], vel: [0, 0, 0], home: [0, 0, 0] }]));
+  }
+  check('SQL mob validator still rejects unknown types', !(await validate([{ id: 'type-pin', type: 'shulker', state: {}, pos: [0, 0, 0], vel: [0, 0, 0], home: [0, 0, 0] }])));
   console.log(`${checks} shared-mob PostgreSQL checks passed`);
 } finally {
   await db.close();

@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.3 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.4 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.4 — Ożywione moby
+
+Naprawa **mobów i walki na świecie publicznym**: serwerowa baza odrzucała wymianę mobów komunikatem **„Nieprawidłowa encja.”**, gdy w regionie (128×128) był jakikolwiek mob spoza starej, czternastotypowej listy walidatora – koń, kałamarnica, delfin, pillager, ravager, wędrujący kupiec, piglin, hoglin, blaze, szkielet mroczny, świetlik, aksolotl, koza, warden, wielbłąd, bagniak… W efekcie **wszystkie moby w regionie zamarzały w miejscu** (wspólne AI działa tylko przez wymianę z serwerem), **ciosy wycofywały się z błędem przy każdym trafieniu** (mob „odżywał”), a gra sypała komunikatami – dokładnie: „moby nie ruszają się w ogóle i nie można z nimi walczyć”. Poprawka rozszerza walidator na **wszystkie 32 typy MobType klienta** i jest już **zastosowana na żywo w Supabase** (działa natychmiast, bez aktualizacji gry i bez resetów danych). Nowy kontrakt: `scripts/test-shared-mobs-sql.mjs` czyta typy wprost z `MobType` i sprawdza behawioralnie, że każdy przechodzi walidator (a nieznany typ jest nadal odrzucany) – nowy mob nie zablokuje już regionów po cichu przy następnej aktualizacji.
 
 ## Wersja 4.46.3 — Bezpieczny zapis
 

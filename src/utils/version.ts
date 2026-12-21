@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.12';
-export const GAME_RELEASE_NAME = 'Bezpieczny zapis';
+export const GAME_VERSION = '4.52.13';
+export const GAME_RELEASE_NAME = 'Ożywione moby';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.13: Ożywione moby',
+    text: 'Moby na świecie publicznym znowu chodzą i da się z nimi walczyć. Serwerowa baza odrzucała wymianę mobów komunikatem „Nieprawidłowa encja.”, gdy w regionie był jakikolwiek typ spoza starej listy czternastu – koń, kałamarnica, pillager, wielbłąd, warden, bagniak i inne. Wtedy wszystkie moby w regionie zamarzały w miejscu, ciosy wycofywały się z błędem przy każdym trafieniu, a gra sypała komunikatami. Walidator serwera akceptuje teraz wszystkie 32 typy mobów gry (poprawka działa od razu, bez aktualizacji gry), a test pilnuje zgodności listy z klientem, więc nowy mob nie zablokuje regionów przy następnej aktualizacji.',
+  },
   {
     title: '4.52.12: Bezpieczny zapis',
     text: 'Naprawa zapisu w chmurze i stabilności: światy stworzone przed zalogowaniem (identyfikatory gościnne) nie są już odrzucane przez serwer z komunikatem „Nieprawidłowy identyfikator świata” – przy pierwszym zapisie dostają poprawny identyfikator konta, trafiają do chmury i znikają z pętli ponowień, która co chwilę pokazywała błąd. Autozapis przestał przeliczać JSON wszystkich światów przy każdym zapisie (przycinał grę przy większych światach), a nagła utrata połączenia z serwerem publicznym ponawia subskrypcję do trzech razy, zamiast od razu rozłączać sesję. Kopie lokalne pozostają nietknięte.',
