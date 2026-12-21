@@ -11,7 +11,7 @@
 4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.4**
    (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.4/`).
 
-## Uczciwa mapa (stan na 4.52.13)
+## Uczciwa mapa (stan na 4.52.14)
 
 | Warstwa | Poziom | Dowód |
 | --- | --- | --- |
@@ -44,7 +44,7 @@ każdym wydaniu — to jest nasz changelog w stylu Mojang.
 
 ## Reguły wydawnicze
 
-- Numeracja: `4.51.x` = patche silnika, `4.52.x` = patche treści (walka → ocean → najeźdźcy…) i poprawki linii 4.46 (`4.52.12` = zapis w chmurze, `4.52.13` = współdzielone moby).
+- Numeracja: `4.51.x` = patche silnika, `4.52.x` = patche treści (walka → ocean → najeźdźcy…) i poprawki linii 4.46 (`4.52.12` = zapis w chmurze, `4.52.13` = współdzielone moby, `4.52.14` = zegar trafień PvP).
 - Każde wydanie: `reference:survival` + `progress:audit` + `npm test` + `npm run build` zielone.
 - Bez resetów zapisów; zmiany przedmiotowe nie wymagają migracji Supabase.
 - **4.52.2 „Kres"** został anulowany przez audyt — Kres, Elytra, End City, Smok,

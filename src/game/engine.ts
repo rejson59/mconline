@@ -6155,7 +6155,9 @@ export class Game {
   }
   private combatEvent(kind: 'melee' | 'arrow', origin: THREE.Vector3, direction: THREE.Vector3): CombatEvent {
     const stack = this.selectedStack();
-    return { uid: `${this.net!.id}:${crypto.randomUUID()}`, d: this.isInNether ? 'n' : 'o', kind, at: Date.now(),
+    // 4.52.14: stempel czasem serwera (z offsetu z poll) – własny zegar gracza
+    // nie może już unieważniać trafień („Nieaktualne trafienie.” przy >2,5 s).
+    return { uid: `${this.net!.id}:${crypto.randomUUID()}`, d: this.isInNether ? 'n' : 'o', kind, at: this.net?.serverTime?.() ?? Date.now(),
       origin: origin.toArray(), direction: direction.toArray(), weapon: stack?.id ?? 0,
       sharpness: Math.min(5, enchLevel(stack, 'sharpness')), knockback: Math.min(2, enchLevel(stack, 'knockback')),
       strength: this.hasEffect('strength'), sprint: this.sprinting };
@@ -6172,7 +6174,9 @@ export class Game {
   }
   private receiveCombat(from: string, hit: CombatEvent, to?: string) {
     const net = this.net;
-    if (!net || from === net.id || (to && to !== '*' && to !== net.id) || !validCombat(hit) ||
+    // 4.52.14: świeżość trafienia oceniana w tym samym zegarze co stempel
+    // nadawcy (czas serwera), nie w zegarze odbiorcy.
+    if (!net || from === net.id || (to && to !== '*' && to !== net.id) || !validCombat(hit, net.serverTime?.() ?? Date.now()) ||
         hit.d !== (this.isInNether ? 'n' : 'o') || this.ui === 'dead' || this.mode === 'creative' || performance.now() < this.pvpProtectedUntil) return;
     const p = this.combatPlayers.get(from);
     if (!p || p.d !== hit.d || p.alive === false || performance.now() - p.seen > 2500 ||
@@ -6186,8 +6190,11 @@ export class Game {
     if (hit.kind === 'melee') {
       // Rendering intentionally lags network poses by 120–320 ms. Accept a
       // recent local body position too, but never an old teleport location.
+      // 4.52.14: świeżość historii oceniamy czasem LOKALNYM odbiorcy (retention
+      // poniżej też jest lokalna) – porównywanie z `at` nadawcy (dwa zegary)
+      // odrzucało poprawne trafienia przy już 500 ms różnicy zegarów graczy.
       const positions = [this.body.pos.toArray(), ...(this.playerHistory ?? []).filter(sample =>
-        Math.abs(hit.at - sample.at) <= 500 && this.body.pos.distanceTo(new THREE.Vector3(...sample.pos)) < 3).map(sample => sample.pos)];
+        Date.now() - sample.at <= 500 && this.body.pos.distanceTo(new THREE.Vector3(...sample.pos)) < 3).map(sample => sample.pos)];
       const visible = positions.some(pos => {
         const dist = playerRay(hit.origin, hit.direction, pos, 4.25, this.body.h);
         return dist !== null && this.clearShot(o.x, o.y, o.z, dir.x, dir.y, dir.z, dist);

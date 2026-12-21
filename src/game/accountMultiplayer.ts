@@ -117,9 +117,14 @@ class AccountChannel {
   private inFlight = false;
   private subscribed = false;
   private failures = 0;
+  /** 4.52.14: przesunięcie zegara serwera (now_ms z poll) – trafienia PvP są
+   *  stemplowane czasem serwera, więc zegar gracza nie może ich unieważnić. */
+  private clockOffsetMs = 0;
+  private clockSampled = false;
   onRevisions?: (rev: { blockRev: number; plotRev: string; dropRev: string }) => void;
   onPing?: (ms: number) => void;
   constructor(private request: (op: string, args?: unknown) => Promise<any>, private cursor: number) {}
+  serverTime(): number { return Date.now() + this.clockOffsetMs; }
   on(kind: string, _filter: unknown, callback: (value?: any) => void) { this.listeners.push({ kind, callback }); return this; }
   subscribe(callback: (status: string) => void) {
     this.status = callback;
@@ -167,6 +172,11 @@ class AccountChannel {
       if (this.stopped) return;
       const elapsed = performance.now() - started;
       this.onPing?.(Math.round(elapsed));
+      if (Number.isFinite(data.now_ms)) {
+        const sample = Number(data.now_ms) - Date.now();
+        this.clockOffsetMs = this.clockSampled ? this.clockOffsetMs * 0.75 + sample * 0.25 : sample;
+        this.clockSampled = true;
+      }
       const acknowledged = new Set(batch.map(m => m._mid));
       this.messages = this.messages.filter(m => !acknowledged.has(m._mid));
       this.cursor = data.cursor; this.roster = data.presence;

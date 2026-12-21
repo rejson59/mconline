@@ -68,6 +68,8 @@ export interface OnlineChannel {
   send(packet: { type: string; event: string; payload: NetMessage }): Promise<unknown>;
   onRevisions?: (rev: { blockRev: number; plotRev: string; dropRev: string }) => void;
   onPing?: (ms: number) => void;
+  /** 4.52.14: wspólny zegar serwera (gdy kanał zna przesunięcie z poll). */
+  serverTime?(): number;
 }
 export interface OnlineClient {
   from(table: string): OnlineQueryBuilder;
@@ -724,6 +726,11 @@ export class PublicServer implements NetLike {
     // receiver keeps validating and dedupes by hit uid, but a rejected or
     // lost event must never fall back to the unvalidated message path.
     void Promise.resolve(this.client.rpc('mconline_pvp', { to, hit })).catch(() => { /* transport failure only */ });
+  }
+  /** 4.52.14: czas w dziedzinie zegara serwera (kanał z poll), z zapasem
+   *  lokalnego zegara, gdy kanał nie zna przesunięcia. */
+  serverTime(): number {
+    return this.channel?.serverTime?.() ?? Date.now();
   }
 
   sendEdits(list: NetEdit[]) {

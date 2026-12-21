@@ -303,6 +303,8 @@ export interface NetLike {
   acknowledgeDrop?(uid: string): void;
   syncDrops?(): void;
   sendCombat?(hit: CombatEvent, to?: string): void;
+  /** 4.52.14: wspólny zegar serwera do stemplowania i walidacji trafień. */
+  serverTime?(): number;
   checkpointPickup?(profile: PlayerProfile): boolean;
   pushState(state: { time: number; day: number; weather: NetWeather }): void;
   /** Nagła zmiana pogody (gospodarz pokoju); serwer publiczny jej nie potrzebuje. */

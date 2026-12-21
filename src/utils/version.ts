@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.13';
-export const GAME_RELEASE_NAME = 'Ożywione moby';
+export const GAME_VERSION = '4.52.14';
+export const GAME_RELEASE_NAME = 'Uczciwe trafienia';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.14: Uczciwe trafienia',
+    text: 'PvP nie zależy już od zegara w komputerze gracza. Trafienia są stemplowane wspólnym zegarem serwera (gra co chwilę pobiera go ze świata publicznego i liczy przesunięcie), więc przesunięty zegar systemowy nie odrzuca już ciosów komunikatem „Nieaktualne trafienie.”. Odbiorca ocenia świeżość trafienia i historię ruchu (lag-kompensacja) swoim zegarem zamiast porównywać zegary dwóch graczy – wcześniej wystarczała półsekundowa różnica, żeby poprawne ciosy przechodziły przez przeciwnika. Serwer nadal waliduje każde trafienie (moc, zaklęcia, kierunek, limit 12 ciosów na 2 s) i nic nie ułatwia oszustom. Nowy pin: typy wiadomości klienta muszą przechodzić walidator skrzynki – jak lista typów mobów, tylko dla czatu/pozycji/teleportacji.',
+  },
   {
     title: '4.52.13: Ożywione moby',
     text: 'Moby na świecie publicznym znowu chodzą i da się z nimi walczyć. Serwerowa baza odrzucała wymianę mobów komunikatem „Nieprawidłowa encja.”, gdy w regionie był jakikolwiek typ spoza starej listy czternastu – koń, kałamarnica, pillager, wielbłąd, warden, bagniak i inne. Wtedy wszystkie moby w regionie zamarzały w miejscu, ciosy wycofywały się z błędem przy każdym trafieniu, a gra sypała komunikatami. Walidator serwera akceptuje teraz wszystkie 32 typy mobów gry (poprawka działa od razu, bez aktualizacji gry), a test pilnuje zgodności listy z klientem, więc nowy mob nie zablokuje regionów przy następnej aktualizacji.',

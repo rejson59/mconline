@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.13', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Ożywione moby', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.14', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Uczciwe trafienia', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,7 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.14 highlights mention the server-clock hit stamping', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.14/.test(h.title) && /Nieaktualne trafienie/i.test(h.text) && /wspólnym zegarem serwera/i.test(h.text)));
   check('4.52.13 highlights mention the shared mob revive', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.13/.test(h.title) && /Nieprawidłowa encja/i.test(h.text) && /32 typy mobów/i.test(h.text)));
   check('4.52.12 highlights mention the cloud save fix', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.12/.test(h.title) && /Nieprawidłowy identyfikator świata/i.test(h.text) && /ponawia subskrypcję/i.test(h.text)));
   check('4.52.11 highlights mention the tipped arrow release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.11/.test(h.title) && /Strzała zatrucia/i.test(h.text) && /Bagniaka/i.test(h.text)));
@@ -6651,12 +6652,21 @@ section('2.30: realistyczny ruch głowy mobów');
   check('owca przy wypasie patrzy w trawę', grazing.y < -0.05, `y=${grazing.y.toFixed(2)}`);
 
   // Bezczynny mob rozgląda się (wcześniej głowa stała jak zamurowana).
+  // 4.52.14: stały „los” zamiast Math.random – cel wędrówki wzroku (±0.45 rad)
+  // bywał poniżej progu i check potrafił wypaść (0.027 < 0.03). Stała daje
+  // cel 0.36 rad przez pełną ścieżkę: wygaszenie timera → nowy cel → wygładzenie.
+  const realRandom = Math.random;
+  Math.random = () => 0.9;
   let moved = 0;
-  for (let i = 0; i < 600; i++) {
-    sheep.update(1 / 60, w, new THREE.Vector3(0.5, gy, 0.5 + 40), () => {}, () => {}, false, [sheep]);
-    moved = Math.max(moved, Math.abs(sheep.head.rotation.y));
+  try {
+    for (let i = 0; i < 600; i++) {
+      sheep.update(1 / 60, w, new THREE.Vector3(0.5, gy, 0.5 + 40), () => {}, () => {}, false, [sheep]);
+      moved = Math.max(moved, Math.abs(sheep.head.rotation.y));
+    }
+  } finally {
+    Math.random = realRandom;
   }
-  check('bezczynny mob rozgląda się', moved > 0.03, `obrót ${moved.toFixed(3)} rad`);
+  check('bezczynny mob rozgląda się', moved > 0.2, `obrót ${moved.toFixed(3)} rad`);
   sheep.dispose();
 
   // Kołysanie kamery: waniliowe (pion + bok) i wreszcie zależne od ustawienia.
@@ -7998,6 +8008,23 @@ section('4.4: player combat validation, glass, cooldowns and arrows');
     eyePos: () => new THREE.Vector3(4.5, y + 1.62, 6.5), lookDir: () => new THREE.Vector3(0, 0, -1),
     combatPlayers: new Map([[target, { d: 'o', x: 4.5, y, z: 4.5, seen: performance.now(), alive: true, mode: 'survival' }]]) });
   eq('manual PvP target is a real player, not a mob', shooter.findPlayerTarget(3.5)?.id, target);
+  // 4.52.14: wspólny zegar serwera – zegar gracza nie unieważnia już trafień,
+  // a historia lag-kompensacji jest oceniana zegarem odbiorcy, nie nadawcy.
+  {
+    const stub = Object.assign(Object.create(Game.prototype), {
+      net: { id: 'shooter', serverTime: () => 1_700_000_000_000 }, isInNether: false,
+      inventory: new Inventory(), selected: 0, effects: new Map(), sprinting: false,
+    });
+    stub.inventory.slots[0] = { id: I.IRON_SWORD, count: 1 };
+    const ev = stub.combatEvent('melee', new THREE.Vector3(4.5, y + 1.62, 6.5), new THREE.Vector3(0, 0, -1));
+    check('combat events are stamped on the shared server clock', ev.at === 1_700_000_000_000);
+    check('server-stamped events pass the network combat contract', validCombat(ev, 1_700_000_000_000));
+    g.ui = 'playing'; g.health = 20; g.combatCooldowns.clear(); g.combatSeen.clear();
+    g.body.pos.set(4.5, y, 1.7); g.playerHistory = [{ at: Date.now() - 100, pos: [4.5, y, 4.6] }];
+    g.receiveCombat(attacker, { ...makeHit('skewed-clock'), at: Date.now() + 2000 }, target);
+    check('melee lag compensation works across player clock offsets', g.health < 20);
+    g.body.pos.set(4.5, y, 4.5); g.playerHistory = [];
+  }
   world.setBlock(4, y + 1, 5, B.GLASS); eq('manual targeting never selects a player behind glass', shooter.findPlayerTarget(3.5), null);
 }
 

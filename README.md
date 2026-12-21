@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.4 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.5 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.5 — Uczciwe trafienia
+
+**PvP nie zależy już od zegara w komputerze gracza.** Trafienia były stemplowane `Date.now()` nadawcy i sprawdzane ±2,5 s względem zegara serwera i zegara odbiorcy — gracz z zegarem przesuniętym o więcej niż 2,5 s nie mógł trafić nikogo (serwer: „Nieaktualne trafienie.”), a sprawdzenie widoczności melee porównywało historię ruchu odbiorcy ze stemblem czasu nadawcy, więc **półsekundowa różnica zegarów wystarczała, żeby poprawne ciosy przechodziły przez przeciwnika**. Teraz: `mconline_poll` zwraca **zegar serwera** (`now_ms`), gra liczy z niego przesunięcie i stempluje trafienia czasem serwera; odbiorca ocenia świeżość trafień i lag-kompensację **swoim** zegarem (lokalna świeżość historii ≤500 ms + dystans <3 bloki, bez porównywania zegarów dwóch graczy). Serwer nadal waliduje każde trafienie (broń, zaklęcia, kierunek jednostkowy, prędkość strzały, limit 12 trafień/2 s, deduplikacja po uid) — nic nie zostało poluzowane poza błędem zegarów. Nowe kontrakty: `mconline_poll` zwraca `now_ms` (test sprawdza zgodność z zegarem systemowym), typy wiadomości wysyłanych przez klienta muszą przechodzić walidator skrzynki (jak lista typów mobów — dla czatu/pozycji/teleportacji), a smoke pilnuje stempla zegara serwera i trafień z przesuniętym zegarem nadawcy.
 
 ## Wersja 4.46.4 — Ożywione moby
 
