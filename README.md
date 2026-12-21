@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.2 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.3 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.3 — Bezpieczny zapis
+
+Naprawa **zapisu w chmurze i stabilności połączenia**: światy stworzone przed zalogowaniem (identyfikatory gościnne `w…` w bibliotece konta) nie są już wysyłane do `mconline_worlds_op` i odrzucane pętlą „Nieprawidłowy identyfikator świata” – przy pierwszym zapisie `upsertSave` przepisuje świat na poprawny identyfikator `a<id konta>_<UUID>` (dane bez zmian) i zwraca go silnikowi, a stary wpis znika z kolejki synchronizacji (nigdy nie istniał w chmurze, więc nic nie kasujemy). Odświeżenie listy światów normalizuje też starsze wpisy przed scaleniem z chmurą, a ponowny zapis po odrzuceniu kończy się sukcesem zamiast pętli i komunikatów co 20 sekund. Autozapis przestał przeliczać JSON wszystkich światów przy każdym zapisie (przycinał grę przy większej liczbie światów), a nagła utrata połączenia z serwerem publicznym ponawia subskrypcję do trzech razy, zamiast natychmiast rozłączać sesję. Kopie lokalne pozostają nietknięte. Świadomie bez zmian backendu i bez resetów zapisów.
 
 ## Wersja 4.46.2 — Zatrute strzały
 

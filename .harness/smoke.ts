@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.11', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Zatrute strzały', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.12', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Bezpieczny zapis', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,7 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.12 highlights mention the cloud save fix', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.12/.test(h.title) && /Nieprawidłowy identyfikator świata/i.test(h.text) && /ponawia subskrypcję/i.test(h.text)));
   check('4.52.11 highlights mention the tipped arrow release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.11/.test(h.title) && /Strzała zatrucia/i.test(h.text) && /Bagniaka/i.test(h.text)));
   check('4.52.10 highlights mention the mace release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.10/.test(h.title) && /Buzdygan/i.test(h.text) && /Smash/i.test(h.text)));
   check('4.52.9 highlights mention the bogged release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.9/.test(h.title) && /Bagniak/i.test(h.text) && /Zatrucie/i.test(h.text)));

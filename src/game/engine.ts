@@ -5790,7 +5790,10 @@ export class Game {
         fishCaught: this.fishCaught,
         updated: Date.now(),
       };
-      upsertSave({ ...data, id: this.worldId });
+      // 4.52.12: zapis może przepisać identyfikator na schemat konta (świat
+      // gościnny sprzed logowania) – silnik przyjmuje nowe id, żeby kolejne
+      // zapisy nie tworzyły kopii i nie wracały do odrzucanego identyfikatora.
+      this.worldId = upsertSave({ ...data, id: this.worldId });
     } catch (e) {
       console.warn('Save failed', e);
     }

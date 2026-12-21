@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { AccountWorlds, cloudState } from '../src/game/accountWorlds';
-import { upsertSave, loadSaves, deleteSave, setSaveNamespace, newSaveId, registerSaveTarget, readSaveJournal, readScopedSaves, SAVES_KEY, saveKey, importSaves, duplicateSave } from '../src/game/saves';
+import { upsertSave, loadSaves, deleteSave, setSaveNamespace, newSaveId, registerSaveTarget, readSaveJournal, readScopedSaves, isCloudSaveId, SAVES_KEY, saveKey, importSaves, duplicateSave } from '../src/game/saves';
 import { gateway } from '../supabase/functions/mconline-gateway/index';
 const dom = new JSDOM('', { url: 'https://rejson59.github.io/mconline/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent });
@@ -58,6 +58,69 @@ try {
   check('explicit old-world import is a new cloud copy, not a write into guest library', () => { assert.ok(loadSaves().some(w => w.id.startsWith(`a${B}_`) && w.seed === 7)); assert.match(localStorage.getItem(SAVES_KEY)!, /Old local/); });
   const before = localStorage.getItem(saveKey(B)); other.stop(); await other.refresh();
   check('stopped account cannot apply a late cloud response', () => assert.equal(localStorage.getItem(saveKey(B)), before));
+  // 4.52.12: naprawa „Nieprawidłowy identyfikator świata.” – światy z id spoza
+  // schematu konta (gościnne `w…` sprzed logowania) są przepisywane, a nie
+  // wysyłane do RPC w kółko.
+  const C = '33333333-3333-4333-8333-333333333333';
+  const sent: string[] = [];
+  const apiC = (async (_url: unknown, options: RequestInit) => {
+    const b = JSON.parse(String(options.body));
+    if (b.p_op === 'list') return Response.json({ identity: { id: C }, worlds: [...db].filter(([k]) => k.startsWith(C + ':')).map(([, row]) => ({ id: row.data.id, ...row })) });
+    sent.push(String(b.p_id));
+    const key = `${C}:${b.p_id}`;
+    const row = db.get(key);
+    if ((row?.revision ?? 0) !== b.p_expected) return Response.json({ code: '40001' }, { status: 409 });
+    if (b.p_op === 'delete') { db.delete(key); return Response.json({ revision: 0 }); }
+    db.set(key, { revision: ++version, data: b.p_data }); return Response.json({ revision: version });
+  }) as typeof fetch;
+  setSaveNamespace(C);
+  const third = new AccountWorlds(C, 'Cara', 'synthetic-session-c-only', apiC);
+  await third.refresh();
+  const guestId = 'w' + Date.now().toString(36);
+  const remapped = upsertSave({ id: guestId, seed: 5, name: 'Gość' });
+  check('guest-id world under an account is remapped to the account id scheme', () => {
+    assert.notEqual(remapped, guestId);
+    assert.ok(isCloudSaveId(C, remapped));
+    assert.ok(readScopedSaves(C).some((w) => w.id === remapped));
+    assert.ok(!readScopedSaves(C).some((w) => w.id === guestId));
+  });
+  await third.sync();
+  check('remapped world uploads under its new id and clears the queue', () => {
+    assert.ok(db.has(`${C}:${remapped}`));
+    assert.ok(sent.every((id) => isCloudSaveId(C, id)));
+    assert.deepEqual(readSaveJournal(C).dirty, []);
+    assert.equal(cloudState().phase, 'ready');
+  });
+  localStorage.setItem(saveKey(C), JSON.stringify([{ id: 'wlegacy', seed: 11, name: 'Stary' }]));
+  localStorage.removeItem(`${saveKey(C)}:sync`);
+  await third.refresh();
+  check('pre-existing foreign id is normalized on refresh, not sent to the world RPC', () => {
+    const migrated = readScopedSaves(C).find((w) => w.seed === 11);
+    assert.ok(migrated && isCloudSaveId(C, migrated.id));
+    assert.ok(!readScopedSaves(C).some((w) => w.id === 'wlegacy'));
+    assert.ok(!sent.includes('wlegacy'));
+    assert.equal(db.get(`${C}:${migrated!.id}`)?.data.seed, 11);
+    assert.deepEqual(readSaveJournal(C).dirty, []);
+  });
+  const liveId = upsertSave({ id: `a${C}_${crypto.randomUUID()}`, seed: 21, name: 'W trakcie', health: 1 });
+  let midFlight: (() => void) | null = null;
+  const apiD = (async (_url: unknown, options: RequestInit) => {
+    const b = JSON.parse(String(options.body));
+    if (b.p_op === 'list') return Response.json({ identity: { id: C }, worlds: [...db].filter(([k]) => k.startsWith(C + ':')).map(([, row]) => ({ id: row.data.id, ...row })) });
+    if (b.p_op === 'put' && b.p_id === liveId && midFlight) { const f = midFlight; midFlight = null; f(); }
+    const key = `${C}:${b.p_id}`;
+    const row = db.get(key);
+    if ((row?.revision ?? 0) !== b.p_expected) return Response.json({ code: '40001' }, { status: 409 });
+    if (b.p_op === 'delete') { db.delete(key); return Response.json({ revision: 0 }); }
+    db.set(key, { revision: ++version, data: b.p_data }); return Response.json({ revision: version });
+  }) as typeof fetch;
+  const fourth = new AccountWorlds(C, 'Cara', 'synthetic-session-c-only', apiD);
+  midFlight = () => { upsertSave({ ...readScopedSaves(C).find((w) => w.id === liveId)!, health: 2 }); };
+  await fourth.sync(); await fourth.sync();
+  check('a save landing during an in-flight upload is re-queued and reaches the cloud', () => {
+    assert.equal(db.get(`${C}:${liveId}`)?.data.health, 2);
+    assert.deepEqual(readSaveJournal(C).dirty, []);
+  });
   const calls: { path: string; body: any }[] = [];
   let valid = true, busy = false;
   const upstream = (async (url: string, init: RequestInit) => {

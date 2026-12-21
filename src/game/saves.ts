@@ -35,9 +35,17 @@ export function saveNamespace() { return namespace; }
 export function setSaveNamespace(owner: string | null) { namespace = owner; }
 export function saveKey(owner = namespace) { return owner ? `mconline-worlds-20261105:${owner}` : SAVES_KEY; }
 export function newSaveId() { return namespace ? `a${namespace}_${crypto.randomUUID()}` : `w${Date.now().toString(36)}`; }
+/** 4.52.12: identyfikator zgodny ze schematem `mconline_worlds_op` w SQL
+ *  („^a<uuid konta>_<uuid świata>”). Wzorzec celowo lustrzany regexowi serwera,
+ *  bo każde inne id serwer odrzuca („Nieprawidłowy identyfikator świata.”). */
+export function isCloudSaveId(owner: string, id: string): boolean {
+  const escaped = owner.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+  return new RegExp(`^a${escaped}_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`).test(id);
+}
+export function newSaveIdFor(owner: string) { return `a${owner}_${crypto.randomUUID()}`; }
 export function readScopedSaves(owner: string | null): StoredWorld[] { return readList(owner); }
 export function replaceScopedSaves(owner: string, list: StoredWorld[]) { localStorage.setItem(saveKey(owner), JSON.stringify(list)); }
-export interface SaveJournal { revisions: Record<string, number>; dirty: string[]; conflicts: string[] }
+export interface SaveJournal { revisions: Record<string, number>; dirty: string[]; conflicts: string[]; /** 4.52.12: licznik zapisów biblioteki – wykrywa zmianę świata w trakcie trwającego uploadu bez kosztownego porównywania całych danych. */ seq?: number }
 export function readSaveJournal(owner: string): SaveJournal {
   try {
     const r = JSON.parse(localStorage.getItem(`${saveKey(owner)}:sync`) || 'null');
@@ -58,16 +66,27 @@ function readList(owner = namespace): StoredWorld[] {
   }
 }
 
-function writeList(list: StoredWorld[], owner = namespace) {
+function writeList(list: StoredWorld[], owner = namespace, changedIds?: Iterable<string>) {
   try {
   if (owner) {
     // Journal intent BEFORE the payload, including tombstones. A crash, logout
     // or failed last HTTP request cannot turn a dirty recovery copy into clean data.
     const journal = readSaveJournal(owner);
-    const before = readList(owner);
-    for (const id of new Set([...before.map(w => w.id), ...list.map(w => w.id)])) {
-      if (JSON.stringify(before.find(w => w.id === id)) !== JSON.stringify(list.find(w => w.id === id))) journal.dirty = [...new Set([...journal.dirty, id])];
+    let changed: Set<string>;
+    if (changedIds) {
+      // 4.52.12: każdy mutator zna dokładnie zmienione id – poprzednia metoda
+      // porównywała JSON wszystkich światów przy każdym zapisie i przy kilku
+      // dużych światach potrafiła zablokować główny wątek (lagi przy autozapisie).
+      changed = new Set(changedIds);
+    } else {
+      changed = new Set<string>();
+      const before = readList(owner);
+      for (const id of new Set([...before.map(w => w.id), ...list.map(w => w.id)])) {
+        if (JSON.stringify(before.find(w => w.id === id)) !== JSON.stringify(list.find(w => w.id === id))) changed.add(id);
+      }
     }
+    if (changed.size) journal.dirty = [...new Set([...journal.dirty, ...changed])];
+    journal.seq = (journal.seq ?? 0) + 1;
     writeSaveJournal(owner, journal);
   }
   localStorage.setItem(saveKey(owner), JSON.stringify(list));
@@ -92,7 +111,7 @@ export function loadSaves(): StoredWorld[] {
           name: old.name || 'Zapis z poprzedniej wersji',
           updated: old.updated || Date.now(),
         });
-        writeList(list);
+        writeList(list, undefined, ['legacy']);
       }
       localStorage.removeItem(LEGACY_KEY);
     }
@@ -102,20 +121,55 @@ export function loadSaves(): StoredWorld[] {
   return list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
 }
 
-export function upsertSave(data: StoredWorld) {
+export function upsertSave(data: StoredWorld): string {
   const owner = ownerFor(data.id);
+  let id = data.id;
+  if (owner && !isCloudSaveId(owner, id)) {
+    // 4.52.12: świat z identyfikatorem spoza schematu konta (np. gościnny `w…`
+    // sprzed logowania) dostaje poprawny identyfikator – inaczej serwer odrzuca
+    // zapis w kółko komunikatem „Nieprawidłowy identyfikator świata.”.
+    id = newSaveIdFor(owner);
+    saveTargets.delete(data.id);
+    // Stary identyfikator nigdy nie zaistniał w chmurze (serwer go odrzucał),
+    // więc nie wolno go kasować ani ponawiać – tylko zdjąć z kolejki.
+    const stale = readSaveJournal(owner);
+    stale.dirty = stale.dirty.filter((key) => key !== data.id);
+    delete stale.revisions[data.id];
+    writeSaveJournal(owner, stale);
+  }
   const current = readList(owner);
-  const previous = current.find((s) => s.id === data.id);
-  const list = current.filter((s) => s.id !== data.id);
+  const previous = current.find((s) => s.id === id || s.id === data.id);
+  const list = current.filter((s) => s.id !== id && s.id !== data.id);
   // `favorite` belongs to the save manager, not the engine's SaveData. Without
   // carrying it over every autosave would silently unpin the world.
   const favorite = data.favorite ?? previous?.favorite;
-  list.unshift({ ...data, ...(favorite ? { favorite: true } : {}), name: cleanWorldName(data.name ?? previous?.name ?? 'Świat'), updated: Date.now() });
-  writeList(owner ? list : list.slice(0, MAX_SAVES), owner);
+  list.unshift({ ...data, id, ...(favorite ? { favorite: true } : {}), name: cleanWorldName(data.name ?? previous?.name ?? 'Świat'), updated: Date.now() });
+  writeList(owner ? list : list.slice(0, MAX_SAVES), owner, [id]);
+  return id;
+}
+
+/** 4.52.12: przepisuje w bibliotece konta identyfikatory spoza schematu
+ *  (gościnne `w…`, zapisy sprzed poprawki) na poprawne i zaznacza je do
+ *  synchronizacji. Stary identyfikator nie istnieje w chmurze. */
+export function normalizeScopedSaves(owner: string): void {
+  const list = readList(owner);
+  if (!list.some((w) => !isCloudSaveId(owner, w.id))) return;
+  const journal = readSaveJournal(owner);
+  const remappedIds: string[] = [];
+  const next = list.map((w) => {
+    if (isCloudSaveId(owner, w.id)) return w;
+    const id = newSaveIdFor(owner);
+    remappedIds.push(id);
+    journal.dirty = [...new Set([...journal.dirty.filter((key) => key !== w.id), id])];
+    delete journal.revisions[w.id];
+    return { ...w, id };
+  });
+  writeSaveJournal(owner, journal);
+  writeList(next, owner, remappedIds);
 }
 
 export function deleteSave(id: string) {
-  writeList(readList().filter((s) => s.id !== id));
+  writeList(readList().filter((s) => s.id !== id), undefined, [id]);
 }
 
 /** Renames a save without loading the (potentially large) world into the game. */
@@ -124,7 +178,7 @@ export function renameSave(id: string, name: string): boolean {
   const world = list.find((s) => s.id === id);
   if (!world) return false;
   world.name = cleanWorldName(name, world.name || 'Świat');
-  writeList(list);
+  writeList(list, undefined, [id]);
   return true;
 }
 
@@ -134,7 +188,7 @@ export function toggleFavoriteSave(id: string): boolean | null {
   const world = list.find((s) => s.id === id);
   if (!world) return null;
   world.favorite = !world.favorite;
-  writeList(list);
+  writeList(list, undefined, [id]);
   return world.favorite;
 }
 
@@ -147,9 +201,11 @@ export function duplicateSave(id: string): string | null {
   const source = list.find((s) => s.id === id);
   if (!source || list.length >= MAX_SAVES) return null;
   const now = Date.now();
+  // 4.52.12: kolizja id nie może zdegradować kopii do gościnnego `w…-copy`
+  // w bibliotece konta – nowe id zawsze trzyma się schematu właściciela.
   let copyId = namespace ? newSaveId() : `w${now.toString(36)}-copy`;
   let suffix = 2;
-  while (list.some((s) => s.id === copyId)) copyId = `w${now.toString(36)}-copy${suffix++}`;
+  while (list.some((s) => s.id === copyId)) copyId = namespace ? newSaveId() : `w${now.toString(36)}-copy${suffix++}`;
   const copy: StoredWorld = {
     ...source,
     id: copyId,
@@ -157,7 +213,7 @@ export function duplicateSave(id: string): string | null {
     updated: now,
     favorite: false,
   };
-  writeList([copy, ...list]);
+  writeList([copy, ...list], undefined, [copyId]);
   return copyId;
 }
 
@@ -192,6 +248,7 @@ export function importSaves(json: string): number {
   if (!valid.length) return 0;
   const list = readList();
   let imported = 0;
+  const changedIds: string[] = [];
   for (const raw of valid) {
     // Importing an old/local/other-account backup is an explicit COPY into this
     // account, never an ownership transfer or a write into the source account.
@@ -202,10 +259,12 @@ export function importSaves(json: string): number {
     const entry = { ...s, name: cleanWorldName(s.name ?? 'Świat'), updated: s.updated || Date.now() };
     if (i >= 0) { list[i] = entry; imported++; }
     else if (!namespace || list.length < MAX_SAVES) { list.push(entry); imported++; }
+    else continue;
+    changedIds.push(entry.id);
   }
   // Keep the newest saves when an import would exceed the browser slot limit.
   list.sort((a, b) => (b.updated || 0) - (a.updated || 0));
-  writeList(namespace ? list : list.slice(0, MAX_SAVES));
+  writeList(namespace ? list : list.slice(0, MAX_SAVES), undefined, changedIds);
   // Report all valid records seen in the file; storage still enforces MAX_SAVES.
   return namespace ? imported : valid.length;
 }

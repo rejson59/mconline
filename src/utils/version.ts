@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.11';
-export const GAME_RELEASE_NAME = 'Zatrute strzały';
+export const GAME_VERSION = '4.52.12';
+export const GAME_RELEASE_NAME = 'Bezpieczny zapis';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.12: Bezpieczny zapis',
+    text: 'Naprawa zapisu w chmurze i stabilności: światy stworzone przed zalogowaniem (identyfikatory gościnne) nie są już odrzucane przez serwer z komunikatem „Nieprawidłowy identyfikator świata” – przy pierwszym zapisie dostają poprawny identyfikator konta, trafiają do chmury i znikają z pętli ponowień, która co chwilę pokazywała błąd. Autozapis przestał przeliczać JSON wszystkich światów przy każdym zapisie (przycinał grę przy większych światach), a nagła utrata połączenia z serwerem publicznym ponawia subskrypcję do trzech razy, zamiast od razu rozłączać sesję. Kopie lokalne pozostają nietknięte.',
+  },
   {
     title: '4.52.11: Zatrute strzały',
     text: 'Domknięcie łupów Bagniaka i jego wyglądu: w grze jest Strzała zatrucia (nazwa z przypiętego lang packa 26.4) – spada z Bagniaka zabitego przez gracza, działa jako amunicja łuku i kuszy (zwykłe strzały idą pierwsze, Nieskończoność jej nie oszczędza) i po trafieniu nakłada Zatrucie na 5 sekund, także w PvP i z podajnika. Bagniak dostał własną bagienną teksturę – zielone kości z mchem i grzybkami (grafika projektu przekolorowana ze szkieletu; kopia tekstury Mojang nie trafia do gry). Tabela łupów Bagniaka jest teraz zgodna z przypiętymi danymi 26.4 w całości. Świadomie bez: pozostałych wariantów strzał efektowych, warzenia mikstur i receptury strzał z miksturą.',

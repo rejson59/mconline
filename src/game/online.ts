@@ -539,10 +539,12 @@ export class PublicServer implements NetLike {
       };
 
       let settled = false;
-      channel.subscribe((status) => {
+      let resubTries = 0;
+      const onStatus = (status: string) => {
         if (this.closed) return;
         if (status === 'SUBSCRIBED') {
           this.everConnected = true;
+          resubTries = 0;
           void channel.track({ id: this.id, name: this.name, hue: this.hue, skin: this.skin });
           // Pierwsza obsada od razu – na pełne `presence sync` nie ma co czekać.
           this.syncRoster();
@@ -558,6 +560,16 @@ export class PublicServer implements NetLike {
           return;
         }
         if (status === 'CLOSED' && this.accountBound) {
+          // 4.52.12: nagłe zamknięcie kanału przy przejściowej sieci nie może
+          // od razu rozłączać sesji – ponawiamy subskrypcję (do 3 prób),
+          // zanim uznamy potwierdzenie serwera za utracone.
+          if (this.everConnected && resubTries < 3) {
+            resubTries++;
+            this.onProgress?.('Utracono połączenie – ponawiam…');
+            this.setStatus('connecting');
+            window.setTimeout(() => { if (!this.closed) channel.subscribe(onStatus); }, 1500 * resubTries);
+            return;
+          }
           this.close('Utracono potwierdzenie sesji serwera.');
           window.dispatchEvent(new Event('mconline-server-disconnected'));
           if (!settled) { settled = true; reject(new Error('Utracono połączenie z serwerem.')); }
@@ -578,7 +590,8 @@ export class PublicServer implements NetLike {
             reject(new Error(msg));
           }
         }
-      });
+      };
+      channel.subscribe(onStatus);
     });
   }
 
