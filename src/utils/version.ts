@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.14';
-export const GAME_RELEASE_NAME = 'Uczciwe trafienia';
+export const GAME_VERSION = '4.52.15';
+export const GAME_RELEASE_NAME = 'Rzetelna recenzja';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,10 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.15: Rzetelna recenzja',
+    text: 'Wydanie naprawcze po recenzji drugiego agenta (11 uwag, wszystkie sprawdzone w kodzie). Światy z biblioteki konta da się znowu usuwać, zmieniać im nazwę, przypinać i kopiować – wcześniej te operacje trafiały w niewłaściwą bibliotekę i po cichu nic nie robiły. Buzdygan nie kasuje już nabiegłego upadku, gdy cios zostanie odrzucony, więc nie da się nim „zhakować” obrażeń od upadku. Połączenie z serwerem publicznym wznawia się na nowym kanale, a nie na zamkniętym (poprzednia poprawka była atrapą), zegar serwera jest liczony z korektą o połowę opóźnienia i odporny na skoki, a odpytywanie zwalnia do 300 ms bez wiadomości i 3 s w tle – mniej ruchu, mniej zużycia baterii. Lista typów mobów i definicja poll mają teraz jedno źródło prawdy pilnowane testem, a numeracja wydań jest opisana w docs/VERSIONING.md (gra 4.52.x ↔ pakiet 4.46.x).',
+  },
   {
     title: '4.52.14: Uczciwe trafienia',
     text: 'PvP nie zależy już od zegara w komputerze gracza. Trafienia są stemplowane wspólnym zegarem serwera (gra co chwilę pobiera go ze świata publicznego i liczy przesunięcie), więc przesunięty zegar systemowy nie odrzuca już ciosów komunikatem „Nieaktualne trafienie.”. Odbiorca ocenia świeżość trafienia i historię ruchu (lag-kompensacja) swoim zegarem zamiast porównywać zegary dwóch graczy – wcześniej wystarczała półsekundowa różnica, żeby poprawne ciosy przechodziły przez przeciwnika. Serwer nadal waliduje każde trafienie (moc, zaklęcia, kierunek, limit 12 ciosów na 2 s) i nic nie ułatwia oszustom. Nowy pin: typy wiadomości klienta muszą przechodzić walidator skrzynki – jak lista typów mobów, tylko dla czatu/pozycji/teleportacji.',

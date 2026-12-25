@@ -506,48 +506,16 @@ export class PublicServer implements NetLike {
 
   private subscribe(): Promise<void> {
     return new Promise((resolve, reject) => {
-      const channel = this.client.channel(this.channelName, {
-        config: {
-          presence: { key: this.id },
-          broadcast: { self: false },
-        },
-      });
-      this.channel = channel;
-
-      channel.on('presence', { event: 'sync' }, () => this.syncRoster());
-      channel.on('broadcast', { event: PUBLIC_EVENT }, (packet) => this.onPacket(packet.payload));
-      channel.onPing = (ms) => {
-        if (!Number.isFinite(ms) || ms < 0) return;
-        this.ping = Math.round(ms);
-        const self = this.players.find(p => p.self);
-        if (self && Math.abs(self.ping - this.ping) >= 5) {
-          self.ping = this.ping;
-          this.onPeers?.(this.players);
-        }
-      };
-      channel.onRevisions = ({ blockRev, plotRev, dropRev }) => {
-        if (this.closed) return;
-        this.hasServerRevs = true;
-        if (blockRev > this.lastRevision) void this.catchUp();
-        if (plotRev && plotRev !== this.lastPlotRev) {
-          this.lastPlotRev = plotRev;
-          void this.refreshPlots().catch(() => {});
-        }
-        if (dropRev && dropRev !== this.lastDropRev) {
-          this.lastDropRev = dropRev;
-          this.dropSyncAt = 0;
-          this.syncDrops();
-        }
-      };
-
       let settled = false;
       let resubTries = 0;
+      let resubWindow = 0;
       const onStatus = (status: string) => {
         if (this.closed) return;
         if (status === 'SUBSCRIBED') {
           this.everConnected = true;
           resubTries = 0;
-          void channel.track({ id: this.id, name: this.name, hue: this.hue, skin: this.skin });
+          resubWindow = 0;
+          void this.channel?.track({ id: this.id, name: this.name, hue: this.hue, skin: this.skin });
           // Pierwsza obsada od razu – na pełne `presence sync` nie ma co czekać.
           this.syncRoster();
 
@@ -562,15 +530,21 @@ export class PublicServer implements NetLike {
           return;
         }
         if (status === 'CLOSED' && this.accountBound) {
-          // 4.52.12: nagłe zamknięcie kanału przy przejściowej sieci nie może
-          // od razu rozłączać sesji – ponawiamy subskrypcję (do 3 prób),
-          // zanim uznamy potwierdzenie serwera za utracone.
-          if (this.everConnected && resubTries < 3) {
-            resubTries++;
-            this.onProgress?.('Utracono połączenie – ponawiam…');
-            this.setStatus('connecting');
-            window.setTimeout(() => { if (!this.closed) channel.subscribe(onStatus); }, 1500 * resubTries);
-            return;
+          // 4.52.12+15: nagłe zamknięcie kanału przy przejściowej sieci nie może
+          // od razu rozłączać sesji – ponawiamy subskrypcję (3 próby w oknie
+          // 30 s), zanim uznamy potwierdzenie serwera za utracone. Każda próba
+          // buduje ŚWIEŻY kanał: zamkniętego kanału (supabase-js i AccountChannel)
+          // nie da się ożywić ponownym subscribe() (uwaga z recenzji agent→agent).
+          if (this.everConnected) {
+            const now = Date.now();
+            if (!resubWindow || now - resubWindow > 30_000) { resubWindow = now; resubTries = 0; }
+            if (resubTries < 3) {
+              resubTries++;
+              this.onProgress?.('Utracono połączenie – ponawiam…');
+              this.setStatus('connecting');
+              window.setTimeout(() => { if (!this.closed) this.reopenChannel(onStatus); }, 1500 * resubTries);
+              return;
+            }
           }
           this.close('Utracono potwierdzenie sesji serwera.');
           window.dispatchEvent(new Event('mconline-server-disconnected'));
@@ -593,8 +567,48 @@ export class PublicServer implements NetLike {
           }
         }
       };
-      channel.subscribe(onStatus);
+      this.reopenChannel(onStatus);
     });
+  }
+
+  /** 4.52.15: buduje ŚWIEŻY kanał i podpina handlery – zamkniętego kanału nie da
+   *  się ożywić ponownym subscribe(), więc każda próba to nowy obiekt. */
+  private reopenChannel(onStatus: (status: string) => void) {
+    try { if (this.channel) this.client.removeChannel(this.channel); } catch { /* martwy kanał */ }
+    const channel = this.client.channel(this.channelName, {
+      config: {
+        presence: { key: this.id },
+        broadcast: { self: false },
+      },
+    });
+    this.channel = channel;
+
+    channel.on('presence', { event: 'sync' }, () => this.syncRoster());
+    channel.on('broadcast', { event: PUBLIC_EVENT }, (packet) => this.onPacket(packet.payload));
+    channel.onPing = (ms) => {
+      if (!Number.isFinite(ms) || ms < 0) return;
+      this.ping = Math.round(ms);
+      const self = this.players.find(p => p.self);
+      if (self && Math.abs(self.ping - this.ping) >= 5) {
+        self.ping = this.ping;
+        this.onPeers?.(this.players);
+      }
+    };
+    channel.onRevisions = ({ blockRev, plotRev, dropRev }) => {
+      if (this.closed) return;
+      this.hasServerRevs = true;
+      if (blockRev > this.lastRevision) void this.catchUp();
+      if (plotRev && plotRev !== this.lastPlotRev) {
+        this.lastPlotRev = plotRev;
+        void this.refreshPlots().catch(() => {});
+      }
+      if (dropRev && dropRev !== this.lastDropRev) {
+        this.lastDropRev = dropRev;
+        this.dropSyncAt = 0;
+        this.syncDrops();
+      }
+    };
+    channel.subscribe(onStatus);
   }
 
   private onPacket(payload: unknown) {

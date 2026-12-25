@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.14', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Uczciwe trafienia', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.15', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Rzetelna recenzja', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,7 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.15 highlights mention the review fixes', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.15/.test(h.title) && /Rzetelna recenzja/.test(h.title) && /biblioteki konta/i.test(h.text) && /Buzdygan/i.test(h.text)));
   check('4.52.14 highlights mention the server-clock hit stamping', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.14/.test(h.title) && /Nieaktualne trafienie/i.test(h.text) && /wspólnym zegarem serwera/i.test(h.text)));
   check('4.52.13 highlights mention the shared mob revive', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.13/.test(h.title) && /Nieprawidłowa encja/i.test(h.text) && /32 typy mobów/i.test(h.text)));
   check('4.52.12 highlights mention the cloud save fix', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.12/.test(h.title) && /Nieprawidłowy identyfikator świata/i.test(h.text) && /ponawia subskrypcję/i.test(h.text)));
@@ -11287,6 +11288,49 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   check('mace swings slowly like the 0.6 attacks/s of Java', attackCooldown(I.MACE) > attackCooldown(I.IRON_SWORD) && Math.abs(attackCooldown(I.MACE) - 1.1) < 1e-9);
   check('mace enchant rules follow the 26.4 tags', canEnchant(I.MACE, 'fireaspect') && canEnchant(I.MACE, 'smite') && canEnchant(I.MACE, 'bane') && canEnchant(I.MACE, 'unbreaking') && !canEnchant(I.MACE, 'sharpness') && !canEnchant(I.MACE, 'knockback') && !canEnchant(I.MACE, 'looting'));
   check('mace sits in the combat category of the creative menu', CREATIVE_CATEGORIES.some((c) => c.id === 'combat' && c.items.includes(I.MACE)));
+  // 4.52.15: odrzucony cios nie kasuje nabiegłego upadku (uwaga z recenzji).
+  {
+    const stub = Object.assign(Object.create(Game.prototype), {
+      net: { id: 'p' }, swingT: 1, attackCooldown: 0, fallStart: 80, sprinting: false,
+      body: { pos: new THREE.Vector3(4.5, 70, 4.5) },
+      inventory: new Inventory(), selected: 0, effects: new Map(), mobs: [],
+      wearTool() {}, addExhaustion() {}, message() {}, unlock() {}, spawnDrop() {}, gainXp() {},
+    }) as any;
+    stub.inventory.slots[0] = { id: I.MACE, count: 1, dur: 500 };
+    let accepted = false;
+    const mob: any = { type: 'cow', dead: false, bonusLoot: 0, body: { pos: new THREE.Vector3(5, 70, 4.5), vel: new THREE.Vector3(), h: 1.6 },
+      damage() { return accepted; }, ignite() {}, shear() { return false; } };
+    stub.attackMob(mob);
+    check('a rejected mace smash keeps the fall-damage credit', stub.fallStart === 80);
+    accepted = true; stub.attackCooldown = 0;
+    stub.attackMob(mob);
+    check('an accepted mace smash clears the accumulated fall', stub.fallStart === 70);
+  }
+  // 4.52.15: próbka offsetu zegara serwera z korektą o połowę RTT.
+  {
+    const { clockOffsetSample } = await import('../src/game/accountMultiplayer');
+    const t0 = 1_700_000_000_000;
+    check('server clock offset subtracts half the measured RTT', clockOffsetSample(t0 + 150 + 1000, t0 + 300, 300) === 1000);
+    check('uncorrected sampling would lag by half the RTT', clockOffsetSample(t0 + 150 + 1000, t0 + 300, 0) === 850);
+  }
+  // 4.52.15: resubskrypcja buduje ŚWIEŻY kanał (zamknięty nie wraca do życia).
+  {
+    let made = 0, removed = 0;
+    const fakeChannel = () => ({
+      on() { return this; },
+      subscribe() { return this; },
+      track() { return Promise.resolve('ok'); }, untrack() { return Promise.resolve('ok'); },
+      presenceState() { return {}; }, send() { return Promise.resolve('ok'); }, close() {},
+    });
+    const net = new PublicServer({ name: 'A', pid: 'palice', worldId: 'chan-test', client: {
+      rpc: async () => ({ data: null, error: null }), from: () => ({}),
+      channel: () => { made++; return fakeChannel(); },
+      removeChannel: () => { removed++; },
+    } as never }) as any;
+    net.reopenChannel(() => {}); net.reopenChannel(() => {});
+    check('resubscribe builds a fresh channel and retires the dead one', made === 2 && removed === 1);
+    net.close();
+  }
 }
 
 // =================================================== 4.52.9: Bagniak i Zatrucie

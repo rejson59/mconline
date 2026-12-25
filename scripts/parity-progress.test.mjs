@@ -6,6 +6,7 @@ import {
   overallProgress,
   renderBar,
   unionMembers,
+  constArrayMembers,
   reverseBindings,
   runtimeRecipe,
   compareCrafting,
@@ -156,6 +157,17 @@ test("literal unions are read from TypeScript AST, not comments", () => {
     ["pig", "cow"],
   );
   assert.throws(() => unionMembers("type MobType = string;", "MobType"));
+});
+test("const arrays are read from TypeScript AST (4.52.15 MOB_TYPES)", () => {
+  assert.deepEqual(
+    constArrayMembers(
+      "// const MOB_TYPES = ['fake']\nexport const MOB_TYPES = ['pig', 'cow'] as const;\nexport type MobType = typeof MOB_TYPES[number];",
+      "MOB_TYPES",
+    ),
+    ["pig", "cow"],
+  );
+  assert.throws(() => constArrayMembers("export const MOB_TYPES = 'pig';", "MOB_TYPES"));
+  assert.throws(() => constArrayMembers("export const MOB_TYPES = [String(1)] as const;", "MOB_TYPES"));
 });
 test("only real explicit identities resolve; generic aliases do not become items", () => {
   const reverse = reverseBindings(bindings, items);

@@ -127,6 +127,31 @@ export function unionMembers(source, name) {
     return t.literal.text;
   });
 }
+/** Extract members of an `as const` string array (4.52.15 – MOB_TYPES). */
+export function constArrayMembers(source, name) {
+  const file = ts.createSourceFile(
+    "mobTypes.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+  );
+  const decl = file.statements.find(
+    (s) => ts.isVariableStatement(s) &&
+      s.declarationList.declarations.some(
+        (d) => ts.isIdentifier(d.name) && d.name.text === name,
+      ),
+  );
+  const init = decl?.declarationList.declarations.find(
+    (d) => ts.isIdentifier(d.name) && d.name.text === name,
+  )?.initializer;
+  const array = init && ts.isAsExpression(init) ? init.expression : init;
+  if (!array || !ts.isArrayLiteralExpression(array))
+    throw Error("Missing const array " + name);
+  return array.elements.map((e) => {
+    if (!ts.isStringLiteral(e)) throw Error("Non-literal const array " + name);
+    return e.text;
+  });
+}
 /** Only pre-existing explicit native bindings, filtered by actual item IDs.
  * Unknown/ambiguous numeric identities are NOT guessed from Polish labels. */
 export function reverseBindings(bindings, referenceItems) {
@@ -381,6 +406,7 @@ export async function auditProgress({ check = false } = {}) {
     "scripts/parity-progress.test.mjs",
     "scripts/audit-java-reference.mjs",
     "src/game/mobs.ts",
+    "src/game/mobTypes.ts",
     "src/game/world.ts",
     "docs/parity-scope.json",
     "scripts/parity-progress.mjs",
@@ -394,9 +420,11 @@ export async function auditProgress({ check = false } = {}) {
   }
   const tree = reference["asset-index"].tree;
   const itemNames = pathNames(tree, "assets/minecraft/items/");
-  const mobs = unionMembers(
-    fs.readFileSync(path.join(ROOT, "src/game/mobs.ts"), "utf8"),
-    "MobType",
+  // 4.52.15: lista mobów to już `MOB_TYPES` (as const) w src/game/mobTypes.ts,
+  // a `MobType` jest z niej wyprowadzony – czytamy tablicę, nie unię.
+  const mobs = constArrayMembers(
+    fs.readFileSync(path.join(ROOT, "src/game/mobTypes.ts"), "utf8"),
+    "MOB_TYPES",
   );
   const biomes = unionMembers(
     fs.readFileSync(path.join(ROOT, "src/game/world.ts"), "utf8"),

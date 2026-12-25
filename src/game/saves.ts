@@ -168,27 +168,37 @@ export function normalizeScopedSaves(owner: string): void {
   writeList(next, owner, remappedIds);
 }
 
-export function deleteSave(id: string) {
-  writeList(readList().filter((s) => s.id !== id), undefined, [id]);
+export function deleteSave(id: string): boolean {
+  // 4.52.15: właściciel przez ownerFor(id) – wcześniej delete/rename/favorite/
+  // duplicate po cichu trafiały w bieżącą bibliotekę i nie robiły nic, gdy świat
+  // należał do innego właściciela (uwaga z recenzji agent→agent). Zwracają
+  // teraz uczciwy wynik, żeby UI mógł pokazać porażkę.
+  const owner = ownerFor(id);
+  const list = readList(owner);
+  if (!list.some((s) => s.id === id)) return false;
+  writeList(list.filter((s) => s.id !== id), owner, [id]);
+  return true;
 }
 
 /** Renames a save without loading the (potentially large) world into the game. */
 export function renameSave(id: string, name: string): boolean {
-  const list = readList();
+  const owner = ownerFor(id);
+  const list = readList(owner);
   const world = list.find((s) => s.id === id);
   if (!world) return false;
   world.name = cleanWorldName(name, world.name || 'Świat');
-  writeList(list, undefined, [id]);
+  writeList(list, owner, [id]);
   return true;
 }
 
 /** Pins/unpins a world in the menu. The timestamp intentionally stays intact. */
 export function toggleFavoriteSave(id: string): boolean | null {
-  const list = readList();
+  const owner = ownerFor(id);
+  const list = readList(owner);
   const world = list.find((s) => s.id === id);
   if (!world) return null;
   world.favorite = !world.favorite;
-  writeList(list, undefined, [id]);
+  writeList(list, owner, [id]);
   return world.favorite;
 }
 
@@ -197,15 +207,16 @@ export function toggleFavoriteSave(id: string): boolean | null {
  * world does not exist / all slots are occupied.
  */
 export function duplicateSave(id: string): string | null {
-  const list = readList();
+  const owner = ownerFor(id);
+  const list = readList(owner);
   const source = list.find((s) => s.id === id);
   if (!source || list.length >= MAX_SAVES) return null;
   const now = Date.now();
   // 4.52.12: kolizja id nie może zdegradować kopii do gościnnego `w…-copy`
   // w bibliotece konta – nowe id zawsze trzyma się schematu właściciela.
-  let copyId = namespace ? newSaveId() : `w${now.toString(36)}-copy`;
+  let copyId = owner ? newSaveIdFor(owner) : `w${now.toString(36)}-copy`;
   let suffix = 2;
-  while (list.some((s) => s.id === copyId)) copyId = namespace ? newSaveId() : `w${now.toString(36)}-copy${suffix++}`;
+  while (list.some((s) => s.id === copyId)) copyId = owner ? newSaveIdFor(owner) : `w${now.toString(36)}-copy${suffix++}`;
   const copy: StoredWorld = {
     ...source,
     id: copyId,
@@ -213,7 +224,7 @@ export function duplicateSave(id: string): string | null {
     updated: now,
     favorite: false,
   };
-  writeList([copy, ...list], undefined, [copyId]);
+  writeList([copy, ...list], owner, [copyId]);
   return copyId;
 }
 

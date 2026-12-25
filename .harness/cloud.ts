@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 import { AccountWorlds, cloudState } from '../src/game/accountWorlds';
-import { upsertSave, loadSaves, deleteSave, setSaveNamespace, newSaveId, registerSaveTarget, readSaveJournal, readScopedSaves, isCloudSaveId, SAVES_KEY, saveKey, importSaves, duplicateSave } from '../src/game/saves';
+import { upsertSave, loadSaves, deleteSave, renameSave, setSaveNamespace, newSaveId, newSaveIdFor, replaceScopedSaves, registerSaveTarget, readSaveJournal, readScopedSaves, isCloudSaveId, SAVES_KEY, saveKey, importSaves, duplicateSave } from '../src/game/saves';
 import { gateway } from '../supabase/functions/mconline-gateway/index';
 const dom = new JSDOM('', { url: 'https://rejson59.github.io/mconline/' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent });
@@ -121,6 +121,23 @@ try {
     assert.equal(db.get(`${C}:${liveId}`)?.data.health, 2);
     assert.deepEqual(readSaveJournal(C).dirty, []);
   });
+  // 4.52.15: delete/rename rozwiązują właściciela z identyfikatora świata, nie
+  // z bieżącej przestrzeni nazw (uwaga z recenzji agent→agent).
+  const ownerA = '55555555-5555-4555-8555-555555555555';
+  const ownerB = '66666666-6666-4666-8666-666666666666';
+  const foreignId = newSaveIdFor(ownerA);
+  replaceScopedSaves(ownerA, [{ id: foreignId, seed: 31, name: 'Obcy', updated: Date.now(), favorite: false } as never]);
+  setSaveNamespace(ownerB);
+  check('rename resolves the owner library from the world id, not the current namespace', () => {
+    assert.equal(renameSave(foreignId, 'Po zmianie'), true);
+    assert.ok(readScopedSaves(ownerA).some((w) => w.id === foreignId && w.name === 'Po zmianie'));
+  });
+  check('delete resolves the owner library from the world id, not the current namespace', () => {
+    assert.equal(deleteSave(foreignId), true);
+    assert.ok(!readScopedSaves(ownerA).some((w) => w.id === foreignId));
+    assert.ok(!readScopedSaves(ownerB).some((w) => w.id === foreignId));
+  });
+  setSaveNamespace(C);
   const calls: { path: string; body: any }[] = [];
   let valid = true, busy = false;
   const upstream = (async (url: string, init: RequestInit) => {

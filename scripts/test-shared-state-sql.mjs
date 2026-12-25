@@ -483,6 +483,15 @@ try {
     /Nieprawidłowa wiadomość/,
   );
   checks++;
+  // 4.52.15: definicja końcowa poll musi nadal wymagać _mid – bez pinu łatwo
+  // zgubić walidację przy kolejnej kopii funkcji w migracjach (uwaga z recenzji).
+  await assert.rejects(
+    sql(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,$3::jsonb,0) r`, [
+      alice, pollSess, JSON.stringify([{ t: 'chat', from: alice, to: '*' }]),
+    ]),
+    /Nieprawidłowy numer wiadomości/,
+  );
+  checks++;
 
   console.log(`${checks} shared-container PostgreSQL checks passed`);
 } finally {

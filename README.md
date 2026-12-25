@@ -1,6 +1,10 @@
-# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.5 🌍
+# Minecraft — nieoficjalna wersja przeglądarkowa 4.46.6 🌍
 
 Gra sandboxowa w stylu **Minecraft** działająca w przeglądarce. Ma **dwa oddzielne publiczne światy — survival i Miasto budowniczych Creative**: wchodzisz jednym kliknięciem i budujesz wspólny świat razem ze wszystkimi, którzy są online – bez kodów i bez gospodarza — po zalogowaniu ogólnym kontem rejson59.github.io (RejHub). Budowle, profile, wspólne skrzynie i moby zapisują się w chmurze (skonsolidowany projekt Supabase `rejson-widgets` + Postgres + bramka `mconline-gateway`), więc zostają po wyjściu i po odświeżeniu strony. Gra jednoosobowa działa też offline i na telefonie.
+
+## Wersja 4.46.6 — Rzetelna recenzja
+
+Wydanie naprawcze po **recenzji drugiego agenta** — 11 uwag, każda sprawdzona w kodzie. **Światy z biblioteki konta znów dają się usuwać, zmieniać nazwę, przypinać i kopiować**: te cztery operacje czytały i zapisywały *bieżącą* bibliotekę zamiast biblioteki właściciela świata, więc gdy świat należał do innego konta, kończyły się po cichu niczym (a `deleteSave` nie mówił nawet o porażce). Teraz rozwiązują właściciela po identyfikatorze świata i zwracają uczciwy wynik. **Buzdygan nie kasuje nabiegłego upadku, gdy cios zostanie odrzucony** — wcześniej reset `fallStart` stał przed sprawdzeniem trafienia, więc nieudany cios dawał darmowe anulowanie obrażeń od upadku. **Połączenie z serwerem publicznym wznawia się na nowym kanale**: poprzednia poprawka ponownie subskrybowała ten sam, już zamknięty kanał, czyli była atrapą — teraz stary kanał jest zwalniany, budowany jest świeży, a ponowienia mają limit 3 prób na 30 s. **Zegar serwera** jest liczony z korektą o połowę zmierzonego RTT (wcześniej przesunięcie było zaniżone o ~RTT/2), przycinany do ±5 min i twardo resynchronizowany, gdy próbka odjedzie o ponad 30 s. **Odpytywanie zwalnia**: 150 ms przy trwającej rozmowie, 300 ms bez wiadomości, 3 s w ukrytej karcie (wcześniej 150 ms non stop — ok. 24 tys. zapytań na gracza na godzinę). Dwie listy zyskały jedno źródło prawdy: typy mobów żyją w `src/game/mobTypes.ts` (test importuje je wprost, bez parsowania regexem), a definicja `mconline_poll` ma pin na `now_ms` i wymóg `_mid`. Numeracja wydań jest wreszcie opisana: gra **4.52.15** ↔ pakiet **4.46.6** (`docs/VERSIONING.md`).
 
 ## Wersja 4.46.5 — Uczciwe trafienia
 

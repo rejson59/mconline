@@ -11,7 +11,7 @@
 4. **Powtarzamy**, aż dogonimy cel parności: **Java 26.4**
    (`docs/parity-scope.json`, corpus przypięty w `.cache/minecraft-reference/26.4/`).
 
-## Uczciwa mapa (stan na 4.52.14)
+## Uczciwa mapa (stan na 4.52.15)
 
 | Warstwa | Poziom | Dowód |
 | --- | --- | --- |

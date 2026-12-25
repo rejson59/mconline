@@ -17,6 +17,12 @@ export function openAccountServer(world: 'public' | 'city', options: ConnectionO
   return connectAccountServer(currentAccountTransport(), world, options, { acquire: acquireTabLease, lifecycle: window });
 }
 /** Exported for deterministic tests; production authority is obtained above. */
+/** 4.52.15: próbka przesunięcia zegara serwera z korektą o połowę zmierzonego
+ *  RTT (próbkowana PO odebraniu odpowiedzi, więc bez korekty byłaby spóźniona
+ *  o pełne RTT). Czysta funkcja – pin w smoke. */
+export function clockOffsetSample(nowMs: number, receivedAtMs: number, rttMs: number): number {
+  return nowMs - (receivedAtMs - (Number.isFinite(rttMs) && rttMs > 0 ? rttMs : 0) / 2);
+}
 export async function connectAccountServer(authority: Authority, world: 'public' | 'city', options: ConnectionOptions, environment: ConnectionEnvironment) {
   while (opening.has(authority.owner)) await opening.get(authority.owner);
   let done!: () => void;
@@ -173,8 +179,13 @@ class AccountChannel {
       const elapsed = performance.now() - started;
       this.onPing?.(Math.round(elapsed));
       if (Number.isFinite(data.now_ms)) {
-        const sample = Number(data.now_ms) - Date.now();
-        this.clockOffsetMs = this.clockSampled ? this.clockOffsetMs * 0.75 + sample * 0.25 : sample;
+        // 4.52.15: próbka z korektą o połowę zmierzonego RTT (bez niej offset
+        // był systematycznie spóźniony o pełne RTT) + twardy resync przy dużym
+        // rozjeździe i ograniczenie do ±5 min (uwaga z recenzji agent→agent).
+        const sample = clockOffsetSample(Number(data.now_ms), Date.now(), elapsed);
+        if (!this.clockSampled || Math.abs(sample - this.clockOffsetMs) > 30_000) this.clockOffsetMs = sample;
+        else this.clockOffsetMs = this.clockOffsetMs * 0.75 + sample * 0.25;
+        this.clockOffsetMs = Math.max(-300_000, Math.min(300_000, this.clockOffsetMs));
         this.clockSampled = true;
       }
       const acknowledged = new Set(batch.map(m => m._mid));
@@ -202,7 +213,10 @@ class AccountChannel {
     if (!this.stopped) {
       const hidden = typeof document !== 'undefined' && document.hidden;
       const elapsed = performance.now() - started;
-      const target = this.failures ? Math.min(1500, this.failures * 500) : hidden ? 1000 : 150;
+      // 4.52.15: rytm zależny od ruchu – z niepotwierdzonymi wiadomościami 150 ms
+      // (pełna responsywność), bez nich 300 ms, w tle 3 s. O połowę mniej ruchu
+      // na gracza przy bezczynności (uwaga o koszcie z recenzji agent→agent).
+      const target = this.failures ? Math.min(1500, this.failures * 500) : hidden ? 3000 : this.messages.length ? 150 : 300;
       const delay = this.failures ? target : Math.max(25, target - elapsed);
       this.timer = setTimeout(() => void this.poll(), delay);
     }

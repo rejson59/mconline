@@ -7341,10 +7341,7 @@ export class Game {
     let smash = 0;
     if (ITEMS[toolId]?.tool === 'mace') {
       const fall = this.fallStart - this.body.pos.y;
-      if (fall > 1.5) {
-        smash = Math.floor(fall);
-        this.fallStart = this.body.pos.y;
-      }
+      if (fall > 1.5) smash = Math.floor(fall);
     }
     let dmg = attackDamage(toolId, this.sprinting, sharpnessDamage(enchLevel(held, 'sharpness'))) + smash;
     // 4.52: Kara i Klątwa stawonogów dokładają płaski bonus względem rodziny celu.
@@ -7355,6 +7352,10 @@ export class Game {
     const kb = knockbackFactor(enchLevel(held, 'knockback'));
     // 2.26: przekazujemy, kto bije – golem wie, że to gracz, i odpowiada.
     if (mob.damage(dmg, this.body.pos.x, this.body.pos.z, 'player')) {
+      // 4.52.15: dopiero przy PRZYJĘTYM trafieniu kasujemy nabiegły upadek –
+      // odrzucony cios (nietykalność martwego/otrząśniętego moba) nie może
+      // dawać darmowego zniesienia obrażeń od lądowania (uwaga z recenzji).
+      if (smash > 0) this.fallStart = this.body.pos.y;
       // 4.52: Ogień podpala trafionego moba (Blaze odporny – ignite to wie).
       const burn = fireAspectSeconds(enchLevel(held, 'fireaspect'));
       if (burn > 0) mob.ignite(burn);
