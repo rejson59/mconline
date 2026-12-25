@@ -375,6 +375,14 @@ try {
     await fsMod.readFile(new URL('../supabase/migrations/202612180001_pvp_and_mob_polish.sql', import.meta.url), 'utf8'),
   );
   checks++; // migration applies cleanly with the multiplayer tables present
+  // ---- 202612180003 (4.52.14): wspólny zegar serwera na szczycie poll ----
+  await db.exec(
+    await fsMod.readFile(new URL('../supabase/migrations/202612180003_poll_server_time.sql', import.meta.url), 'utf8'),
+  );
+  const timed = (
+    await sql(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,'[]'::jsonb,0) r`, [alice, pollSess])
+  ).r;
+  check('mconline_poll returns the shared server clock as now_ms', Number.isFinite(Number(timed.now_ms)) && Math.abs(Number(timed.now_ms) - Date.now()) < 15000);
 
   const tradeSign = (
     await sql(`select public.mconline_poll($1,$2,'public','{"hue":1,"skin":"classic"}'::jsonb,$3,0) r`, [
@@ -452,6 +460,38 @@ try {
     `select count(*)::int n from pg_indexes where indexname in ('mconline_messages_world_created','mconline_messages_sender_created','blockcraft_blocks_world_version')`,
   );
   check('inbox/rate/revision lookup indexes installed', idx.n === 3);
+
+  // 4.52.14: każdy typ wiadomości wysyłany przez klienta musi przejść walidator
+  // skrzynki mconline_poll – jeden obcy typ odrzuca CAŁĄ partię i cicho uśmierca
+  // czat/pozycje/teleportacje (ta sama klasa błędu co lista typów mobów).
+  const onlineSrc = await fsMod.readFile(new URL('../src/game/online.ts', import.meta.url), 'utf8');
+  const sentTypes = [...new Set([...onlineSrc.matchAll(/\.send\(\{\s*t:\s*'([a-z]+)'/g)].map((m) => m[1]))];
+  check('client inbox message types are enumerated', sentTypes.length >= 6 && sentTypes.includes('chat'));
+  for (const t of sentTypes) {
+    let ok = true;
+    try {
+      await sql(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,$3::jsonb,0) r`, [
+        alice, pollSess, JSON.stringify([{ _mid: crypto.randomUUID(), t, from: alice, to: '*' }]),
+      ]);
+    } catch { ok = false; }
+    check(`inbox accepts the client message type ${t}`, ok);
+  }
+  await assert.rejects(
+    sql(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,$3::jsonb,0) r`, [
+      alice, pollSess, JSON.stringify([{ _mid: crypto.randomUUID(), t: 'bogus-type', from: alice, to: '*' }]),
+    ]),
+    /Nieprawidłowa wiadomość/,
+  );
+  checks++;
+  // 4.52.15: definicja końcowa poll musi nadal wymagać _mid – bez pinu łatwo
+  // zgubić walidację przy kolejnej kopii funkcji w migracjach (uwaga z recenzji).
+  await assert.rejects(
+    sql(`select public.mconline_poll($1,$2,'public','{"hue":10,"skin":"classic"}'::jsonb,$3::jsonb,0) r`, [
+      alice, pollSess, JSON.stringify([{ t: 'chat', from: alice, to: '*' }]),
+    ]),
+    /Nieprawidłowy numer wiadomości/,
+  );
+  checks++;
 
   console.log(`${checks} shared-container PostgreSQL checks passed`);
 } finally {

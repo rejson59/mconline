@@ -52,5 +52,17 @@ export async function fixtureDB() {
       'utf8',
     ),
   );
+  await db.exec(
+    await fs.readFile(
+      new URL('../../supabase/migrations/202612180002_shared_mobs_all_types.sql', import.meta.url),
+      'utf8',
+    ),
+  );
+  await db.exec(
+    await fs.readFile(
+      new URL('../../supabase/migrations/202612180003_poll_server_time.sql', import.meta.url),
+      'utf8',
+    ),
+  );
   return db;
 }

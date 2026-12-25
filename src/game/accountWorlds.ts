@@ -2,7 +2,7 @@
  * closure, never in React state, save data, logs, exports, URLs or a new store. */
 import { MultiplayerConnectionError } from './multiplayerLease';
 import { ACCOUNT_ORIGIN, ProjectAccount } from './communityAccount';
-import { readScopedSaves, replaceScopedSaves, readSaveJournal, writeSaveJournal, SAVES_CHANGED, SAVES_FAILED, setSaveNamespace, type StoredWorld } from './saves';
+import { readScopedSaves, replaceScopedSaves, readSaveJournal, writeSaveJournal, normalizeScopedSaves, isCloudSaveId, SAVES_CHANGED, SAVES_FAILED, setSaveNamespace, type StoredWorld } from './saves';
 export const ACCOUNT_DB = 'https://hzbqzfimtroixnldzjeq.supabase.co';
 export const ACCOUNT_ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imh6YnF6ZmltdHJvaXhubGR6amVxIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTI1OTYzOTEsImV4cCI6MjEwODE3MjM5MX0.oeZWOaNd6p3wZBZQQu3QWjRHlrkxV_BFQRNSN-6YntE';
 const WORLD_GATEWAY = 'https://hzbqzfimtroixnldzjeq.supabase.co/functions/v1/mconline-gateway';
@@ -81,6 +81,11 @@ export class AccountWorlds {
   private async reconcile() {
     this.emit('loading', 'Wczytuję światy przypisane do konta…');
     try {
+      // 4.52.12: przed scaleniem przepisz identyfikatory spoza schematu konta
+      // (np. gościnne `w…` przyjęte przed poprawką) – serwer odrzuca je przy
+      // zapisie („Nieprawidłowy identyfikator świata.”) i ponowny zapis w kółko
+      // nie miałby szans się udać.
+      normalizeScopedSaves(this.owner);
       const response = await this.rpc('list');
       if (response.identity?.id !== this.owner || !Array.isArray(response.worlds)) throw new Error('Nieprawidłowy właściciel biblioteki.');
       const journal = readSaveJournal(this.owner);
@@ -121,14 +126,28 @@ export class AccountWorlds {
     // Apply explicitly requested deletions before puts when the account is full.
     for (const id of [...initial.dirty].sort((a,b) => Number(localIds.has(a))-Number(localIds.has(b)))) {
       if (this.stopped) return;
+      // 4.52.12: brudny wpis ze starym identyfikatorem nigdy nie trafia do RPC
+      // – serwer odrzuciłby go w kółko. Normalizacja przepisała już świat na
+      // poprawne id; tu tylko zdejmujemy martwy wpis z kolejki i ponawiamy.
+      if (!isCloudSaveId(this.owner, id)) {
+        const stale = readSaveJournal(this.owner);
+        stale.dirty = stale.dirty.filter((key) => key !== id);
+        delete stale.revisions[id];
+        writeSaveJournal(this.owner, stale);
+        normalizeScopedSaves(this.owner);
+        this.again = true;
+        continue;
+      }
       const snapshot = readScopedSaves(this.owner).find(w => w.id === id);
-      const serialized = JSON.stringify(snapshot);
       const journal = readSaveJournal(this.owner);
+      // 4.52.12: zamiast drugiego stringify całego świata porównujemy licznik
+      // zapisów biblioteki – zapis w trakcie uploadu zostaje w kolejce.
+      const seqBefore = journal.seq ?? 0;
       try {
         const result = await this.rpc(snapshot ? 'put' : 'delete', id, journal.revisions[id] ?? 0, snapshot);
         const current = readSaveJournal(this.owner);
         current.revisions[id] = Number(result.revision);
-        if (JSON.stringify(readScopedSaves(this.owner).find(w => w.id === id)) === serialized) current.dirty = current.dirty.filter(key => key !== id);
+        if ((current.seq ?? 0) === seqBefore) current.dirty = current.dirty.filter(key => key !== id);
         else this.again = true;
         writeSaveJournal(this.owner, current);
       } catch (error) {

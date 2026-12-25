@@ -38,10 +38,13 @@ export function woolBlockFor(color: number): number {
   return SHEEP_WOOL_BLOCKS[i < 0 ? 0 : i];
 }
 
-export type MobType = 'pig' | 'zombie' | 'sheep' | 'cow' | 'chicken' | 'creeper' | 'spider' | 'skeleton' | 'wolf' | 'villager' | 'golem' | 'enderman' | 'slime' | 'ghast' | 'horse' | 'cat' | 'squid' | 'dolphin' | 'blaze' | 'wither_skeleton' | 'pillager' | 'ravager' | 'wandering_trader' | 'piglin' | 'hoglin' | 'zombified_piglin' | 'glow_squid' | 'axolotl' | 'goat' | 'warden' | 'camel';
+import { MOB_TYPES, type MobType } from './mobTypes';
+// 4.52.15: lista typów mieszka w ./mobTypes (jedno źródło prawdy dla klienta
+// i walidatora SQL); tu tylko re-eksport dla dotychczasowych importów.
+export { MOB_TYPES, type MobType };
 
 export function isHostileMob(type: MobType): boolean {
-  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager' || type === 'piglin' || type === 'hoglin' || type === 'zombified_piglin';
+  return type === 'zombie' || type === 'creeper' || type === 'spider' || type === 'skeleton' || type === 'bogged' || type === 'enderman' || type === 'slime' || type === 'ghast' || type === 'blaze' || type === 'wither_skeleton' || type === 'pillager' || type === 'ravager' || type === 'piglin' || type === 'hoglin' || type === 'zombified_piglin';
 }
 
 /** 4.52: Blaze nie czuje ognia – ani podpalenia, ani płomiennej kuli. 4.52.4: zombifikowany piglin też. */
@@ -49,7 +52,7 @@ export const FIRE_IMMUNE: ReadonlySet<MobType> = new Set<MobType>(['blaze', 'zom
 
 /** Nieumarli – cel Zaklęcia Kara (4.52). */
 export function isUndeadMob(type: MobType): boolean {
-  return type === 'zombie' || type === 'skeleton' || type === 'wither_skeleton' || type === 'zombified_piglin';
+  return type === 'zombie' || type === 'skeleton' || type === 'bogged' || type === 'wither_skeleton' || type === 'zombified_piglin';
 }
 
 /** Stawonogi – cel Klątwy stawonogów (4.52). */
@@ -173,6 +176,9 @@ export class Mob {
   private nockedArrow: THREE.Mesh | null = null;
   /** Grabież (Looting): extra drops rolled when this mob's loot is collected. */
   bonusLoot = 0;
+  /** 4.52.11: kto zadał ostatni cios ('player' = gracz) – warunki łupów
+   *  w tabelach 26.4 (np. pool killed_by_player Bagniaka). */
+  lastAttacker: Mob | 'player' | null = null;
   /** 4.52: ile sekund mob jeszcze płonie (Ogień, Płomień, płomienna kula). */
   fireTime = 0;
   private fireTickAcc = 0;
@@ -280,7 +286,7 @@ export class Mob {
     const dims: Record<string, [number, number]> = {
       pig: [0.9, 0.9], cow: [0.9, 1.4], sheep: [0.9, 1.3], chicken: [0.4, 0.7],
       wolf: [0.6, 0.85], villager: [0.6, 1.95], zombie: [0.6, 1.95],
-      skeleton: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
+      skeleton: [0.6, 1.99], bogged: [0.6, 1.99], creeper: [0.6, 1.7], spider: [1.4, 0.9],
       pillager: [0.6, 1.95], ravager: [1.9, 1.9], wandering_trader: [0.6, 1.95],
       enderman: [0.6, 2.9], golem: [1.4, 2.7], slime: [0.9, 0.9], ghast: [4.0, 4.0],
       horse: [1.35, 1.6], cat: [0.6, 0.7], squid: [0.8, 0.8], dolphin: [0.9, 0.6],
@@ -297,7 +303,8 @@ export class Mob {
             : type === 'chicken' ? 4
               : type === 'sheep' ? 8
                 : type === 'skeleton' ? 20
-                  : type === 'spider' ? 16
+                  : type === 'bogged' ? 16
+                    : type === 'spider' ? 16
                     : type === 'golem' ? 100
                       : type === 'villager' ? 20
                         : type === 'wolf' ? 8
@@ -319,7 +326,7 @@ export class Mob {
     this.profession = type === 'villager' || isTrader ? professionFor(profession) : 0;
     if (type === 'villager' || isTrader) this.trade = createVillagerState(this.profession, 0);
     this.build();
-    if (type === 'skeleton') this.installBow();
+    if (type === 'skeleton' || type === 'bogged') this.installBow();
     if (type === 'pillager') this.installCrossbow();
   }
 
@@ -691,9 +698,11 @@ export class Mob {
         g.add(pivot);
         this.legs.push(pivot);
       }
-    } else if (this.type === 'skeleton') {
-      const bone = 0xe6e2d4;
-      const boneDark = 0xc9c4b2;
+    } else if (this.type === 'skeleton' || this.type === 'bogged') {
+      // 4.52.9: Bagniak (1.21) korzysta z modelu szkieletu – jak w Java –
+      // z bagiennym odcieniem kości zamiast przenoszenia tekstury 26.4.
+      const bone = this.type === 'bogged' ? 0xd4dcbc : 0xe6e2d4;
+      const boneDark = this.type === 'bogged' ? 0xb3bf95 : 0xc9c4b2;
       this.addLeg(-0.12, 0.72, 0, 0.2, 0.72, 0.2, boneDark, this.legs);
       this.addLeg(0.12, 0.72, 0, 0.2, 0.72, 0.2, boneDark, this.legs);
       const torso = box(0.44, 0.7, 0.24, bone, sharedMats);
@@ -1433,6 +1442,7 @@ export class Mob {
     if(this.isTnt)return false;
     if (amount <= 0) return false;
     if (this.dead || this.hurtTime > 0) return false;
+    this.lastAttacker = attacker;
     this.health -= amount;
     this.hurtTime = 0.5;
     const dx = this.body.pos.x - fromX, dz = this.body.pos.z - fromZ;
@@ -1950,10 +1960,10 @@ export class Mob {
       }
     }
 
-    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : this.type === 'piglin' ? 2.4 : this.type === 'hoglin' ? 2.4 : this.type === 'zombified_piglin' ? 2.15 : this.type === 'warden' ? 1.6 : 1.2;
+    let speed = this.type === 'zombie' ? 2.15 : this.type === 'creeper' ? 2.05 : this.type === 'spider' ? 2.7 : this.type === 'skeleton' || this.type === 'bogged' ? 2.0 : this.type === 'chicken' ? 1.35 : this.type === 'wolf' ? 1.6 : this.type === 'enderman' ? 3.2 : this.type === 'slime' ? 2.0 : this.type === 'ghast' ? 1.5 : this.type === 'blaze' ? 1.9 : this.type === 'wither_skeleton' ? 2.5 : this.type === 'pillager' ? 1.9 : this.type === 'ravager' ? 2.4 : this.type === 'piglin' ? 2.4 : this.type === 'hoglin' ? 2.4 : this.type === 'zombified_piglin' ? 2.15 : this.type === 'warden' ? 1.6 : 1.2;
     const dx = player.x - b.pos.x, dz = player.z - b.pos.z;
     const dist = Math.hypot(dx, dz);
-    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || this.type === 'warden' || (this.type === 'zombified_piglin' && this.anger > 0);
+    const hostile = this.type === 'zombie' || this.type === 'creeper' || this.type === 'spider' || this.type === 'skeleton' || this.type === 'bogged' || this.type === 'enderman' || this.type === 'slime' || this.type === 'ghast' || this.type === 'blaze' || this.type === 'wither_skeleton' || this.type === 'pillager' || this.type === 'ravager' || this.type === 'piglin' || this.type === 'hoglin' || this.type === 'warden' || (this.type === 'zombified_piglin' && this.anger > 0);
     if (this.type === 'zombified_piglin') {
       // 4.52.4: stadny gniew (1.16) – rozchodzi się falą na10 bloków.
       if (this.anger > 0) {
@@ -1984,15 +1994,15 @@ export class Mob {
         this.deathTime = 0;
         this.group.scale.setScalar(1);
       }
-    } else if (hostile && !(this.type === 'piglin' && this.goldSafe) && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'pillager' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
+    } else if (hostile && !(this.type === 'piglin' && this.goldSafe) && dist < (this.type === 'creeper' ? 14 : this.type === 'skeleton' || this.type === 'bogged' || this.type === 'pillager' || this.type === 'blaze' ? 20 : this.type === 'ghast' ? 32 : 24) && Math.abs(player.y - b.pos.y) < (this.type === 'ghast' || this.type === 'blaze' ? 24 : 8) && !peaceful) {
       this.yaw = Math.atan2(dx, dz);
-      if (this.type === 'skeleton' || this.type === 'pillager' || this.type === 'ghast' || this.type === 'blaze') {
+      if (this.type === 'skeleton' || this.type === 'bogged' || this.type === 'pillager' || this.type === 'ghast' || this.type === 'blaze') {
         // ranged: keep its distance and shoot when it has a clear line
         const tooClose = dist < (this.type === 'ghast' ? 10 : this.type === 'blaze' ? 6 : 5.5);
         this.walking = dist > (this.type === 'ghast' ? 18 : 12) || tooClose;
         if (tooClose) this.yaw = Math.atan2(-dx, -dz);
         if (dist < (this.type === 'ghast' ? 28 : 18) && this.attackCooldown <= 0 && this.hasLineOfSight(world, player.x, player.y + 0.9, player.z)) {
-          if (this.type === 'skeleton' || this.type === 'pillager') {
+          if (this.type === 'skeleton' || this.type === 'bogged' || this.type === 'pillager') {
             drawing = true;
             this.walking = false;
             this.yaw = Math.atan2(dx, dz);
@@ -2135,7 +2145,7 @@ export class Mob {
         if (this.type === 'zombie') {
           this.pose(this.arms[0], Math.sin(this.walkPhase * 0.5) * 0.08, 0, 0);
           this.pose(this.arms[1], -Math.sin(this.walkPhase * 0.5) * 0.08, 0, 0);
-        } else if (this.type === 'skeleton' && this.bowRig) {
+        } else if ((this.type === 'skeleton' || this.type === 'bogged') && this.bowRig) {
           const sign = this.hasVanillaModel() ? -1 : 1;
           const aim = this.bowDraw > 0 || this.bowRecoil > 0 ? 1 : 0;
           const recoil = this.bowRecoil / 0.22;
@@ -2271,7 +2281,7 @@ export class Mob {
     }
     // avoid walking into water / cliffs (passive mobs) – najwyżej raz na 0,8 s,
     // inaczej losowy obrót co klatkę wyglądał jak drżenie modelu.
-    if (!inWater && this.type !== 'zombie' && this.type !== 'creeper' && this.type !== 'skeleton' && this.walking && b.onGround && this.turnCooldown <= 0) {
+    if (!inWater && this.type !== 'zombie' && this.type !== 'creeper' && this.type !== 'skeleton' && this.type !== 'bogged' && this.walking && b.onGround && this.turnCooldown <= 0) {
       const cfx = Math.floor(b.pos.x + Math.sin(this.yaw) * (b.w / 2 + 0.4));
       const cfz = Math.floor(b.pos.z + Math.cos(this.yaw) * (b.w / 2 + 0.4));
       const cfy = Math.floor(b.pos.y);

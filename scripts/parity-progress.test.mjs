@@ -6,6 +6,7 @@ import {
   overallProgress,
   renderBar,
   unionMembers,
+  constArrayMembers,
   reverseBindings,
   runtimeRecipe,
   compareCrafting,
@@ -157,6 +158,17 @@ test("literal unions are read from TypeScript AST, not comments", () => {
   );
   assert.throws(() => unionMembers("type MobType = string;", "MobType"));
 });
+test("const arrays are read from TypeScript AST (4.52.15 MOB_TYPES)", () => {
+  assert.deepEqual(
+    constArrayMembers(
+      "// const MOB_TYPES = ['fake']\nexport const MOB_TYPES = ['pig', 'cow'] as const;\nexport type MobType = typeof MOB_TYPES[number];",
+      "MOB_TYPES",
+    ),
+    ["pig", "cow"],
+  );
+  assert.throws(() => constArrayMembers("export const MOB_TYPES = 'pig';", "MOB_TYPES"));
+  assert.throws(() => constArrayMembers("export const MOB_TYPES = [String(1)] as const;", "MOB_TYPES"));
+});
 test("only real explicit identities resolve; generic aliases do not become items", () => {
   const reverse = reverseBindings(bindings, items);
   assert.equal(reverse.get(3), "oak_planks");
@@ -255,7 +267,7 @@ test("ingredient multiplicity in shapeless recipes is preserved", () => {
 test("stored live scope keeps unknown weights and cannot publish a bogus global score", () => {
   const s = JSON.parse(fs.readFileSync("docs/parity-scope.json", "utf8"));
   validateScope(s);
-  assert.equal(s.target, "26.3");
+  assert.equal(s.target, "26.4");
   assert.equal(s.complete, false);
   assert.equal(overallProgress(s).percent, null);
   for (const row of s.records)

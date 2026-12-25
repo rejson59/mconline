@@ -1,6 +1,6 @@
 /** Single release label shared by the menu, HUD, and in-game help. */
-export const GAME_VERSION = '4.52.8';
-export const GAME_RELEASE_NAME = 'Paczki odwagi';
+export const GAME_VERSION = '4.52.15';
+export const GAME_RELEASE_NAME = 'Rzetelna recenzja';
 /** Wersja Minecrafta, do której gra dopasowuje tekstury, modele i zachowanie. */
 export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
 
@@ -112,6 +112,34 @@ export const MINECRAFT_TARGET = 'Minecraft: Java Edition 1.20.4';
  * Lista jest kumulatywna – trzyma też wpisy z poprzednich wydań.
  */
 export const RELEASE_HIGHLIGHTS: { title: string; text: string }[] = [
+  {
+    title: '4.52.15: Rzetelna recenzja',
+    text: 'Wydanie naprawcze po recenzji drugiego agenta (11 uwag, wszystkie sprawdzone w kodzie). Światy z biblioteki konta da się znowu usuwać, zmieniać im nazwę, przypinać i kopiować – wcześniej te operacje trafiały w niewłaściwą bibliotekę i po cichu nic nie robiły. Buzdygan nie kasuje już nabiegłego upadku, gdy cios zostanie odrzucony, więc nie da się nim „zhakować” obrażeń od upadku. Połączenie z serwerem publicznym wznawia się na nowym kanale, a nie na zamkniętym (poprzednia poprawka była atrapą), zegar serwera jest liczony z korektą o połowę opóźnienia i odporny na skoki, a odpytywanie zwalnia do 300 ms bez wiadomości i 3 s w tle – mniej ruchu, mniej zużycia baterii. Lista typów mobów i definicja poll mają teraz jedno źródło prawdy pilnowane testem, a numeracja wydań jest opisana w docs/VERSIONING.md (gra 4.52.x ↔ pakiet 4.46.x).',
+  },
+  {
+    title: '4.52.14: Uczciwe trafienia',
+    text: 'PvP nie zależy już od zegara w komputerze gracza. Trafienia są stemplowane wspólnym zegarem serwera (gra co chwilę pobiera go ze świata publicznego i liczy przesunięcie), więc przesunięty zegar systemowy nie odrzuca już ciosów komunikatem „Nieaktualne trafienie.”. Odbiorca ocenia świeżość trafienia i historię ruchu (lag-kompensacja) swoim zegarem zamiast porównywać zegary dwóch graczy – wcześniej wystarczała półsekundowa różnica, żeby poprawne ciosy przechodziły przez przeciwnika. Serwer nadal waliduje każde trafienie (moc, zaklęcia, kierunek, limit 12 ciosów na 2 s) i nic nie ułatwia oszustom. Nowy pin: typy wiadomości klienta muszą przechodzić walidator skrzynki – jak lista typów mobów, tylko dla czatu/pozycji/teleportacji.',
+  },
+  {
+    title: '4.52.13: Ożywione moby',
+    text: 'Moby na świecie publicznym znowu chodzą i da się z nimi walczyć. Serwerowa baza odrzucała wymianę mobów komunikatem „Nieprawidłowa encja.”, gdy w regionie był jakikolwiek typ spoza starej listy czternastu – koń, kałamarnica, pillager, wielbłąd, warden, bagniak i inne. Wtedy wszystkie moby w regionie zamarzały w miejscu, ciosy wycofywały się z błędem przy każdym trafieniu, a gra sypała komunikatami. Walidator serwera akceptuje teraz wszystkie 32 typy mobów gry (poprawka działa od razu, bez aktualizacji gry), a test pilnuje zgodności listy z klientem, więc nowy mob nie zablokuje regionów przy następnej aktualizacji.',
+  },
+  {
+    title: '4.52.12: Bezpieczny zapis',
+    text: 'Naprawa zapisu w chmurze i stabilności: światy stworzone przed zalogowaniem (identyfikatory gościnne) nie są już odrzucane przez serwer z komunikatem „Nieprawidłowy identyfikator świata” – przy pierwszym zapisie dostają poprawny identyfikator konta, trafiają do chmury i znikają z pętli ponowień, która co chwilę pokazywała błąd. Autozapis przestał przeliczać JSON wszystkich światów przy każdym zapisie (przycinał grę przy większych światach), a nagła utrata połączenia z serwerem publicznym ponawia subskrypcję do trzech razy, zamiast od razu rozłączać sesję. Kopie lokalne pozostają nietknięte.',
+  },
+  {
+    title: '4.52.11: Zatrute strzały',
+    text: 'Domknięcie łupów Bagniaka i jego wyglądu: w grze jest Strzała zatrucia (nazwa z przypiętego lang packa 26.4) – spada z Bagniaka zabitego przez gracza, działa jako amunicja łuku i kuszy (zwykłe strzały idą pierwsze, Nieskończoność jej nie oszczędza) i po trafieniu nakłada Zatrucie na 5 sekund, także w PvP i z podajnika. Bagniak dostał własną bagienną teksturę – zielone kości z mchem i grzybkami (grafika projektu przekolorowana ze szkieletu; kopia tekstury Mojang nie trafia do gry). Tabela łupów Bagniaka jest teraz zgodna z przypiętymi danymi 26.4 w całości. Świadomie bez: pozostałych wariantów strzał efektowych, warzenia mikstur i receptury strzał z miksturą.',
+  },
+  {
+    title: '4.52.10: Buzdygan',
+    text: 'Druga partia aktualizacji 1.21 „Tricky Trials”: w trybie kreatywnym czeka Buzdygan – ciężka broń obuchowa ze statystykami wprost z korpusu 26.4 (6 obrażeń, bardzo wolne tempo 0,6 ataku na sekundę, 500 wytrzymałości, nazwa w kolorze epickim). Jego popis to Smash attack: im dłużej spadasz przed ciosem, tym większa premia obrażeń, a trafienie kasuje upadek, więc nie kończy się on obrażeniami od lądowania. Z czarów pasują Ogień, Kara, Klątwa i Twardość – Ostrość, Odpychanie i Grabież nie, dokładnie jak w tagach 26.4. Świadomie bez: receptury (w Java wymaga heavy_core i breeze_rod – to wichrzyciela nie ma w grze), czarów Gęstość/Przełom/Poryw wiatru, dźwięków Smash i premii w atakach sieciowych; buzdygan można na razie zdobyć tylko z ekwipunku kreatywnego.',
+  },
+  {
+    title: '4.52.9: Bagniak',
+    text: 'Pierwsza partia aktualizacji 1.21 „Tricky Trials”: na bagnach pojawia się Bagniak – bagienny kuzyn szkieletu (16 HP) z łukiem, którego strzały zatruwają na 4 sekundy. Zatrucie (poziom I) omija pancerz, ale nigdy nie schodzi poniżej 1 HP, więc nie zabija – dokładnie jak PoisonMobEffect w Java. Bagniak ma model szkieletu i jego głos, strzela w tym samym tempie, a po śmierci zostawia strzały i kości (po 0–2) według przypiętej tabeli łupów 26.4. Efekt Zatrucie działa też z innych źródeł i zapisuje się w profilu. Świadomie bez: buzdyganu, wichrzyka, komór próbnych, zielonej tekstury Bagniaka i Strzały zatrucia jako osobnego przedmiotu; Bagniak – jak warden i wielbłąd – nie jest jeszcze mobem współdzielonym w multiplayerze.',
+  },
   {
     title: '4.52.8: Paczki odwagi',
     text: 'Aktualizacja1.20.5–1.20.6 „Bundles of Bravery": jest nowa torba – mieści8 różnych stosów do64 sztuk łącznie, zrobisz ją z sznurka i skóry, a otwierasz PPM trzymając ją w ręce. Klikasz slot torby, żeby wyciągnąć zawartość, i klikasz przedmiot w ekwipunku, żeby go włożyć; torby nie da się schować do torby, a pełna torba nie przyjmie więcej. Torby z zawartością nie scalą się z pustymi (jak i trimy zbroi – każdy trim to osobny stos). Receptury z wieloma sztukami tego samego składnika też już działają. Świadomie bez: automatycznego wypełniania torby przy podnoszeniu przedmiotów, otwierania torby z ekwipunku i pełnego systemu komponentów1.20.5.',

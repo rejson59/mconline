@@ -66,3 +66,10 @@ Kolejność odtwarzania bazy: `supabase/schema/baseline.sql`, potem wszystko z
 na końcu `supabase/functions/`. Testy SQL (PGlite) i chmurowe zaciągają migracje po
 ścieżce — patrz `scripts/test-shared-state-sql.mjs`, `scripts/test-shared-mobs-sql.mjs`
 i `.harness/cloud.ts`.
+
+**Źródłem prawdy dla RPC jest ostatnia migracja, która daną funkcję tworzy.**
+Postgres nadpisuje funkcję w całości, więc „wygrywa ostatnia migracja” — każda
+zmiana `mconline_poll` (np. nowy typ wiadomości) musi być **nową migracją z pełną
+definicją**, nigdy edycją starej. Testy pinują końcowy kształt: `now_ms`,
+walidacja `_mid`, typy wiadomości (`scripts/test-shared-state-sql.mjs`) oraz
+lista typów mobów (`scripts/test-shared-mobs-sql.mjs`).

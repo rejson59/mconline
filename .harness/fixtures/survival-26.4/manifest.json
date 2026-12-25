@@ -1,0 +1,61 @@
+{
+  "target": "26.4",
+  "commit": "88c34457d51e355d4539d2aec79e4ba508cda173",
+  "sources": {
+    "recipes": {
+      "api": "repos/misode/mcmeta/contents/data/recipe/data.json?ref=88c34457d51e355d4539d2aec79e4ba508cda173",
+      "format": "contents",
+      "sha256": "5f8ce7253200fe623e930c6054fba7a0bb133dbc2c251ddf7f9e5534bf67d657",
+      "bytes": 701040
+    },
+    "item-tags": {
+      "api": "repos/misode/mcmeta/contents/data/tag/item/data.json?ref=88c34457d51e355d4539d2aec79e4ba508cda173",
+      "format": "contents",
+      "sha256": "3c0fbd76fab924899a929a28407c34f0b5c51cb454b16d025742c71505fb81b5",
+      "bytes": 69452
+    },
+    "block-tags": {
+      "api": "repos/misode/mcmeta/contents/data/tag/block/data.json?ref=88c34457d51e355d4539d2aec79e4ba508cda173",
+      "sha256": "eda5ca6a27de89a8a4b7a00dea1babde69df0577027d51512db2dcfc86cdadcc",
+      "gzip": false
+    },
+    "item-components": {
+      "api": "repos/misode/mcmeta/contents/item_components/data.json.gz?ref=88c34457d51e355d4539d2aec79e4ba508cda173",
+      "sha256": "caca401feb657412ea4ba47120700d11407263b2e66766da18b6224bb6c3a6be",
+      "gzip": true
+    }
+  },
+  "format": "Canonical object subsets; file hashes below are not original upstream byte hashes.",
+  "files": [
+    {
+      "path": "recipes.json",
+      "bytes": 17599,
+      "sha256": "528782844266732a04ad6ea260814c53c4f1eab7fe846fd367e37c2bb423d400"
+    },
+    {
+      "path": "item-tags.json",
+      "bytes": 4416,
+      "sha256": "642200e7ec631f21ee98f356c95e61adedd270397abbcfddf82856408d8cb5d8"
+    },
+    {
+      "path": "block-tags.json",
+      "bytes": 45405,
+      "sha256": "64564f18a9f6bec140feae7f79719530085d5375bd22e90213959703f3354902"
+    },
+    {
+      "path": "tool-components.json",
+      "bytes": 43149,
+      "sha256": "4773c1638e02edf70a78b285ec5eb19ca90a646d60af7c5ee467f7b56bfb5bc9"
+    },
+    {
+      "path": "bindings.json",
+      "bytes": 19063,
+      "sha256": "1d382ada56e030119163d587362dbf7524fb1a40b26bffcd8d2220d475b6e31b"
+    },
+    {
+      "path": "unrepresented-tag-members.json",
+      "bytes": 3336,
+      "sha256": "806462a1381a2f6969ba02ca438667f97521ff4947e37f627b215a11b5efeb2f"
+    }
+  ]
+}

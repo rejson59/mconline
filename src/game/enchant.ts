@@ -109,7 +109,7 @@ export function enchName(id: string, lvl: number): string {
 }
 
 // ---------------------------------------------------------------- applicability
-type Target = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'bow' | 'shield' | 'armor' | 'trident';
+type Target = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'bow' | 'shield' | 'armor' | 'trident' | 'mace';
 
 function targetsOf(itemId: number): Target[] {
   const it = ITEMS[itemId];
@@ -119,6 +119,7 @@ function targetsOf(itemId: number): Target[] {
     if (it.tool === 'shield') return ['shield'];
     if (it.tool === 'sword') return ['sword'];
     if (it.tool === 'trident') return ['trident'];
+    if (it.tool === 'mace') return ['mace'];
     if (it.tool === 'pick' || it.tool === 'axe' || it.tool === 'shovel' || it.tool === 'hoe') return [it.tool];
     // 2.3: wędka i lorneta to narzędzia obserwacyjne – nie poddają się
     // zaklęciom, a wcześniejsze `as Target` przemycało je jako cel.
@@ -139,7 +140,11 @@ export function canEnchant(itemId: number, ench: EnchId | string): boolean {
     case 'fortune': return t.some((x) => x === 'pick' || x === 'shovel' || x === 'hoe');
     case 'silktouch': return t.some((x) => x === 'pick' || x === 'axe' || x === 'shovel' || x === 'hoe');
     case 'unbreaking': return t.length > 0;
-    case 'sharpness': case 'smite': case 'bane': case 'fireaspect': return t.includes('sword');
+    // 4.52.10: tagi 26.4 – buzdygan jest w enchantable/weapon (Kara, Klątwa)
+    // i enchantable/fire_aspect (Ogień), ale nie w enchantable/sharp_weapon
+    // (Ostrość) ani w melee_weapon (Odpychanie, Grabież).
+    case 'sharpness': return t.includes('sword');
+    case 'smite': case 'bane': case 'fireaspect': return t.includes('sword') || t.includes('mace');
     case 'power': case 'flame': case 'punch': case 'infinity': return t.includes('bow');
     case 'knockback': case 'looting': return t.includes('sword');
     case 'protection': return t.includes('armor');

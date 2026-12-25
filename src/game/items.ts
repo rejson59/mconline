@@ -142,14 +142,20 @@ export const I = {
   TEMPLATE_VEX: 705, TEMPLATE_WARD: 706, TEMPLATE_WILD: 707,
   // 4.52.8: paczki odwagi (1.20.5–1.20.6) – torba.
   BUNDLE: 708,
+  // 4.52.10: Buzdygan (1.21) – tylko tryb kreatywny (receptura wymaga
+  // heavy_core i breeze_rod spoza gry).
+  MACE: 709,
+  // 4.52.11: Strzała zatrucia – wariant strzały z efektem (1.9+); spada
+  // z Bagniaka zabitego przez gracza (trzeci pool łupów 26.4).
+  POISON_ARROW: 710,
 } as const;
 
-export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident' | 'brush';
+export type ToolKind = 'pick' | 'axe' | 'shovel' | 'sword' | 'hoe' | 'shears' | 'igniter' | 'bow' | 'shield' | 'rod' | 'spyglass' | 'crossbow' | 'trident' | 'brush' | 'mace';
 
 /** 2.4: effect a potion applies when drunk ('none' = base awkward brew).
  *  4.52: 'wither' (Zaraza – cios witherowego szkieleta) i 'hunger' (Głód –
  *  zgniłe mięso) nie mają własnych mikstur, ale żyją w tym samym systemie. */
-export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero' | 'darkness';
+export type PotionEffectId = 'none' | 'heal' | 'fire' | 'speed' | 'night' | 'strength' | 'regen' | 'absorption' | 'wither' | 'hunger' | 'bad_omen' | 'hero' | 'darkness' | 'poison';
 
 export interface ItemDef {
   id: number;
@@ -247,6 +253,9 @@ export const ITEM_LIST: ItemDef[] = [
   { id: I.BONE, name: 'Kość', keys: ['kosc', 'kość', 'bone'], kind: 'material', color: '#efe9d8' },
   { id: I.FEATHER, name: 'Pióro', keys: ['pioro', 'piórko', 'feather'], kind: 'material', color: '#f2f2f0' },
   { id: I.ARROW, name: 'Strzała', keys: ['strzala', 'strzała', 'arrow'], kind: 'material', color: '#c8b08a' },
+  // 4.52.11: nazwa z przypiętego lang packa 26.4
+  // (item.minecraft.tipped_arrow.effect.poison = „Strzała zatrucia”).
+  { id: I.POISON_ARROW, name: 'Strzała zatrucia', keys: ['strzala_zatrucia', 'strzała zatrucia', 'arrow_of_poison', 'poisoned_arrow', 'tipped_arrow'], kind: 'material', color: '#7fb05a' },
   { id: I.BOW, name: 'Łuk', keys: ['luk', 'łuk', 'bow'], kind: 'tool', tool: 'bow', durability: 384, color: '#8a5a2b' },
   { id: I.LAPIS, name: 'Lazuryt', keys: ['lazuryt', 'lapis', 'lapis_lazuli'], kind: 'material', color: '#3a5fd0' },
   { id: I.PAPER, name: 'Papier', keys: ['papier', 'paper'], kind: 'material', color: '#f2f2ee' },
@@ -404,6 +413,11 @@ ITEM_LIST.push(
   { id: I.EGG, name: 'Jajko', keys: ['jajko', 'egg'], kind: 'material', stack: 16, color: '#e8d7b2' },
   { id: I.CROSSBOW, name: 'Kusza', keys: ['kusza', 'crossbow'], kind: 'tool', tool: 'crossbow', durability: 465, stack: 1, color: '#8a6238' },
   { id: I.TRIDENT, name: 'Trójząb', keys: ['trojzab', 'trident'], kind: 'tool', tool: 'trident', durability: 250, stack: 1, color: '#3eb8a8' },
+  // 4.52.10 (1.21): Buzdygan – statystyki przypięte z korpusu 26.4
+  // (item_components: obrażenia +5 → 6 z bazą, atak −3.4 → 0,6/s,
+  // wytrzymałość 500, rarity epic, stack 1). Receptura 26.4 wymaga
+  // heavy_core + breeze_rod – oba spoza gry, więc bez craftingu.
+  { id: I.MACE, name: 'Buzdygan', keys: ['buzdygan', 'mace'], kind: 'tool', tool: 'mace', durability: 500, stack: 1, color: '#9aa2ab' },
   { id: I.MUSIC_DISC_CAT, name: 'Płyta: Cat', keys: ['plyta_cat', 'music_disc_cat', 'cat'], kind: 'material', stack: 1, color: '#45d05a' },
   { id: I.MUSIC_DISC_STAL, name: 'Płyta: Blocks', keys: ['plyta_blocks', 'music_disc_blocks', 'blocks'], kind: 'material', stack: 1, color: '#e6683a' },
   { id: I.MUSIC_DISC_PIGSTEP, name: 'Płyta: Pigstep', keys: ['plyta_pigstep', 'music_disc_pigstep', 'pigstep'], kind: 'material', stack: 1, color: '#e0a630' },
@@ -607,12 +621,16 @@ export function attackDamage(toolId: number, sprinting: boolean, sharp = 0): num
   else if (tool?.tool === 'pick') d = [0, 2, 3, 4, 5, 6][tier] ?? 2;
   else if (tool?.tool === 'shovel') d = [0, 2.5, 3.5, 4.5, 5.5, 6.5][tier] ?? 2.5;
   else if (tool?.tool === 'trident') d = 9;
+  else if (tool?.tool === 'mace') d = 6;
   if (sharp > 0) d += sharp * 0.5 + 0.5;
   if (sprinting) d += 2;
   return d;
 }
 
 export function attackCooldown(toolId: number): number {
+  // 4.52.10: buzdygan jest wolny jak w Java (0,6 ataku/s → 1,67 s); w tym
+  // szybszym modelu silnika (miecz 0,42 s vs wanilia 0,625 s) skala daje 1,1 s.
+  if (ITEMS[toolId]?.tool === 'mace') return 1.1;
   return ITEMS[toolId]?.tool === 'sword' ? 0.42 : 0.5;
 }
 

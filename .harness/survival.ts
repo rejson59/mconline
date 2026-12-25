@@ -18,7 +18,7 @@ import {
 } from "../src/game/inventory";
 import { planIngredients } from "../src/game/recipeIngredients";
 import { emptyFurnace, tickFurnace } from "../src/game/furnace";
-const dir = ".harness/fixtures/survival-26.3/";
+const dir = ".harness/fixtures/survival-26.4/";
 const load = (n: string) =>
   JSON.parse(fs.readFileSync(dir + n + ".json", "utf8"));
 const manifest = load("manifest"),

@@ -1759,6 +1759,52 @@ ART[I.BUNDLE] = [
     '................',
   ],
 ];
+// 4.52.11: Strzała zatrucia – zwykła sylwetka strzały z zieloną, zatrutą
+// główką (jak nakładka mikstury w Java).
+ART[I.POISON_ARROW] = [
+  { S: '#8a6238', s: '#6b4a2b', G: '#7fb05a', g: '#5c8740', W: '#e8e4dc' },
+  [
+    '................',
+    '.............GG.',
+    '............GGG.',
+    '...........GGG..',
+    '..........GGG...',
+    '.....WW..GGG....',
+    '....WWW.SSS.....',
+    '...WW.SSSS......',
+    '....WSSSS.......',
+    '...WSSSS........',
+    '..WWSSS.........',
+    '..WWSS..........',
+    '.ssWW...........',
+    '.ssW............',
+    'ss..............',
+    '................',
+  ],
+];
+// 4.52.10: buzdygan (1.21) – ciężka głowa w prawym górnym rogu i trzon
+// ukośnie w lewo; paleta metalu i ciemnego dębu.
+ART[I.MACE] = [
+  { S: '#dfe4e8', M: '#a8b0b8', m: '#7c848c', R: '#565e66', h: '#8a6238', H: '#6b4a2b' },
+  [
+    '..........SSMMMM',
+    '.........SMMMMmM',
+    '........SMMMMmMR',
+    '.......SMMMMmMR.',
+    '......SMMMMmMR..',
+    '.....SMMMMmMR...',
+    '....hhMMmMR.....',
+    '...hhHhHmMR.....',
+    '..hhHhhHmMR.....',
+    '.hhHhhHhHR......',
+    '..hhHhhHHR......',
+    '...hhHhhHR......',
+    '....hhHhHR......',
+    '.....hhHHR......',
+    '......hhHR......',
+    '................',
+  ],
+];
 
 /** 2.4: sylwetka fiolki z barwioną cieczą – wspólna dla wszystkich napojów. */
 function potionArt(liquid: string, light: string, dark: string): [Record<string, string>, string[]] {

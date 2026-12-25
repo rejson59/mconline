@@ -17,6 +17,8 @@ export interface Stack {
   shulker?: (Stack | null)[];
   /** 4.51: whether a Crossbow is loaded with an arrow. */
   charged?: boolean;
+  /** 4.52.11: jaki pocisk siedzi w kuszy ('poison' = Strzała zatrucia). */
+  chargedTip?: 'poison';
   /** 4.52.7: trim zbroi (1.20) – szablon (t) + materiał (m). */
   trim?: { t: number; m: number };
   /** 4.52.8: zawartość torby (1.20.5) – do8 slotów, max64 jednostek. */
@@ -30,7 +32,7 @@ export function mergeable(a: Stack, b: Stack): boolean {
     a.dur === undefined && b.dur === undefined &&
     !a.ench && !b.ench &&
     !a.shulker && !b.shulker &&
-    !a.charged && !b.charged &&
+    !a.charged && !b.charged && !a.chargedTip && !b.chargedTip &&
     !a.bundle && !b.bundle &&
     (a.trim?.t ?? -1) === (b.trim?.t ?? -1) &&
     (a.trim?.m ?? -1) === (b.trim?.m ?? -1) &&

@@ -3218,8 +3218,8 @@ section('2.8: płynny świat (chunki, światło, cząstki)');
 section('2.8/2.8.1: wersja wydania');
 {
   // 4.51.2: płynne60 FPS na słabym sprzęcie (patch silnika po4.52.2).
-  check('release label is the current line', GAME_VERSION === '4.52.8', GAME_VERSION);
-  check('release name is set', GAME_RELEASE_NAME === 'Paczki odwagi', GAME_RELEASE_NAME);
+  check('release label is the current line', GAME_VERSION === '4.52.15', GAME_VERSION);
+  check('release name is set', GAME_RELEASE_NAME === 'Rzetelna recenzja', GAME_RELEASE_NAME);
   check('4.52.8 highlights mention the bundles release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.8/.test(h.title) && /torb/i.test(h.text)));
   // 4.52.8: mechanika torby (1.20.5) – limit64 jednostek i brak zagnieżdżeń.
   {
@@ -3230,6 +3230,13 @@ section('2.8/2.8.1: wersja wydania');
     check('bundle rejects nested bundle', bundleInsert(arr, { id: I.BUNDLE, count: 1 })?.id === I.BUNDLE);
     check('bundle shape is8 slots and64 units', BUNDLE_SLOTS === 8 && BUNDLE_UNITS === 64);
   }
+  check('4.52.15 highlights mention the review fixes', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.15/.test(h.title) && /Rzetelna recenzja/.test(h.title) && /biblioteki konta/i.test(h.text) && /Buzdygan/i.test(h.text)));
+  check('4.52.14 highlights mention the server-clock hit stamping', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.14/.test(h.title) && /Nieaktualne trafienie/i.test(h.text) && /wspólnym zegarem serwera/i.test(h.text)));
+  check('4.52.13 highlights mention the shared mob revive', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.13/.test(h.title) && /Nieprawidłowa encja/i.test(h.text) && /32 typy mobów/i.test(h.text)));
+  check('4.52.12 highlights mention the cloud save fix', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.12/.test(h.title) && /Nieprawidłowy identyfikator świata/i.test(h.text) && /ponawia subskrypcję/i.test(h.text)));
+  check('4.52.11 highlights mention the tipped arrow release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.11/.test(h.title) && /Strzała zatrucia/i.test(h.text) && /Bagniaka/i.test(h.text)));
+  check('4.52.10 highlights mention the mace release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.10/.test(h.title) && /Buzdygan/i.test(h.text) && /Smash/i.test(h.text)));
+  check('4.52.9 highlights mention the bogged release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.9/.test(h.title) && /Bagniak/i.test(h.text) && /Zatrucie/i.test(h.text)));
   check('4.52.7 highlights mention the trails release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.7/.test(h.title) && /wielbłąd/i.test(h.text)));
   check('4.52.6 highlights mention the deep dark release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.6/.test(h.title) && /warden/i.test(h.text)));
   check('4.52.5 highlights mention the caves release', RELEASE_HIGHLIGHTS.some((h) => /4\.52\.5/.test(h.title) && /jaskini/i.test(h.text)));
@@ -4874,7 +4881,7 @@ section('2.18: moby 1:1 z Minecrafta');
 {
   // --- modele
   // 2.23: doszły modele wariantów biomowych (krowa ciepła/zimna, zimna świnia, zimowa kura)
-  eq('20 modeli mobów (15 typów + wełna + 4 warianty)', mobModelCount(), 20);
+  eq('21 modeli mobów (16 typów + wełna + 4 warianty)', mobModelCount(), 21);
   const required = ['pig', 'cow', 'sheep', 'sheep_wool', 'chicken', 'creeper', 'zombie', 'skeleton', 'spider', 'wolf', 'villager', 'golem', 'enderman', 'slime', 'ghast'];
   eq('wszystkie modele są na liście', required.filter((t) => MOB_MODELS[t]).length, required.length);
   eq('skórki mobów 1:1 z paczki', Object.keys(MOB_SKINS).length, 25);
@@ -6646,12 +6653,21 @@ section('2.30: realistyczny ruch głowy mobów');
   check('owca przy wypasie patrzy w trawę', grazing.y < -0.05, `y=${grazing.y.toFixed(2)}`);
 
   // Bezczynny mob rozgląda się (wcześniej głowa stała jak zamurowana).
+  // 4.52.14: stały „los” zamiast Math.random – cel wędrówki wzroku (±0.45 rad)
+  // bywał poniżej progu i check potrafił wypaść (0.027 < 0.03). Stała daje
+  // cel 0.36 rad przez pełną ścieżkę: wygaszenie timera → nowy cel → wygładzenie.
+  const realRandom = Math.random;
+  Math.random = () => 0.9;
   let moved = 0;
-  for (let i = 0; i < 600; i++) {
-    sheep.update(1 / 60, w, new THREE.Vector3(0.5, gy, 0.5 + 40), () => {}, () => {}, false, [sheep]);
-    moved = Math.max(moved, Math.abs(sheep.head.rotation.y));
+  try {
+    for (let i = 0; i < 600; i++) {
+      sheep.update(1 / 60, w, new THREE.Vector3(0.5, gy, 0.5 + 40), () => {}, () => {}, false, [sheep]);
+      moved = Math.max(moved, Math.abs(sheep.head.rotation.y));
+    }
+  } finally {
+    Math.random = realRandom;
   }
-  check('bezczynny mob rozgląda się', moved > 0.03, `obrót ${moved.toFixed(3)} rad`);
+  check('bezczynny mob rozgląda się', moved > 0.2, `obrót ${moved.toFixed(3)} rad`);
   sheep.dispose();
 
   // Kołysanie kamery: waniliowe (pion + bok) i wreszcie zależne od ustawienia.
@@ -7993,6 +8009,23 @@ section('4.4: player combat validation, glass, cooldowns and arrows');
     eyePos: () => new THREE.Vector3(4.5, y + 1.62, 6.5), lookDir: () => new THREE.Vector3(0, 0, -1),
     combatPlayers: new Map([[target, { d: 'o', x: 4.5, y, z: 4.5, seen: performance.now(), alive: true, mode: 'survival' }]]) });
   eq('manual PvP target is a real player, not a mob', shooter.findPlayerTarget(3.5)?.id, target);
+  // 4.52.14: wspólny zegar serwera – zegar gracza nie unieważnia już trafień,
+  // a historia lag-kompensacji jest oceniana zegarem odbiorcy, nie nadawcy.
+  {
+    const stub = Object.assign(Object.create(Game.prototype), {
+      net: { id: 'shooter', serverTime: () => 1_700_000_000_000 }, isInNether: false,
+      inventory: new Inventory(), selected: 0, effects: new Map(), sprinting: false,
+    });
+    stub.inventory.slots[0] = { id: I.IRON_SWORD, count: 1 };
+    const ev = stub.combatEvent('melee', new THREE.Vector3(4.5, y + 1.62, 6.5), new THREE.Vector3(0, 0, -1));
+    check('combat events are stamped on the shared server clock', ev.at === 1_700_000_000_000);
+    check('server-stamped events pass the network combat contract', validCombat(ev, 1_700_000_000_000));
+    g.ui = 'playing'; g.health = 20; g.combatCooldowns.clear(); g.combatSeen.clear();
+    g.body.pos.set(4.5, y, 1.7); g.playerHistory = [{ at: Date.now() - 100, pos: [4.5, y, 4.6] }];
+    g.receiveCombat(attacker, { ...makeHit('skewed-clock'), at: Date.now() + 2000 }, target);
+    check('melee lag compensation works across player clock offsets', g.health < 20);
+    g.body.pos.set(4.5, y, 4.5); g.playerHistory = [];
+  }
   world.setBlock(4, y + 1, 5, B.GLASS); eq('manual targeting never selects a player behind glass', shooter.findPlayerTarget(3.5), null);
 }
 
@@ -11227,6 +11260,102 @@ section('4.52.4: Pigliny i bastiony – Nether 1.16');
   pig.dispose();
   hog.dispose();
   zp.dispose();
+}
+
+// =================================================== 4.52.11: Strzała zatrucia
+{
+  section('4.52.11: Strzała zatrucia — amunicja efektowa i łupy Bagniaka');
+  const { I, ITEMS } = await import('../src/game/items');
+  const { mergeable } = await import('../src/game/inventory');
+  const { CREATIVE_CATEGORIES } = await import('../src/game/creativeCategories');
+  const it = ITEMS[I.POISON_ARROW];
+  check('poison arrow carries the official 26.4 Polish name', it?.name === 'Strzała zatrucia' && it?.kind === 'material' && (it?.stack ?? 64) === 64);
+  check('poison arrow has /give aliases in both languages', (it?.keys ?? []).includes('strzala_zatrucia') && (it?.keys ?? []).includes('arrow_of_poison'));
+  check('loaded crossbow bolts with a tip never merge', mergeable({ id: I.CROSSBOW, count: 1, charged: true, chargedTip: 'poison' }, { id: I.CROSSBOW, count: 1, charged: true }) === false);
+  check('plain arrows still merge', mergeable({ id: I.ARROW, count: 1 }, { id: I.ARROW, count: 1 }) === true);
+  check('poison arrows sit in the combat category of the creative menu', CREATIVE_CATEGORIES.some((c) => c.id === 'combat' && c.items.includes(I.POISON_ARROW)));
+}
+
+// =================================================== 4.52.10: Buzdygan
+{
+  section('4.52.10: Buzdygan (1.21) — statystyki 26.4, Smash attack i czary');
+  const { I, ITEMS, attackDamage, attackCooldown } = await import('../src/game/items');
+  const { canEnchant } = await import('../src/game/enchant');
+  const { CREATIVE_CATEGORIES } = await import('../src/game/creativeCategories');
+  const it = ITEMS[I.MACE];
+  check('mace is Buzdygan with corpus durability and stack', it?.name === 'Buzdygan' && it?.durability === 500 && it?.stack === 1);
+  check('mace damage is 6 like the 26.4 item components', attackDamage(I.MACE, false) === 6 && attackDamage(I.MACE, true) === 8);
+  check('mace swings slowly like the 0.6 attacks/s of Java', attackCooldown(I.MACE) > attackCooldown(I.IRON_SWORD) && Math.abs(attackCooldown(I.MACE) - 1.1) < 1e-9);
+  check('mace enchant rules follow the 26.4 tags', canEnchant(I.MACE, 'fireaspect') && canEnchant(I.MACE, 'smite') && canEnchant(I.MACE, 'bane') && canEnchant(I.MACE, 'unbreaking') && !canEnchant(I.MACE, 'sharpness') && !canEnchant(I.MACE, 'knockback') && !canEnchant(I.MACE, 'looting'));
+  check('mace sits in the combat category of the creative menu', CREATIVE_CATEGORIES.some((c) => c.id === 'combat' && c.items.includes(I.MACE)));
+  // 4.52.15: odrzucony cios nie kasuje nabiegłego upadku (uwaga z recenzji).
+  {
+    const stub = Object.assign(Object.create(Game.prototype), {
+      net: { id: 'p' }, swingT: 1, attackCooldown: 0, fallStart: 80, sprinting: false,
+      body: { pos: new THREE.Vector3(4.5, 70, 4.5) },
+      inventory: new Inventory(), selected: 0, effects: new Map(), mobs: [],
+      wearTool() {}, addExhaustion() {}, message() {}, unlock() {}, spawnDrop() {}, gainXp() {},
+    }) as any;
+    stub.inventory.slots[0] = { id: I.MACE, count: 1, dur: 500 };
+    let accepted = false;
+    const mob: any = { type: 'cow', dead: false, bonusLoot: 0, body: { pos: new THREE.Vector3(5, 70, 4.5), vel: new THREE.Vector3(), h: 1.6 },
+      damage() { return accepted; }, ignite() {}, shear() { return false; } };
+    stub.attackMob(mob);
+    check('a rejected mace smash keeps the fall-damage credit', stub.fallStart === 80);
+    accepted = true; stub.attackCooldown = 0;
+    stub.attackMob(mob);
+    check('an accepted mace smash clears the accumulated fall', stub.fallStart === 70);
+  }
+  // 4.52.15: próbka offsetu zegara serwera z korektą o połowę RTT.
+  {
+    const { clockOffsetSample } = await import('../src/game/accountMultiplayer');
+    const t0 = 1_700_000_000_000;
+    check('server clock offset subtracts half the measured RTT', clockOffsetSample(t0 + 150 + 1000, t0 + 300, 300) === 1000);
+    check('uncorrected sampling would lag by half the RTT', clockOffsetSample(t0 + 150 + 1000, t0 + 300, 0) === 850);
+  }
+  // 4.52.15: resubskrypcja buduje ŚWIEŻY kanał (zamknięty nie wraca do życia).
+  {
+    let made = 0, removed = 0;
+    const fakeChannel = () => ({
+      on() { return this; },
+      subscribe() { return this; },
+      track() { return Promise.resolve('ok'); }, untrack() { return Promise.resolve('ok'); },
+      presenceState() { return {}; }, send() { return Promise.resolve('ok'); }, close() {},
+    });
+    const net = new PublicServer({ name: 'A', pid: 'palice', worldId: 'chan-test', client: {
+      rpc: async () => ({ data: null, error: null }), from: () => ({}),
+      channel: () => { made++; return fakeChannel(); },
+      removeChannel: () => { removed++; },
+    } as never }) as any;
+    net.reopenChannel(() => {}); net.reopenChannel(() => {});
+    check('resubscribe builds a fresh channel and retires the dead one', made === 2 && removed === 1);
+    net.close();
+  }
+}
+
+// =================================================== 4.52.9: Bagniak i Zatrucie
+{
+  section('4.52.9: Bagniak (1.21) — model, klasyfikacja i efekt Zatrucie');
+  const { isTimedEffect, maxAmplifier, poisonPulses, advanceEffect } = await import('../src/game/statusEffects');
+  const { isHostileMob, isUndeadMob } = await import('../src/game/mobs');
+  const { MOB_MODELS, mobSkinTexture } = await import('../src/game/mobModels');
+  const { MOB_NAMES } = await import('../src/game/engine');
+  const { mobDisplayName } = await import('../src/game/deathMessages');
+  check('bogged is a hostile undead mob', isHostileMob('bogged') && isUndeadMob('bogged'));
+  check('poison is a persisted timed effect with two levels', isTimedEffect('poison') && maxAmplifier('poison') === 1);
+  check('poison pulses every 25 ticks at level I', poisonPulses(100, 25, 0) === 1 && poisonPulses(25, 25, 0) === 1 && poisonPulses(24, 24, 0) === 0);
+  check('poison pulses twice as fast at level II', poisonPulses(100, 25, 1) === 2);
+  {
+    const adv = advanceEffect({ id: 'poison', ticks: 50, amplifier: 0 }, 50);
+    check('poison decays to nothing and emits one pulse per interval', adv.pulses === 2 && adv.effect === undefined);
+  }
+  check('bogged reuses the skeleton geometry like Java with its own mossy skin', MOB_MODELS.bogged?.skin === 'bogged' && MOB_MODELS.bogged.parts.length === MOB_MODELS.skeleton.parts.length);
+  {
+    const tex = mobSkinTexture('bogged');
+    const base = mobSkinTexture('skeleton');
+    check('bogged skin is a distinct mossy repaint of the skeleton texture', !!tex && !!base && tex.image.width === base.image.width && tex.image.height === base.image.height && (tex.image.data as Uint8Array).some((v, i) => v !== (base.image.data as Uint8Array)[i]));
+  }
+  check('bogged has Polish names in HUD and death messages', MOB_NAMES.bogged === 'Bagniak' && mobDisplayName('bogged') === 'Bagniak');
 }
 
 // =================================================== 4.52.5: kolejka mobów
