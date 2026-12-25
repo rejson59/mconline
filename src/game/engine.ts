@@ -339,6 +339,11 @@ export interface SaveData {
   mode: GameMode;
   mods: Record<string, number[]>;
   pos: [number, number, number];
+  /**
+   * Zapis nie zawierał poprawnej pozycji (import/stara wersja). Silnik odkłada
+   * gracza na bezpieczny spawn zamiast ufać `pos` — patrz `src/game/saveSchema.ts`.
+   */
+  posUnknown?: boolean;
   yaw: number;
   pitch: number;
   inv: (Stack | null)[];
@@ -1256,7 +1261,7 @@ export class Game {
     // Nether istnieje od razu jako osobny wymiar – nigdy nie nadpisuje nadświatu.
     this.netherWorld = new World(seed, false, true);
     if (opts.save) {
-      this.world.loadMods(opts.save.mods);
+      this.world.loadMods(opts.save.mods ?? {});
       this.netherWorld.loadMods(opts.save.netherMods ?? {});
     }
 
@@ -1493,16 +1498,21 @@ export class Game {
 
     // Player setup
     if (opts.save) {
-      this.body.pos.set(...opts.save.pos);
-      this.yaw = opts.save.yaw;
-      this.pitch = opts.save.pitch;
-      this.time = opts.save.time;
-      this.health = opts.save.health > 0 ? opts.save.health : 20;
+      // Zapis z zewnątrz (import, stara wersja) może nie mieć poprawnej pozycji.
+      // Wtedy gracz trafia na bezpieczny spawn, a nie w środek kamienia.
+      const savedPos = opts.save.pos;
+      const posOk = !opts.save.posUnknown && Array.isArray(savedPos) && savedPos.length === 3 && savedPos.every((n) => Number.isFinite(n));
+      if (posOk) this.body.pos.set(...savedPos);
+      else { this.findSpawn(); this.body.pos.copy(this.spawnPoint); }
+      if (Number.isFinite(opts.save.yaw)) this.yaw = opts.save.yaw;
+      if (Number.isFinite(opts.save.pitch)) this.pitch = opts.save.pitch;
+      if (Number.isFinite(opts.save.time)) this.time = opts.save.time;
+      this.health = Number.isFinite(opts.save.health) && opts.save.health > 0 ? opts.save.health : 20;
       Object.assign(this, foodState(opts.save.hunger ?? 20, opts.save.saturation, opts.save.exhaustion));
       this.restoreStatus(opts.save.status);
-      this.day = opts.save.day || 1;
+      this.day = Number.isFinite(opts.save.day) && opts.save.day >= 1 ? Math.trunc(opts.save.day) : 1;
       this.inventory.offhand = cleanStacks([opts.save.offhand], 1)[0];
-      opts.save.inv.forEach((s, i) => (this.inventory.slots[i] = s ? { ...s } : null));
+      (opts.save.inv ?? []).forEach((s, i) => { if (i < this.inventory.slots.length) this.inventory.slots[i] = s ? { ...s } : null; });
       for (const f of opts.save.furnaces ?? []) this.furnaces.set((f.dim ? 'n:' : '') + furnaceKey(f.x, f.y, f.z), { ...f, input: f.input ? { ...f.input } : null, fuel: f.fuel ? { ...f.fuel } : null, output: f.output ? { ...f.output } : null });
       for (const c of opts.save.chests ?? []) this.chests.set((c.dim ? 'n:' : '') + chestKey(c.x, c.y, c.z), { x: c.x, y: c.y, z: c.z, dim: c.dim, shared: c.shared, revision: c.revision, slots: (c.slots ?? []).slice(0, 27).map((s) => (s ? { ...s } : null)) });
       for (const a of opts.save.anvils ?? []) {

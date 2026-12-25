@@ -7,6 +7,7 @@ import MultiplayerScreen, { type NetStart } from './components/MultiplayerScreen
 import CommunityAccount from './components/CommunityAccount';
 import CloudStatus from './components/CloudStatus';
 import { startAccountWorlds, cloudPlayable, cloudState, refreshCloud } from './game/accountWorlds';
+import { describeRepairs, normalizeSave } from './game/saveSchema';
 import { shouldOpenAccountOnReturn } from './game/communityAccount';
 import type { NetLike } from './game/net';
 import { deleteSave, duplicateSave, loadSaves, MAX_SAVES, renameSave, toggleFavoriteSave, newSaveId, registerSaveTarget } from './game/saves';
@@ -25,10 +26,6 @@ interface Session {
   net?: NetLike;
 }
 
-
-function asSave(raw: ReturnType<typeof loadSaves>[number]): SaveData {
-  return raw as unknown as SaveData;
-}
 
 function cards(): WorldCard[] {
   return loadSaves().map((s) => ({
@@ -138,11 +135,20 @@ export default function App() {
       registerSaveTarget(id);
       const s = loadSaves().find((w) => w.id === id);
       if (!s) return;
-      const save = asSave(s);
-      setBanner(null);
+      // Zapis z localStorage/importu przechodzi przez walidację: brak tego kroku
+      // kończył się wyjątkiem silnika i komunikatem o WebGL (myląca przyczyna).
+      const normalized = normalizeSave(s);
+      if (!normalized) {
+        setBanner('Nie można wczytać tego zapisu: brak poprawnego ziarna świata. Plik jest uszkodzony — pozostałe światy pozostają nietknięte.');
+        return;
+      }
+      const { save, repairs } = normalized;
+      setBanner(repairs.length
+        ? `Zapis wymagał naprawy (${describeRepairs(repairs)}). Gra wczytana, dane na urządzeniu zostały zachowane.`
+        : null);
       setSession({
         seed: save.seed,
-        mode: save.mode ?? 'survival',
+        mode: save.mode,
         save,
         id: Date.now(),
         worldId: save.id || id,

@@ -23,6 +23,7 @@ const root = path.resolve(here, '..');
 const cache = path.join(root, 'node_modules', '.cache', 'blockcraft-tests');
 
 const SUITES = [
+  { name: 'save', entry: path.join(here, 'saveSchema.ts'), label: 'Zapis: walidacja, naprawa i import pliku' },
   { name: 'entitylighting', entry: path.join(here, 'entityLighting.ts'), label: 'Entity lighting: cave exposure, materials and worker samples' },
   { name: 'heldlighting', entry: path.join(here, 'heldLighting.ts'), label: 'Held light: voxel occlusion and bounded cache' },
   { name: 'survival', entry: path.join(here, 'survival.ts'), label: 'Survival: natywne reguły narzędzi i receptur 26.3' },
