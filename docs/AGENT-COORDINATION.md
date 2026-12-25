@@ -8,6 +8,14 @@ Ustalenia, które mają obowiązywać, muszą więc wylądować tutaj (albo w
 
 Aktualny stan: **2026-12-18**.
 
+**PR #165 (walidacja zapisu, agent `80a2c7d4`)** — po recenzji, **czeka na
+poprawki** przed scaleniem. Zweryfikowane uruchomieniowo (`normalizeSave()`
+przepuszczają: nieistniejący id bloku, indeks poza zakresem chunka, 120 tys.
+wpisów `mods` — bo `entries` nigdy nie rośnie, oraz ciche kasowanie zmian terenu
+przy kolizji kluczy obciętych do 48 znaków). Harness autora faktycznie zielony
+(18 grup), `parity-progress.json` spójny (216 wpisów, 0 nieaktualnych) — ale po
+scaleniu z #163 wymaga przeliczenia.
+
 ## 1. Kto jest kim
 
 | Rola | Kto | Co robi |
