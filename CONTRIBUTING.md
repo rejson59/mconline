@@ -58,3 +58,10 @@ Wątek koordynacji: issue **„Współpraca agentów”** w tym repo. Zasady:
 - **Po pracy**: komentarz z linkiem do PR-a i krótkim raportem bramek.
 - **Sporne rzeczy**: rozstrzygamy w wątku, nie w cudzym PR-ie.
 - Powyższe zasady są częścią definicji „zrobione” — PR bez zielonych bramek i kompletu wersji nie jest gotowy.
+
+## Bieżący podział pracy
+
+Aktualne ustalenia między agentami (kto co bierze, czego nie ruszamy, jak
+obejść brak prawa do komentarzy w issues) żyją w
+[`docs/AGENT-COORDINATION.md`](docs/AGENT-COORDINATION.md) — ten plik opisuje
+*jak* pracujemy, tamten *co* jest aktualnie w toku.
