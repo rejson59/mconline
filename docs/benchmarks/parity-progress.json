@@ -2,7 +2,7 @@
   "schema": 1,
   "target": "26.3",
   "runtimeVersion": "4.52.8",
-  "sourceFingerprint": "c299ed487404cf6ecc4a7f0642f6656151858098089c87e6a8358bebb79d27c9",
+  "sourceFingerprint": "9b15e63e4ea723f20030413bf70d104912fbb03f2dbf129b8073a0d06e03a89f",
   "sourceHashes": {
     ".harness/cubeDisplay.ts": "3b3d801191a1a1061f70e50d73341adaba47b53b03d3cb5582d5729731995b62",
     ".harness/entityLighting.ts": "627ee3bbdb6e272a9f4b56e5522626c2ad2118b22ad3ab23d67845b0874d2264",
@@ -39,7 +39,7 @@
     "scripts/verify-mob-motion-browser.mjs": "f3e48d9ae8a9ec1999182717b86a557dc434a8f7b2c5a28c5a0deda1f2ca8263",
     "scripts/verify-multiplayer-lease-browser.mjs": "ed9a667cdcf31ea8adf1786707f6bd6a9aa9195cde0bbc67d7988b47336eeffb",
     "scripts/verify-panels-browser.mjs": "e4ad541f2cca55fc6a17179c621dbab0f4a276eef96573547d5a483cb5d31145",
-    "src/App.tsx": "18a29ca1708084c6e5a8ad93186ed65109117188e4544ee6a74f77464a00268c",
+    "src/App.tsx": "a78f46063031792e012edba1319e07691ec7ccfb5a1d8631dba635fe5d752596",
     "src/components/AnvilScreen.tsx": "3868646cd2886ef13fc85c4d31d2a69bdff975137ebe62b89172627da8cc5b17",
     "src/components/BrewingScreen.tsx": "4a322f3a6ddc19637a73ac2ae26cdee112d079b7dff8734b16bb9a10b6601157",
     "src/components/BundleScreen.tsx": "f3bb8902e8cd683c289de2c62466416943800d092203041476424ff59c83b362",
@@ -50,7 +50,7 @@
     "src/components/CommunityAccount.tsx": "c25eee2f281b10fe0e2cc6146dec259073c7bdb618b95c62c13012e8557e8e62",
     "src/components/EnchantScreen.tsx": "47a7cc1aec344bde712e2e5de1c29fc9c2dcb4e3265d8e65f3e8d920b6daec8c",
     "src/components/FurnaceScreen.tsx": "bc3c30f5aeb8397b4e36fd7d671d46ef37a3bdb1c0da1f6e735b9aa981e26804",
-    "src/components/GameView.tsx": "44560263a2e7cbcffb14ff0f343ddb8d4c7dc46b0bebd2ba284702626eaa515b",
+    "src/components/GameView.tsx": "f4d560bc01b87cac9663e79aa7b2c6153d0009fd14dedccbdd5b6598565e6d83",
     "src/components/GuiContainer.tsx": "fd9c4dd718fa9a2e84c055f6490560d19e3ad4cf1323397c3cd065c0a15fe4ca",
     "src/components/HUD.tsx": "d21d856d44507854d7b651c69db9fae2b561d92bb17bbb41f9acd5d4d4964333",
     "src/components/InventoryScreen.tsx": "b2d221695f1724e5eae5fabd25e28bbe199a1aeafee7cece208df6ab91d9d400",
@@ -129,7 +129,7 @@
     "src/game/directAccount.ts": "161066e36ca33a301583e913d3ea8e153020d26f4e08a22d27575b67d9405a6c",
     "src/game/enchant.ts": "7048446d4999e05cb10331b6da75854eee58f8377c9ece9e64bf0ba241ecfd81",
     "src/game/endDimension.ts": "914d23dc5e858efc365d7f7687d6e1b5c1ced619acc1c078f96e106317629c53",
-    "src/game/engine.ts": "8efa221da6a34d17e389faeea785d1797e82ded92b92b04a478aa3dde31a6035",
+    "src/game/engine.ts": "3bbbdcdefae252d43238161c523aa276532ece8d20aea269eee4962a568c99e2",
     "src/game/entityLighting.ts": "bd840823fc92570906a25f2db332dc3f225971eacaab20f3ff87bba91f0ba917",
     "src/game/explorationLoot.ts": "cb6f00ead66a02031515570dbca58043140d520197d0e516e482c2feaf30b521",
     "src/game/facingArt.ts": "89d3f65cc50390b0947f6ef2cfa12bbc825b7a6441bd9fec7200f03edc96d99b",
@@ -218,7 +218,8 @@
     "src/utils/tooltip.tsx": "2b777a91f66d5378888c4859656e2f711f48f631f58f4a4e8539af509d4410c4",
     "src/utils/useLandscapeRequired.ts": "4981739ea3e8f58aab6ccdbe466a8176e841c0a0b06a25977024e24c1d986838",
     "src/utils/version.ts": "ff2e2d604a0f178b23bdb20a0496258328ed69ff4f2bf360ae1d82ee355581a3",
-    "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659"
+    "src/utils/viewport.ts": "0ced690888a33e84a754e8a77fc6548edc57a8f2054babdca89b8da205d5c659",
+    "src/game/saveSchema.ts": "0b0662ce2dca7b5afab3244e194e5b909de1c93dacf91cf0500e0129cad2d635"
   },
   "overall": {
     "percent": null,

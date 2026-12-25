@@ -114,10 +114,13 @@ export default function GameView({
       );
     } catch (e) {
       console.error('Nie udało się uruchomić silnika gry', e);
-      setFatal(
-        'Nie udało się uruchomić grafiki 3D (WebGL). ' +
-          'Sprawdź, czy sprzętowa akceleracja w przeglądarce jest włączona i spróbuj ponownie.'
-      );
+      // Każdy błąd konstruktora był pokazywany jako brak WebGL. Uszkodzone dane
+      // zapisu to inna przyczyna i inna rada dla gracza.
+      const message = e instanceof Error ? e.message : String(e);
+      const webgl = /webgl|context|shader|gpu/i.test(message);
+      setFatal(webgl
+        ? 'Nie udało się uruchomić grafiki 3D (WebGL). Sprawdź, czy sprzętowa akceleracja w przeglądarce jest włączona i spróbuj ponownie.'
+        : `Nie udało się wczytać świata (${message.slice(0, 160) || 'nieznany błąd'}). Wróć do menu i otwórz inny świat — kopie lokalne nie zostały zmienione.`);
       return;
     }
     // Ustaw przed pierwszym wznowieniem: telefon nie może próbować przejąć
